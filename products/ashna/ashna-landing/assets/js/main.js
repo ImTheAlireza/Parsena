@@ -9,8 +9,8 @@
      Site configuration — edit these three lines before deploy
      -------------------------------------------------------- */
   var ASHNA_CONFIG = {
-    // Replace with the final Rightchin product URL when published.
-    purchaseUrl: "https://www.rtl-theme.com/?s=%D8%A2%D8%B4%D9%86%D8%A7",
+    // Rightchin product page (purchase link).
+    purchaseUrl: "https://www.rtl-theme.com/ashna-wordpress-plugin/",
     // Leave empty until demo.parsena.ir is live; buttons then point to the hero demo.
     demoUrl: "",
     // Optional: support / ticket URL, e.g. the Rightchin Q&A tab.
@@ -586,7 +586,7 @@
   var CIRC = 2 * Math.PI * 52;
   var scoreMessages = {
     0: "یکی از این‌ها را تیک بزن تا ببینیم آشنا کجای کارت می‌آید.",
-    1: "یک نیاز، یک بخش از کار آشنا. بقیه‌اش هم در نسخهٔ ۳.۱.۳ فعال است.",
+    1: "یک نیاز، یک بخش از کار آشنا. بقیه‌اش هم در نسخهٔ ۳.۱.۴ فعال است.",
     2: "آشنا همین دو تا را با هم حل می‌کند؛ تب پیشخوانش پایین‌تر است.",
     3: "نیمی از مسیر طی شده. زنجیرهٔ پشتیبان، فایروال و یکپارچگی‌ها برای همین سه موردند.",
     4: "چهار مورد از پنج مورد با آشنا حل می‌شود؛ فقط پیش‌نیازهای PHP و ionCube را چک کن.",
