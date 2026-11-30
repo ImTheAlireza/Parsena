@@ -1,0 +1,78 @@
+<?php
+/**
+ * Plugin Name:       رصدخانه — میز کار سفارش‌های ووکامرس
+ * Plugin URI:        https://github.com/ImTheAlireza/Sefareshban
+ * Description:       رصدخانه، اتاق فرمان سفارش‌های ووکامرس: دید کامل بر سفارش‌ها، پیگیری مشتری، ربات و گروه تلگرام و گزارش‌های فروش.
+ * Version:           2.0.1
+ * Author:            Rasadkhaneh
+ * Text Domain:       rasadkhaneh
+ * Domain Path:       /languages
+ * Requires at least: 6.0
+ * Requires PHP:      7.4
+ * WC requires at least: 7.0
+ * WC tested up to:   9.0
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'RASADKHANEH_VERSION', '2.0.1' );
+define( 'RASADKHANEH_FILE', __FILE__ );
+define( 'RASADKHANEH_PATH', plugin_dir_path( __FILE__ ) );
+define( 'RASADKHANEH_URL', plugin_dir_url( __FILE__ ) );
+define( 'RASADKHANEH_BASENAME', plugin_basename( __FILE__ ) );
+
+if ( ! defined( 'RASADKHANEH_TG_HUB_URL' ) ) {
+	define( 'RASADKHANEH_TG_HUB_URL', 'https://rasadkhaneh.411ir324.workers.dev' );
+}
+
+/**
+ * Check WooCommerce dependency.
+ */
+function rasadkhaneh_missing_wc_notice() {
+	?>
+	<div class="notice notice-error">
+		<p><?php esc_html_e( 'افزونه «رصدخانه» برای اجرا نیاز به ووکامرس فعال دارد.', 'rasadkhaneh' ); ?></p>
+	</div>
+	<?php
+}
+
+function rasadkhaneh_init() {
+	if ( ! class_exists( 'WooCommerce' ) ) {
+		add_action( 'admin_notices', 'rasadkhaneh_missing_wc_notice' );
+		return;
+	}
+
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-admin.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-api.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-tracking.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-telegram.php';
+	require_once RASADKHANEH_PATH . 'includes/class-legacy-bridge.php';
+
+	Rasadkhaneh_Admin::instance();
+	Rasadkhaneh_API::instance();
+	Rasadkhaneh_Tracking::instance();
+	Rasadkhaneh_Telegram::instance();
+}
+add_action( 'plugins_loaded', 'rasadkhaneh_init' );
+
+/**
+ * Declare HPOS compatibility.
+ */
+add_action(
+	'before_woocommerce_init',
+	function () {
+		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+		}
+	}
+);
+
+/**
+ * Activation: add capability flag for redirect flush if needed.
+ */
+function rasadkhaneh_activate() {
+	set_transient( 'rasadkhaneh_activated', true, 30 );
+}
+register_activation_hook( __FILE__, 'rasadkhaneh_activate' );

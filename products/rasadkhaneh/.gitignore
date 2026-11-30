@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+node_modules/
+vendor/
+
+# sandbox/tooling scratch (never ship)
+.arena_tmp/

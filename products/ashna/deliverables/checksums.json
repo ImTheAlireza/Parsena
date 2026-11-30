@@ -1,0 +1,48 @@
+[
+  {
+    "file": "ashna.zip",
+    "bytes": 538665,
+    "sha256": "22aaedfcc4d3261222f75cf7ee15d545b6da058bae530fb30ddb5bdbeda02875",
+    "files": 57
+  },
+  {
+    "file": "ashna-no-license.zip",
+    "bytes": 557919,
+    "sha256": "2fbe3144a7e4bea86b5a81790aa26a8ba1bcc8593f318043623931bc57ed8409",
+    "files": 88
+  },
+  {
+    "file": "ashna-protection.zip",
+    "bytes": 116761,
+    "sha256": "09d97b0acdc2a647bc23c628b61a5e9d11a715e7deae90dcc78d0617b8e16c97",
+    "files": 4
+  },
+  {
+    "file": "ashna-activation-diagnostics.zip",
+    "bytes": 10012,
+    "sha256": "44a6abbb607efc105120d12b80008acd02756fe964dbe3d1bbe262e859907ea4",
+    "files": 3
+  },
+  {
+    "file": "help.pdf",
+    "bytes": 3916108,
+    "sha256": "2f730b2121e977339c45cea2386cb21094ae450b3aa1396cfaa5597dba001f3b"
+  },
+  {
+    "file": "ashna-protection-guide-fa.md",
+    "bytes": 10016,
+    "sha256": "09c210853ea4b22eb0bfd9cd50e9e37f2cf5a4c9a35f9f41a2c92e76c3463daf"
+  },
+  {
+    "file": "ashna-landing.zip",
+    "bytes": 1002623,
+    "sha256": "fcf9c68441521ed8b7892495a62ad2883bafa8d290d291596dd3f46592511b9e",
+    "files": 39
+  },
+  {
+    "file": "parsena-landing.zip",
+    "bytes": 125312,
+    "sha256": "ec07c48df2e30b7f020096c1f1696f4c969c1a5b2c239055bae7a17715119a9e",
+    "files": 7
+  }
+]
