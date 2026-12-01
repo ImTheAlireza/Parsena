@@ -6,7 +6,7 @@
 <!--
   بازسازی HTML کاور نهایی آشنا (نسخهٔ آبی) — ۲۱۰۰ × ۱۰۴۰ px
   اجرا: product-images/cover/render-final.mjs   یا  باز کردن همین فایل در مرورگر
-  ساختار: لوگو بالا راست · ۴ ویژگی پایین راست · پنجرهٔ محصول (پنل ورود) سمت چپ
+  ساختار: لوگو بالا راست · ۴ ویژگی پایین راست · نمای ایزومتریک فرم واقعی سمت چپ
 -->
 <style>
 @font-face{font-family:Vazirmatn;src:url('../../assets/fonts/vazirmatn/Vazirmatn-Variable.woff2') format('woff2');font-weight:100 900;font-display:block}
@@ -26,7 +26,7 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
     linear-gradient(150deg,#0b2750 0%,#082046 46%,#04101f 100%);
   color:#fff;
 }
-/* بافت پس‌زمینه: شبکهٔ نقطه‌ای + نشانه‌های سپر + خطوط نور */
+/* بافت پس‌زمینه: شبکهٔ نقطه‌ای و نشانه‌های سپر */
 #cover .pattern{
   position:absolute;inset:0;pointer-events:none;
   background-image:
@@ -38,36 +38,29 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
   -webkit-mask-image:radial-gradient(1300px 980px at 62% 38%,#000 30%,transparent 82%);
   opacity:.9;
 }
-/* خطوط نور مورب */
-#cover .streaks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-#cover .streaks i{position:absolute;width:1px;height:1400px;background:linear-gradient(180deg,transparent,rgba(140,190,255,.30),transparent);transform:rotate(24deg)}
-#cover .streaks i:nth-child(1){left:1500px;top:-320px}
-#cover .streaks i:nth-child(2){left:1660px;top:-180px;opacity:.7}
-#cover .streaks i:nth-child(3){left:1180px;top:-420px;opacity:.5}
-#cover .streaks i:nth-child(4){left:1880px;top:-80px;opacity:.35}
 /* هالهٔ نرم گوشه‌ها */
 #cover .glow{position:absolute;border-radius:50%;filter:blur(80px);pointer-events:none}
 #cover .g1{width:760px;height:760px;right:-120px;top:-260px;background:rgba(46,124,246,.30)}
 #cover .g2{width:700px;height:700px;left:-160px;bottom:-280px;background:rgba(37,140,255,.22)}
 
 /* ══════════ ستون راست ══════════ */
-.brand{position:absolute;right:106px;top:92px;z-index:5}
-.brand .logo{height:196px;width:auto;display:block;filter:drop-shadow(0 16px 30px rgba(0,0,0,.42))}
+.brand{position:absolute;right:100px;top:70px;z-index:5}
+.brand .logo{height:220px;width:auto;display:block;filter:drop-shadow(1px 2px 0 #a8c9f5) drop-shadow(2px 4px 0 #6f9ed7) drop-shadow(3px 7px 0 #345d9a) drop-shadow(0 18px 20px rgba(0,0,0,.45))}
 
 /* ─ لوگو + نام ─ */
 .title{
-  position:absolute;right:106px;top:340px;z-index:5;
-  font-family:Estedad,Vazirmatn,sans-serif;font-weight:700;font-size:54px;line-height:1.5;
-  color:#fff;white-space:nowrap;text-shadow:0 8px 24px rgba(0,0,0,.35);
+  position:absolute;right:100px;top:346px;z-index:5;
+  font-family:Estedad,Vazirmatn,sans-serif;font-weight:700;font-size:58px;line-height:1.5;
+  color:#fff;white-space:nowrap;text-shadow:0 2px 0 #a9c8f2,0 4px 0 #618ac5,0 6px 0 #2e558f,0 12px 22px rgba(0,0,0,.48);
 }
 
 /* ─ نام انگلیسی و ویژگی‌ها ─ */
 .en{
-  position:absolute;right:410px;top:286px;z-index:5;
+  position:absolute;right:440px;top:298px;z-index:5;
   font-size:22px;font-weight:600;letter-spacing:.22em;color:#b7d4f7;direction:ltr;
   text-transform:none;
 }
-.feats{list-style:none;position:absolute;right:106px;top:452px;z-index:5;display:flex;flex-direction:column;gap:16px}
+.feats{list-style:none;position:absolute;right:100px;top:516px;z-index:5;display:flex;flex-direction:column;gap:16px}
 .feats li{
   display:flex;align-items:center;gap:22px;height:86px;
   font-size:38px;font-weight:700;line-height:1.4;color:#f2f7ff;white-space:nowrap;
@@ -83,88 +76,32 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
 .ic.shield{background:linear-gradient(160deg,#3fc9a2,#0d8f6e)}
 .ic.key{background:linear-gradient(160deg,#a681f0,#6c48d6)}
 
-/* ══════════ پنجرهٔ محصول (چپ) ══════════ */
-.stage{position:absolute;left:52px;top:118px;width:948px;height:812px;z-index:3}
-.window{
-  position:absolute;inset:0;border-radius:28px;overflow:hidden;background:#f4f7fd;
-  box-shadow:
-    0 70px 120px rgba(0,0,0,.60),
-    0 0 0 1px rgba(255,255,255,.30),
-    0 0 0 10px rgba(255,255,255,.045),
-    0 0 90px rgba(60,130,246,.28);
-}
-.window::after{
-  content:'';position:absolute;inset:0;border-radius:28px;pointer-events:none;
-  background:linear-gradient(150deg,rgba(255,255,255,.55),transparent 26%,transparent 72%,rgba(160,200,255,.30));
-  mix-blend-mode:screen;opacity:.35;
-}
-/* نوار مرورگر */
-.chrome{height:56px;display:flex;direction:ltr;align-items:center;justify-content:space-between;padding:0 28px;background:#eef3fb}
-.chrome .dots{display:flex;gap:9px}
-.chrome .dots i{width:12px;height:12px;border-radius:50%;background:#cfdcee;display:block}
-.chrome .host{font-size:20px;font-weight:700;color:#8ea6c4}
-
-/* محتوای پنجره: چپ فرم / راست پنل آبی */
-.screen{position:absolute;inset:56px 0 0 0;display:flex;direction:rtl;background:#fff}
-
-/* سمت راست تصویر = پنل آبی (در RTL اولین آیتم سمت راست است) */
-.aside{
-  flex:none;width:474px;padding:44px 34px 34px;direction:rtl;
-  background:linear-gradient(165deg,#2a5cb8 0%,#1d4796 55%,#173b80 100%);
-  color:#fff;display:flex;flex-direction:column;
-}
-.pill{
-  align-self:flex-end;display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:999px;
-  font-size:15px;font-weight:600;color:#eaf2ff;background:rgba(255,255,255,.14);
-  border:1px solid rgba(255,255,255,.22);
-}
-.aside h2{font-family:Estedad,Vazirmatn,sans-serif;font-weight:900;font-size:26px;line-height:1.6;margin-top:34px;white-space:nowrap}
-.aside p{font-size:17px;line-height:1.95;color:#cfe0f8;margin-top:16px}
-.aside .divider{margin:auto 0 26px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}
-.checks{list-style:none;display:flex;flex-direction:column;gap:16px}
-.checks li{display:flex;align-items:center;gap:10px;font-size:15px;color:#e8f1ff;line-height:1.7}
-.checks .ck{flex:none;width:21px;height:21px;border-radius:50%;display:grid;place-items:center;background:#2ecfa4}
-.checks .ck svg{width:12px;height:12px;fill:none;stroke:#0b3a2c;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-
-/* سمت چپ تصویر = فرم ورود */
-.form{
-  flex:1;background:#fff;direction:rtl;padding:26px 30px 26px;display:flex;flex-direction:column;align-items:center;justify-content:center;
-}
-.form .badge{
-  width:70px;height:70px;border-radius:20px;display:grid;place-items:center;
-  background:#eaf1fd;box-shadow:0 12px 24px rgba(29,71,150,.16);
-}
-.form .badge img{width:42px;height:42px;display:block}
-.form h3{font-family:Estedad,Vazirmatn,sans-serif;font-weight:900;font-size:26px;color:#16325c;margin-top:16px}
-.form .hint{font-size:14px;color:#8aa0be;margin-top:8px;text-align:center;line-height:1.8}
-.field{width:100%;margin-top:22px}
-.field label{display:block;font-size:14px;font-weight:600;color:#39537a;margin-bottom:9px}
-.field .input{
-  height:54px;border-radius:13px;border:1.5px solid #dbe5f3;background:#fff;
-  display:flex;align-items:center;gap:10px;padding:0 14px;font-size:14px;color:#9db0c9;
-}
-.field .input svg{width:18px;height:18px;fill:none;stroke:#b6c6dc;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.btn{
-  width:100%;height:52px;border-radius:13px;margin-top:20px;display:grid;place-items:center;
-  font-size:17px;font-weight:800;color:#fff;background:linear-gradient(180deg,#2f7bf6,#1a5bdd);
-  box-shadow:0 14px 26px rgba(26,91,221,.30);
-}
-.or{display:flex;align-items:center;gap:10px;width:100%;margin:20px 0 14px;color:#9db0c9;font-size:13px}
-.or::before,.or::after{content:'';flex:1;height:1px;background:#e3ebf6}
-.socials{display:flex;gap:8px;width:100%}
-.socials .s{
-  flex:1;height:46px;border-radius:11px;border:1.5px solid #dbe5f3;display:flex;align-items:center;justify-content:center;gap:6px;
-  font-size:12px;font-weight:700;color:#41608c;background:#fff;white-space:nowrap;
-}
-.socials .s img{width:18px;height:18px;display:block}
-.socials .s.passkey{color:#1f9e78;border-color:#c9ece0;background:#f3fbf8}
-.form .shot{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;box-shadow:0 22px 44px rgba(23,53,110,.16);border-radius:26px}
+/* ══════════ صحنهٔ ایزومتریک فرم واقعی ══════════ */
+.stage{position:absolute;left:45px;top:85px;width:1000px;height:850px;z-index:3;perspective:1700px}
+.scene{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(8deg) rotateY(-19deg) rotateZ(-5deg)}
+.backplate{position:absolute;left:70px;top:80px;width:770px;height:630px;border-radius:40px;
+  background:linear-gradient(140deg,#3676df 0%,#173d8d 52%,#081d4d 100%);
+  border:2px solid rgba(169,211,255,.5);transform:translateZ(-85px);
+  box-shadow:12px 14px 0 #102f71,22px 26px 0 #081d4c,32px 40px 55px rgba(0,0,0,.4),0 0 90px rgba(55,141,255,.35)}
+.backplate:before{content:'';position:absolute;inset:28px;border:1px solid rgba(180,218,255,.2);border-radius:25px}
+.backplate:after{content:'';position:absolute;left:48px;right:48px;top:47px;height:2px;background:linear-gradient(90deg,rgba(255,255,255,.48),transparent)}
+.form-board{position:absolute;left:200px;top:68px;width:500px;transform:translateZ(50px);transform-style:preserve-3d;
+  border-radius:28px;background:#fff;box-shadow:4px 4px 0 #c8d6ed,8px 8px 0 #99b3d7,12px 12px 0 #7296c8,20px 27px 45px rgba(0,10,41,.45)}
+.form-board img{display:block;width:100%;height:auto;border-radius:28px}
+.detail{position:absolute;z-index:3;transform-style:preserve-3d;border-radius:16px;
+  box-shadow:4px 4px 0 #91aeda,8px 8px 0 #436cae,14px 22px 32px rgba(0,10,38,.4)}
+.detail img{display:block;width:100%;height:auto;border-radius:14px}
+.detail-field{width:300px;left:35px;top:300px;transform:translateZ(110px)}
+.detail-action{width:310px;left:610px;top:460px;transform:translateZ(145px)}
+.scene-mark{position:absolute;left:715px;top:133px;width:105px;height:105px;padding:19px;border-radius:26px;
+  background:linear-gradient(145deg,#f6faff,#cbdfff);transform:translateZ(40px);
+  box-shadow:5px 5px 0 #8caee1,10px 10px 0 #335b9b,17px 24px 35px rgba(0,0,0,.35)}
+.scene-mark img{width:100%;height:100%}
 </style>
 </head>
 <body>
 <main id="cover" aria-label="کاور آشنا، افزونهٔ ورود و ثبت‌نام وردپرس">
   <div class="pattern"></div>
-  <div class="streaks"><i></i><i></i><i></i><i></i></div>
   <div class="glow g1"></div><div class="glow g2"></div>
 
   <!-- ══ راست: لوگو و ۴ ویژگی ══ -->
@@ -181,33 +118,14 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
       <li><span class="ic key"><svg viewBox="0 0 24 24"><circle cx="14.6" cy="9.4" r="4.4"/><path d="M11.4 12.6L4 20v.9h3.4v-2.4h2.4v-2.4"/></svg></span> ورود با گوگل و تلگرام و <b dir="ltr">Passkey</b></li>
   </ul>
 
-  <!-- ══ چپ: پنجرهٔ محصول ══ -->
+  <!-- ══ چپ: صحنهٔ سه‌بعدی؛ عکس و برش‌ها از فرم واقعی وردپرس هستند ══ -->
   <div class="stage" aria-hidden="true">
-    <div class="window">
-      <div class="chrome">
-        <div class="dots"><i></i><i></i><i></i></div>
-        <div class="host">آشنا</div>
-      </div>
-      <div class="screen">
-        <!-- فرم ورود -->
-        <div class="form">
-          <!-- اسکرین‌شات واقعی فرم ورود آشنا، از وردپرس Playground با نسخهٔ آزمایشی بدون لایسنس ۳.۱.۴ افزونه -->
-          <img class="shot" src="img/shot/wp-login-card.jpg" alt="فرم ورود/ثبت‌نام آشنا">
-        </div>
-
-        <!-- پنل آبی -->
-        <div class="aside">
-          <span class="pill">احراز هویت سریع و امن</span>
-          <h2>ورود آسان و بدون فراموشی رمز عبور</h2>
-          <p>با کد یک‌بارمصرف پیامکی، پیام‌رسان بله یا اثر انگشت در چند ثانیه وارد حساب کاربری خود شوید.</p>
-          <div class="divider"></div>
-          <ul class="checks">
-            <li><span class="ck"><svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg></span> ارسال فوری کد تأیید از طریق پیامک و بله</li>
-            <li><span class="ck"><svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg></span> ورود اپلیکیشنی با اثر انگشت و تشخیص چهره</li>
-            <li><span class="ck"><svg viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg></span> امنیت کامل اطلاعات و حساب کاربری شما</li>
-          </ul>
-        </div>
-      </div>
+    <div class="scene">
+      <div class="backplate"></div>
+      <div class="scene-mark"><img src="../infographic/img/ashna-icon.svg" alt=""></div>
+      <div class="form-board"><img src="img/shot/wp-login-card.jpg" alt=""></div>
+      <div class="detail detail-field"><img src="img/shot/wp-login-field.png" alt=""></div>
+      <div class="detail detail-action"><img src="img/shot/wp-login-action.png" alt=""></div>
     </div>
   </div>
 </main>
