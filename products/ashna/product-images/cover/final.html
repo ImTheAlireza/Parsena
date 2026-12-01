@@ -44,19 +44,19 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
 #cover .g2{width:700px;height:700px;left:-160px;bottom:-280px;background:rgba(37,140,255,.22)}
 
 /* ══════════ ستون راست ══════════ */
-.brand{position:absolute;right:100px;top:70px;z-index:5}
-.brand .logo{height:220px;width:auto;display:block;filter:drop-shadow(1px 2px 0 #a8c9f5) drop-shadow(2px 4px 0 #6f9ed7) drop-shadow(3px 7px 0 #345d9a) drop-shadow(0 18px 20px rgba(0,0,0,.45))}
+.brand{position:absolute;right:100px;top:45px;z-index:5}
+.brand .logo{height:246px;width:auto;display:block;filter:drop-shadow(1px 2px 0 #d1e7ff) drop-shadow(2px 3px 0 #9dc7f9) drop-shadow(3px 4px 0 #689bd9) drop-shadow(4px 6px 0 #406fb1) drop-shadow(5px 8px 0 #224986) drop-shadow(7px 12px 2px #102c5a) drop-shadow(0 20px 20px rgba(0,0,0,.55))}
 
 /* ─ لوگو + نام ─ */
 .title{
   position:absolute;right:100px;top:346px;z-index:5;
-  font-family:Estedad,Vazirmatn,sans-serif;font-weight:700;font-size:58px;line-height:1.5;
-  color:#fff;white-space:nowrap;text-shadow:0 2px 0 #a9c8f2,0 4px 0 #618ac5,0 6px 0 #2e558f,0 12px 22px rgba(0,0,0,.48);
+  font-family:Estedad,Vazirmatn,sans-serif;font-weight:700;font-size:64px;line-height:1.5;
+  color:#fff;white-space:nowrap;text-shadow:0 2px 0 #d3e8ff,0 4px 0 #8fb6e8,0 6px 0 #5482c3,0 8px 0 #315b9c,1px 11px 0 #173969,2px 16px 20px rgba(0,0,0,.55);
 }
 
 /* ─ نام انگلیسی و ویژگی‌ها ─ */
 .en{
-  position:absolute;right:440px;top:298px;z-index:5;
+  position:absolute;right:485px;top:303px;z-index:5;
   font-size:22px;font-weight:600;letter-spacing:.22em;color:#b7d4f7;direction:ltr;
   text-transform:none;
 }
@@ -76,27 +76,50 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
 .ic.shield{background:linear-gradient(160deg,#3fc9a2,#0d8f6e)}
 .ic.key{background:linear-gradient(160deg,#a681f0,#6c48d6)}
 
-/* ══════════ صحنهٔ ایزومتریک فرم واقعی ══════════ */
-.stage{position:absolute;left:45px;top:85px;width:1000px;height:850px;z-index:3;perspective:1700px}
-.scene{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(8deg) rotateY(-19deg) rotateZ(-5deg)}
-.backplate{position:absolute;left:70px;top:80px;width:770px;height:630px;border-radius:40px;
-  background:linear-gradient(140deg,#3676df 0%,#173d8d 52%,#081d4d 100%);
-  border:2px solid rgba(169,211,255,.5);transform:translateZ(-85px);
-  box-shadow:12px 14px 0 #102f71,22px 26px 0 #081d4c,32px 40px 55px rgba(0,0,0,.4),0 0 90px rgba(55,141,255,.35)}
-.backplate:before{content:'';position:absolute;inset:28px;border:1px solid rgba(180,218,255,.2);border-radius:25px}
-.backplate:after{content:'';position:absolute;left:48px;right:48px;top:47px;height:2px;background:linear-gradient(90deg,rgba(255,255,255,.48),transparent)}
-.form-board{position:absolute;left:200px;top:68px;width:500px;transform:translateZ(50px);transform-style:preserve-3d;
-  border-radius:28px;background:#fff;box-shadow:4px 4px 0 #c8d6ed,8px 8px 0 #99b3d7,12px 12px 0 #7296c8,20px 27px 45px rgba(0,10,41,.45)}
-.form-board img{display:block;width:100%;height:auto;border-radius:28px}
-.detail{position:absolute;z-index:3;transform-style:preserve-3d;border-radius:16px;
-  box-shadow:4px 4px 0 #91aeda,8px 8px 0 #436cae,14px 22px 32px rgba(0,10,38,.4)}
-.detail img{display:block;width:100%;height:auto;border-radius:14px}
-.detail-field{width:300px;left:35px;top:300px;transform:translateZ(110px)}
-.detail-action{width:310px;left:610px;top:460px;transform:translateZ(145px)}
-.scene-mark{position:absolute;left:715px;top:133px;width:105px;height:105px;padding:19px;border-radius:26px;
-  background:linear-gradient(145deg,#f6faff,#cbdfff);transform:translateZ(40px);
-  box-shadow:5px 5px 0 #8caee1,10px 10px 0 #335b9b,17px 24px 35px rgba(0,0,0,.35)}
-.scene-mark img{width:100%;height:100%}
+/* ══════════ فرم HTML شیشه‌ای، با لایه‌های مستقل در فضای سه‌بعدی ══════════ */
+.stage{position:absolute;left:20px;top:72px;width:1010px;height:880px;z-index:3;perspective:1650px;direction:rtl}
+.scene{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(8deg) rotateY(20deg) rotateZ(5deg)}
+.backplate{position:absolute;left:105px;top:100px;width:730px;height:650px;border-radius:42px;
+  background:linear-gradient(145deg,rgba(106,180,255,.36),rgba(37,100,201,.24) 45%,rgba(11,38,103,.42));
+  border:2px solid rgba(194,229,255,.45);transform:translateZ(-95px);
+  box-shadow:8px 9px 0 rgba(42,110,200,.45),15px 18px 0 rgba(14,48,112,.7),32px 45px 60px rgba(0,0,0,.35),0 0 85px rgba(49,150,255,.3),inset 0 1px 0 rgba(255,255,255,.5)}
+.backplate:before{content:'';position:absolute;inset:24px;border:1px solid rgba(215,237,255,.18);border-radius:27px}
+.backplate:after{content:'';position:absolute;left:38px;right:38px;top:44px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.45),transparent)}
+.glass-card{position:absolute;left:190px;top:65px;width:535px;height:650px;border-radius:40px;transform:translateZ(10px);transform-style:preserve-3d;
+  background:linear-gradient(145deg,rgba(226,243,255,.88),rgba(192,224,255,.68) 48%,rgba(125,184,241,.73));
+  border:2px solid rgba(241,250,255,.82);box-shadow:6px 7px 0 rgba(150,198,240,.55),12px 14px 0 rgba(57,111,179,.48),22px 35px 65px rgba(0,15,45,.45),inset 0 2px 0 #fff}
+.glass-card:before{content:'';position:absolute;inset:12px;border:1px solid rgba(255,255,255,.35);border-radius:30px}
+.form-title{position:absolute;top:100px;right:0;left:0;text-align:center;color:#112b58;transform:translateZ(38px)}
+.form-title h2{font-family:Estedad,Vazirmatn,sans-serif;font-weight:900;font-size:34px;line-height:1.5}
+.form-title p{font-size:18px;font-weight:500;color:#3c628f;margin-top:6px}
+.form-logo{position:absolute;left:223px;top:20px;width:86px;height:86px;padding:15px;border-radius:24px;transform:translateZ(75px);
+  background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(196,222,255,.8));border:2px solid rgba(255,255,255,.9);
+  box-shadow:4px 5px 0 rgba(117,162,218,.5),0 18px 28px rgba(28,72,139,.25)}
+.form-logo img{width:100%;height:100%;display:block}
+.form-label{position:absolute;top:236px;right:52px;font-size:18px;font-weight:700;color:#23446c;transform:translateZ(38px)}
+.form-field{position:absolute;top:273px;right:47px;left:47px;height:74px;border-radius:18px;transform:translateZ(70px);
+  display:flex;align-items:center;justify-content:space-between;padding:0 22px;
+  background:linear-gradient(155deg,rgba(255,255,255,.96),rgba(229,242,255,.85));border:1px solid #fff;
+  box-shadow:3px 5px 0 rgba(139,180,226,.65),0 15px 25px rgba(28,72,139,.2);color:#7190b5;font-size:19px}
+.form-field svg{width:25px;height:25px;fill:none;stroke:#6d90bf;stroke-width:1.8}
+.form-button{position:absolute;top:375px;right:47px;left:47px;height:74px;border-radius:18px;transform:translateZ(105px);
+  display:grid;place-items:center;font-size:22px;font-weight:800;color:white;
+  background:linear-gradient(155deg,#62aaff,#256cf0 55%,#174eca);border:1px solid rgba(198,230,255,.9);
+  box-shadow:3px 5px 0 #2861c7,6px 9px 0 #12438e,0 18px 27px rgba(15,54,122,.35),inset 0 1px 0 rgba(255,255,255,.7)}
+.form-sep{position:absolute;top:484px;right:53px;left:53px;display:flex;align-items:center;gap:12px;font-size:16px;color:#52729b;transform:translateZ(30px)}
+.form-sep:before,.form-sep:after{content:'';height:1px;background:rgba(71,114,170,.35);flex:1}
+.form-pass{position:absolute;top:526px;right:48px;left:48px;height:68px;border-radius:17px;transform:translateZ(65px);
+  display:flex;align-items:center;justify-content:center;gap:12px;background:linear-gradient(145deg,rgba(226,255,249,.95),rgba(173,240,225,.78));
+  border:1px solid rgba(255,255,255,.9);color:#08755f;font-size:19px;font-weight:800;box-shadow:3px 5px 0 rgba(79,173,159,.5),0 15px 25px rgba(16,77,95,.2)}
+.form-pass svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.floating-lock{position:absolute;left:10px;top:190px;width:145px;height:145px;display:grid;place-items:center;border-radius:34px;transform:translateZ(130px);
+  background:linear-gradient(140deg,rgba(206,240,255,.78),rgba(69,153,246,.46));border:2px solid rgba(235,251,255,.8);
+  box-shadow:5px 7px 0 rgba(70,147,219,.5),10px 14px 0 rgba(24,72,143,.55),0 25px 40px rgba(0,13,44,.35),inset 0 2px 0 white}
+.floating-lock svg{width:70px;height:70px;fill:none;stroke:white;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 4px 8px rgba(8,52,112,.5))}
+.floating-chip{position:absolute;left:685px;top:465px;width:250px;height:93px;border-radius:24px;transform:translateZ(155px);display:flex;align-items:center;justify-content:center;gap:12px;
+  background:linear-gradient(140deg,rgba(186,246,237,.92),rgba(90,201,188,.75));border:2px solid rgba(231,255,252,.85);color:#085e56;font-size:20px;font-weight:800;direction:ltr;
+  box-shadow:5px 7px 0 rgba(42,133,138,.58),10px 14px 0 rgba(16,73,96,.68),0 22px 38px rgba(0,13,44,.36),inset 0 2px 0 white}
+.floating-chip svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 </style>
 </head>
 <body>
@@ -118,14 +141,21 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
       <li><span class="ic key"><svg viewBox="0 0 24 24"><circle cx="14.6" cy="9.4" r="4.4"/><path d="M11.4 12.6L4 20v.9h3.4v-2.4h2.4v-2.4"/></svg></span> ورود با گوگل و تلگرام و <b dir="ltr">Passkey</b></li>
   </ul>
 
-  <!-- ══ چپ: صحنهٔ سه‌بعدی؛ عکس و برش‌ها از فرم واقعی وردپرس هستند ══ -->
+  <!-- نمای HTML فرم، الهام‌گرفته از فرم واقعی آشنا -->
   <div class="stage" aria-hidden="true">
     <div class="scene">
       <div class="backplate"></div>
-      <div class="scene-mark"><img src="../infographic/img/ashna-icon.svg" alt=""></div>
-      <div class="form-board"><img src="img/shot/wp-login-card.jpg" alt=""></div>
-      <div class="detail detail-field"><img src="img/shot/wp-login-field.png" alt=""></div>
-      <div class="detail detail-action"><img src="img/shot/wp-login-action.png" alt=""></div>
+      <div class="glass-card">
+        <div class="form-logo"><img src="../infographic/img/ashna-icon.svg" alt=""></div>
+        <div class="form-title"><h2>ورود / ثبت‌نام</h2><p>برای ادامه، شماره موبایل یا ایمیل خود را وارد کنید.</p></div>
+        <div class="form-label">شماره موبایل یا ایمیل</div>
+        <div class="form-field"><span>شماره موبایل یا ایمیل</span><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 19h4"/></svg></div>
+        <div class="form-button">دریافت کد تأیید</div>
+        <div class="form-sep">یا ورود بدون پیامک</div>
+        <div class="form-pass"><svg viewBox="0 0 24 24"><path d="M12 12v7M9 13c0 4-.5 5.5-1.3 7M15 13c0 3 .2 5.5 1 7M6 15c0-6 1.2-10 6-10s6 4 6 10M3.5 12C4 6 6.6 2.5 12 2.5S20 6 20.5 12"/></svg>ورود سریع با اثر انگشت / چهره</div>
+      </div>
+      <div class="floating-lock"><svg viewBox="0 0 64 64"><path d="M32 5 52 13v16c0 13-8 23-20 28C20 52 12 42 12 29V13z"/><rect x="23" y="27" width="18" height="15" rx="3"/><path d="M27 27v-4a5 5 0 0 1 10 0v4M32 33v4"/></svg></div>
+      <div class="floating-chip"><svg viewBox="0 0 24 24"><circle cx="15" cy="9" r="4"/><path d="M12 12 4 20h3v-2h2v-2h2"/></svg>Passkey</div>
     </div>
   </div>
 </main>
