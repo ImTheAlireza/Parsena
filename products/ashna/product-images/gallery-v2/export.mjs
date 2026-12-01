@@ -19,8 +19,7 @@ try {
     if (only && i !== Number(only)-1) continue;
     const page = await browser.newPage({ viewport: { width: 800, height: 900 }, deviceScaleFactor: 2 });
     const failed=[]; page.on('requestfailed', r=>failed.push(r.url()));
-    await page.goto(pathToFileURL(path.join(here,'index.html')).href, { waitUntil:'load' });
-    await page.evaluate(n => {document.querySelectorAll('.slide').forEach((s,i)=>{if(i!==n)s.remove()}); document.body.style.padding='0'; document.body.style.gap='0'},i);
+    await page.goto(pathToFileURL(path.join(here,names[i]+'.html')).href, { waitUntil:'load' });
     await page.evaluate(()=>document.fonts.ready);
     const broken=await page.evaluate(()=>[...document.images].filter(x=>!x.complete||!x.naturalWidth).map(x=>x.src));
     if (failed.length || broken.length) throw new Error(JSON.stringify({failed,broken}));

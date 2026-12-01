@@ -5,7 +5,8 @@
     "alt": "ورود با کد یک‌بارمصرف",
     "width": 1600,
     "height": 1800,
-    "bytes": 124272
+    "bytes": 124272,
+    "html": "01-otp.html"
   },
   {
     "file": "02-gateways.webp",
@@ -13,7 +14,8 @@
     "alt": "درگاه‌های پیامکی و پیام‌رسان بله",
     "width": 1600,
     "height": 1800,
-    "bytes": 119118
+    "bytes": 119118,
+    "html": "02-gateways.html"
   },
   {
     "file": "03-limits.webp",
@@ -21,7 +23,8 @@
     "alt": "محدودیت درخواست‌های کد",
     "width": 1600,
     "height": 1800,
-    "bytes": 110532
+    "bytes": 110532,
+    "html": "03-limits.html"
   },
   {
     "file": "04-failover.webp",
@@ -29,7 +32,8 @@
     "alt": "ارسال از مسیر جایگزین",
     "width": 1600,
     "height": 1800,
-    "bytes": 100228
+    "bytes": 100228,
+    "html": "04-failover.html"
   },
   {
     "file": "05-sso.webp",
@@ -37,7 +41,8 @@
     "alt": "ورود با گوگل، تلگرام و Passkey",
     "width": 1600,
     "height": 1800,
-    "bytes": 100048
+    "bytes": 100048,
+    "html": "05-sso.html"
   },
   {
     "file": "06-appearance.webp",
@@ -45,7 +50,8 @@
     "alt": "شخصی‌سازی ظاهر فرم",
     "width": 1600,
     "height": 1800,
-    "bytes": 135026
+    "bytes": 135026,
+    "html": "06-appearance.html"
   },
   {
     "file": "07-panel.webp",
@@ -53,7 +59,8 @@
     "alt": "تصاویر واقعی پیشخوان آشنا",
     "width": 1600,
     "height": 1800,
-    "bytes": 122972
+    "bytes": 122972,
+    "html": "07-panel.html"
   },
   {
     "file": "08-form.webp",
@@ -61,6 +68,7 @@
     "alt": "تصویر واقعی فرم ورود آشنا",
     "width": 1600,
     "height": 1800,
-    "bytes": 88378
+    "bytes": 88378,
+    "html": "08-form.html"
   }
 ]

@@ -13,7 +13,7 @@ const browser = await playwright.launch({ executablePath: process.env.CHROMIUM_P
 try {
   const page = await browser.newPage({ viewport:{width:320,height:320}, deviceScaleFactor:1 });
   const failed=[]; page.on('requestfailed', r=>failed.push(r.url()));
-  await page.goto(pathToFileURL(path.join(here,'index.html')).href,{waitUntil:'load'});
+  await page.goto(pathToFileURL(path.resolve(here,'..','ashna-icon-320.html')).href,{waitUntil:'load'});
   if(failed.length) throw new Error('Assets failed to load: '+failed.join(', '));
   const png=await page.locator('#icon').screenshot({type:'png'});
   const target=path.resolve(here,'..','ashna-icon-320');
