@@ -13,7 +13,10 @@ const names = ['01-otp','02-gateways','03-limits','04-failover','05-sso','06-app
 const args = chromium.args.filter(x => !x.startsWith('--use-') && !x.startsWith('--in-process-gpu') && !x.startsWith('--enable-unsafe-swiftshader'));
 const browser = await playwright.launch({ executablePath: process.env.CHROMIUM_PATH ?? await chromium.executablePath(), args: [...args,'--disable-gpu','--force-color-profile=srgb'], headless: true });
 try {
+  const only = process.argv[2];
+  if (only && (!/^\d+$/.test(only) || +only < 1 || +only > names.length)) throw new Error("Frame number must be between 1 and 8");
   for (let i=0; i<names.length; i++) {
+    if (only && i !== Number(only)-1) continue;
     const page = await browser.newPage({ viewport: { width: 800, height: 900 }, deviceScaleFactor: 2 });
     const failed=[]; page.on('requestfailed', r=>failed.push(r.url()));
     await page.goto(pathToFileURL(path.join(here,'index.html')).href, { waitUntil:'load' });
