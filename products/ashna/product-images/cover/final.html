@@ -6,7 +6,7 @@
 <!--
   بازسازی HTML کاور نهایی آشنا (نسخهٔ آبی) — ۲۱۰۰ × ۱۰۴۰ px
   اجرا: product-images/cover/render-final.mjs   یا  باز کردن همین فایل در مرورگر
-  ساختار: لوگو بالا راست · ۵ ویژگی پایین راست · پنجرهٔ محصول (پنل ورود) سمت چپ
+  ساختار: لوگو بالا راست · ۴ ویژگی پایین راست · پنجرهٔ محصول (پنل ورود) سمت چپ
 -->
 <style>
 @font-face{font-family:Vazirmatn;src:url('../../assets/fonts/vazirmatn/Vazirmatn-Variable.woff2') format('woff2');font-weight:100 900;font-display:block}
@@ -26,15 +26,25 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
     linear-gradient(150deg,#0b2750 0%,#082046 46%,#04101f 100%);
   color:#fff;
 }
-/* بافت نقشه‌ای/سپرهای محو در پس‌زمینه */
+/* بافت پس‌زمینه: شبکهٔ نقطه‌ای + نشانه‌های سپر + خطوط نور */
 #cover .pattern{
-  position:absolute;inset:0;pointer-events:none;opacity:.45;
-  background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),
-                   linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);
-  background-size:104px 104px;
-  mask-image:radial-gradient(1200px 900px at 66% 40%,#000,transparent 78%);
-  -webkit-mask-image:radial-gradient(1200px 900px at 66% 40%,#000,transparent 78%);
+  position:absolute;inset:0;pointer-events:none;
+  background-image:
+    radial-gradient(rgba(255,255,255,.16) 1.2px, transparent 1.3px),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='210' height='210' viewBox='0 0 210 210'><g fill='none' stroke='%23ffffff' stroke-opacity='.11' stroke-width='1.6'><path d='M40 44l20 8v17c0 12-8 21-20 25-12-4-20-13-20-25V52l20-8z'/><path d='M150 122l16 7v14c0 10-7 18-16 21-9-3-16-11-16-21v-14l16-7z'/></g></svg>");
+  background-size:34px 34px, 210px 210px;
+  background-position:0 0, 18px 12px;
+  mask-image:radial-gradient(1300px 980px at 62% 38%,#000 30%,transparent 82%);
+  -webkit-mask-image:radial-gradient(1300px 980px at 62% 38%,#000 30%,transparent 82%);
+  opacity:.9;
 }
+/* خطوط نور مورب */
+#cover .streaks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#cover .streaks i{position:absolute;width:1px;height:1400px;background:linear-gradient(180deg,transparent,rgba(140,190,255,.30),transparent);transform:rotate(24deg)}
+#cover .streaks i:nth-child(1){left:1500px;top:-320px}
+#cover .streaks i:nth-child(2){left:1660px;top:-180px;opacity:.7}
+#cover .streaks i:nth-child(3){left:1180px;top:-420px;opacity:.5}
+#cover .streaks i:nth-child(4){left:1880px;top:-80px;opacity:.35}
 /* هالهٔ نرم گوشه‌ها */
 #cover .glow{position:absolute;border-radius:50%;filter:blur(80px);pointer-events:none}
 #cover .g1{width:760px;height:760px;right:-120px;top:-260px;background:rgba(46,124,246,.30)}
@@ -46,12 +56,17 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
 
 /* ─ لوگو + نام ─ */
 .title{
-  position:absolute;right:106px;top:312px;z-index:5;
+  position:absolute;right:106px;top:340px;z-index:5;
   font-family:Estedad,Vazirmatn,sans-serif;font-weight:700;font-size:54px;line-height:1.5;
   color:#fff;white-space:nowrap;text-shadow:0 8px 24px rgba(0,0,0,.35);
 }
 
-/* ─ ۵ ویژگی ─ */
+/* ─ نام انگلیسی و ویژگی‌ها ─ */
+.en{
+  position:absolute;right:410px;top:286px;z-index:5;
+  font-size:22px;font-weight:600;letter-spacing:.22em;color:#b7d4f7;direction:ltr;
+  text-transform:none;
+}
 .feats{list-style:none;position:absolute;right:106px;top:452px;z-index:5;display:flex;flex-direction:column;gap:16px}
 .feats li{
   display:flex;align-items:center;gap:22px;height:86px;
@@ -60,7 +75,7 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
 .feats b{font-weight:800}
 .ic{
   flex:none;width:74px;height:74px;border-radius:20px;display:grid;place-items:center;
-  box-shadow:0 16px 30px rgba(2,10,26,.42),inset 0 1px 0 rgba(255,255,255,.30);
+  box-shadow:0 16px 30px rgba(2,10,26,.42),inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.14);
 }
 .ic svg{width:38px;height:38px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ic.chat{background:linear-gradient(160deg,#4d8ef7,#1d5ed8)}
@@ -71,8 +86,17 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
 /* ══════════ پنجرهٔ محصول (چپ) ══════════ */
 .stage{position:absolute;left:52px;top:118px;width:948px;height:812px;z-index:3}
 .window{
-  position:absolute;inset:0;border-radius:26px;overflow:hidden;background:#f4f7fd;
-  box-shadow:0 60px 110px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.35);
+  position:absolute;inset:0;border-radius:28px;overflow:hidden;background:#f4f7fd;
+  box-shadow:
+    0 70px 120px rgba(0,0,0,.60),
+    0 0 0 1px rgba(255,255,255,.30),
+    0 0 0 10px rgba(255,255,255,.045),
+    0 0 90px rgba(60,130,246,.28);
+}
+.window::after{
+  content:'';position:absolute;inset:0;border-radius:28px;pointer-events:none;
+  background:linear-gradient(150deg,rgba(255,255,255,.55),transparent 26%,transparent 72%,rgba(160,200,255,.30));
+  mix-blend-mode:screen;opacity:.35;
 }
 /* نوار مرورگر */
 .chrome{height:56px;display:flex;direction:ltr;align-items:center;justify-content:space-between;padding:0 28px;background:#eef3fb}
@@ -104,7 +128,7 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
 
 /* سمت چپ تصویر = فرم ورود */
 .form{
-  flex:1;background:#fff;direction:rtl;padding:44px 30px 30px;display:flex;flex-direction:column;align-items:center;
+  flex:1;background:#fff;direction:rtl;padding:26px 30px 26px;display:flex;flex-direction:column;align-items:center;justify-content:center;
 }
 .form .badge{
   width:70px;height:70px;border-radius:20px;display:grid;place-items:center;
@@ -134,18 +158,21 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
 }
 .socials .s img{width:18px;height:18px;display:block}
 .socials .s.passkey{color:#1f9e78;border-color:#c9ece0;background:#f3fbf8}
+.form .shot{display:block;width:100%;height:auto;max-height:100%;object-fit:contain;box-shadow:0 22px 44px rgba(23,53,110,.16);border-radius:26px}
 </style>
 </head>
 <body>
 <main id="cover" aria-label="کاور آشنا، افزونهٔ ورود و ثبت‌نام وردپرس">
   <div class="pattern"></div>
+  <div class="streaks"><i></i><i></i><i></i><i></i></div>
   <div class="glow g1"></div><div class="glow g2"></div>
 
-  <!-- ══ راست: لوگو و ۵ ویژگی ══ -->
+  <!-- ══ راست: لوگو و ۴ ویژگی ══ -->
   <div class="brand">
     <img class="logo" src="../infographic/img/ashna-logo-white.svg" alt="آشنا">
   </div>
   <div class="title">ورود و ثبت‌نام پیامکی وردپرس</div>
+  <div class="en">ASHNA</div>
 
   <ul class="feats">
       <li><span class="ic chat"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="12" rx="4"/><path d="M8 9.5h8M8 13.5h5"/><path d="M8 17.5l-1.6 3 3.4-1.6"/></svg></span> ورود با کد پیامکی، بدون رمز عبور</li>
@@ -164,30 +191,8 @@ body{font-family:Vazirmatn,sans-serif;-webkit-font-smoothing:antialiased;text-re
       <div class="screen">
         <!-- فرم ورود -->
         <div class="form">
-          <div class="badge"><img src="../infographic/img/ashna-icon.svg" alt=""></div>
-          <h3>ورود / ثبت‌نام</h3>
-          <div class="hint">برای ادامه، شماره موبایل یا ایمیل خود را وارد کنید</div>
-
-          <div class="field">
-            <label>شماره موبایل یا ایمیل</label>
-            <div class="input">
-              <svg viewBox="0 0 24 24"><rect x="6.5" y="2.8" width="11" height="18.4" rx="2.6"/><path d="M10.6 18.2h2.8"/></svg>
-              شماره موبایل (0912…) یا ایمیل
-            </div>
-          </div>
-          <div class="field">
-            <label>حاصل جمع ۳۴ + ۴ چند می‌شود؟</label>
-            <div class="input">پاسخ عدد را وارد کنید…</div>
-          </div>
-
-          <div class="btn">دریافت کد تأیید</div>
-
-          <div class="or">یا ورود با</div>
-          <div class="socials">
-            <span class="s"><svg width="24" height="24" viewBox="0 0 48 48"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-2.8-.4-4H24v7.6h12c-.2 2-1.6 5-4.5 7l-.1.3 6.5 5 .5.1c4.1-3.8 6.4-9.4 6.4-16z"/><path fill="#34A853" d="M24 46c5.6 0 10.3-1.8 13.7-5l-6.6-5.1c-1.8 1.2-4.1 2-7.1 2-5.5 0-10.1-3.6-11.8-8.6l-.3.1-6.8 5.2-.1.3C8.6 41 15.7 46 24 46z"/><path fill="#FBBC05" d="M12.2 29.3c-.4-1.3-.7-2.7-.7-4.1s.2-2.8.7-4.1l-.1-.3-6.9-5.3-.2.1A22 22 0 002 25.2c0 3.5.9 6.8 2.5 9.7l7.7-5.6z"/><path fill="#EB4335" d="M24 9.9c3.9 0 6.5 1.7 8 3.1l5.8-5.7C34.3 3.8 29.6 2 24 2 15.7 2 8.6 7 5 14.2l7.2 5.4C13.9 14.5 18.5 9.9 24 9.9z"/></svg> ورود با گوگل</span>
-            <span class="s"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#2AABEE"/><path d="M7 12.2l8.6-3.3c.6-.2 1.1.2.9.9l-1.5 7c-.1.5-.5.6-.9.4l-2.4-1.8-1.2 1.2c-.2.2-.4.3-.6.1l.3-2.4 4.3-3.9c.3-.3 0-.4-.3-.2l-5.3 3.3-1.9-.6z" fill="#fff"/></svg> ورود با تلگرام</span>
-            <span class="s passkey"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1f9e78" stroke-width="2" stroke-linecap="round"><circle cx="14.6" cy="9.4" r="4.2"/><path d="M11.5 12.5L4.6 19.4v1h3.2v-2.2h2.2v-2.2"/></svg> Passkey</span>
-          </div>
+          <!-- اسکرین‌شات واقعی فرم ورود آشنا، از وردپرس Playground با نسخهٔ آزمایشی بدون لایسنس ۳.۱.۴ افزونه -->
+          <img class="shot" src="img/shot/wp-login-card.jpg" alt="فرم ورود/ثبت‌نام آشنا">
         </div>
 
         <!-- پنل آبی -->

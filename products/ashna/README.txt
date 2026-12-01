@@ -4,7 +4,7 @@
 ساختار پوشه
 -----------
 ashna.php, uninstall.php, index.php   فایل‌های اصلی افزونه (ریشهٔ پلاگین)
-RTL_License.php                       لایسنس راست‌چین
+RTL_License_c1595a7238d64f3a.php      فایل لایسنس راست‌چین (نام مورد انتظار افزونه)
 includes/                             کلاس‌های افزونه
 templates/                            قالب‌های پیشخوان
 assets/                               CSS/JS/فونت افزونه (داخل پلاگین)

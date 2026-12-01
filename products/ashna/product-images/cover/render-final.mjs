@@ -1,5 +1,7 @@
 // رندر کاور بازسازی‌شده (final.html)  →  ashna-cover-final.jpg / .png  (۲۱۰۰×۱۰۴۰)
 import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { unlinkSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -21,6 +23,13 @@ try {
   if (broken.length) throw new Error('تصاویر لود نشدند: ' + broken.join(', '));
   const cover = page.locator('#cover');
   await cover.screenshot({ path: path.join(here, 'ashna-cover-final.jpg'), type: 'jpeg', quality: 80, scale: 'css' });
-  await cover.screenshot({ path: path.join(here, 'ashna-cover-final.png'), type: 'png', scale: 'css' });
+  // ImageMagick quantization keeps the PNG below the marketplace's 1 MB limit.
+  const raw = path.join(here, '.cover-render-temp.png');
+  const png = path.join(here, 'ashna-cover-final.png');
+  try {
+    await cover.screenshot({ path: raw, type: 'png', scale: 'css' });
+    execFileSync('convert', [raw, '-strip', '-colors', '256', '-define', 'png:compression-level=9', png]);
+    if (statSync(png).size > 1000000) throw new Error('PNG is larger than 1 MB');
+  } finally { try { unlinkSync(raw); } catch {} }
   console.log('✔ ashna-cover-final.jpg / .png');
 } finally { await browser.close(); }
