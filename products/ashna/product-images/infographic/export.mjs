@@ -19,7 +19,7 @@ function loadPackage(name) {
     try {
       return cacheRequire(name);
     } catch {
-      throw new Error(`Missing ${name}. See product-images/infographic/README-FA.md for installation.`);
+      throw new Error(`Missing ${name}. Install the dependencies in product-images/package.json.`);
     }
   }
 }
