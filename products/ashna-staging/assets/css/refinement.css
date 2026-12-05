@@ -1,0 +1,1596 @@
+
+/* ==========================================================================
+   Final refinement: glass action bar, icon-only animated sidebar collapse,
+   compact social setup + education modal, and modern dashboard cards.
+   ========================================================================== */
+
+/* Glass bottom action bar. The old inline background is intentionally
+   overridden so the content underneath remains subtly visible. */
+#ashna-app-shell .ashna-bottom-save-bar,
+.ashna-logs-shell .ashna-bottom-save-bar {
+	background: rgba(255, 255, 255, 0.56) !important;
+	border: 1px solid rgba(255, 255, 255, 0.68) !important;
+	box-shadow:
+		0 18px 44px -24px rgba(30, 41, 59, 0.48),
+		inset 0 1px 0 rgba(255, 255, 255, 0.82) !important;
+	backdrop-filter: blur(20px) saturate(155%) !important;
+	-webkit-backdrop-filter: blur(20px) saturate(155%) !important;
+}
+#ashna-app-shell.is-dark .ashna-bottom-save-bar,
+.ashna-logs-shell.is-dark .ashna-bottom-save-bar {
+	background: rgba(15, 23, 42, 0.52) !important;
+	border-color: rgba(148, 163, 184, 0.18) !important;
+	box-shadow:
+		0 22px 50px -22px rgba(0, 0, 0, 0.72),
+		inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+#ashna-app-shell .ashna-has-unsaved .ashna-bottom-save-bar,
+#ashna-app-shell.is-dark .ashna-has-unsaved .ashna-bottom-save-bar {
+	border-color: rgba(96, 165, 250, 0.56) !important;
+	box-shadow:
+		0 0 0 3px rgba(59, 130, 246, 0.1),
+		0 20px 48px -22px rgba(37, 99, 235, 0.4) !important;
+}
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+	#ashna-app-shell .ashna-bottom-save-bar { background: rgba(255, 255, 255, 0.95) !important; }
+	#ashna-app-shell.is-dark .ashna-bottom-save-bar { background: rgba(20, 27, 45, 0.95) !important; }
+}
+
+/* Icon-only sidebar collapse. The visible label is kept for assistive
+   technology but not shown; the button morphs between collapse directions. */
+@media (min-width: 1025px) {
+	#ashna-app-shell .ashna-sidebar-collapse {
+		justify-content: center !important;
+		width: 40px !important;
+		min-width: 40px !important;
+		height: 38px !important;
+		min-height: 38px !important;
+		margin: auto auto 4px !important;
+		padding: 0 !important;
+		border-radius: 12px !important;
+		overflow: hidden;
+	}
+	#ashna-app-shell .ashna-sidebar-collapse-label {
+		position: absolute !important;
+		width: 1px !important;
+		height: 1px !important;
+		padding: 0 !important;
+		margin: -1px !important;
+		overflow: hidden !important;
+		clip: rect(0, 0, 0, 0) !important;
+		white-space: nowrap !important;
+		border: 0 !important;
+	}
+	#ashna-app-shell .ashna-sidebar-collapse-svg {
+		width: 19px !important;
+		height: 19px !important;
+		transition: transform 0.34s cubic-bezier(0.8, 0, 0.2, 1) !important;
+	}
+	#ashna-app-shell .ashna-sidebar-collapse:hover .ashna-sidebar-collapse-svg {
+		transform: translateX(-2px);
+	}
+	#ashna-app-shell.is-sidebar-collapsed .ashna-sidebar-collapse {
+		width: 42px !important;
+		min-width: 42px !important;
+	}
+	#ashna-app-shell.is-sidebar-collapsed .ashna-sidebar-collapse:hover .ashna-sidebar-collapse-svg {
+		transform: rotate(180deg) translateX(-2px);
+	}
+	/* Smooth expansion/collapse rather than an abrupt track jump. */
+	#ashna-app-shell .ashna-app-body {
+		transition: grid-template-columns 0.34s cubic-bezier(0.8, 0, 0.2, 1);
+	}
+	#ashna-app-shell .ashna-nav-item,
+	#ashna-app-shell .ashna-sidebar {
+		transition:
+			width 0.34s cubic-bezier(0.8, 0, 0.2, 1),
+			padding 0.34s cubic-bezier(0.8, 0, 0.2, 1),
+			color 0.18s ease,
+			background 0.18s ease,
+			transform 0.18s ease,
+			box-shadow 0.18s ease !important;
+	}
+	#ashna-app-shell .ashna-nav-label {
+		transition: opacity 0.18s ease;
+	}
+	#ashna-app-shell.is-sidebar-collapsed .ashna-nav-label {
+		display: block !important;
+		opacity: 0;
+		width: 0;
+		height: 0;
+		overflow: hidden;
+		pointer-events: none;
+	}
+}
+
+/* ==========================================================================
+   Dashboard cards v2 (8 cards = 4 status + 4 KPI)
+   - Status cards are links (whole card clickable, one real button inside).
+   - KPI cards are NOT links, so they have no hover-lift (no fake affordance).
+   - Colour = meaning: amber = needs attention, blue = configured, green = ready,
+     slate = nothing to report, red = only when there is something wrong.
+   - Layout reacts to the width of its own container (WP admin menus eat width).
+   ========================================================================== */
+#ashna-tab-dashboard .ashna-dc {
+	container: ashna-dc / inline-size;
+	display: block;
+	margin: 0 0 6px;
+}
+
+/* tones: --t = rgb triplet, --ink = readable glyph/text colour on a tint */
+#ashna-tab-dashboard .ashna-dc-card,
+#ashna-tab-dashboard .ashna-dc-card.is-blue { --t: 37, 99, 235; --ink: #1d4ed8; --on-solid: #fff; }
+#ashna-tab-dashboard .ashna-dc-card.is-amber  { --t: 245, 158, 11; --ink: #b45309; }
+#ashna-tab-dashboard .ashna-dc-card.is-green  { --t: 16, 185, 129; --ink: #047857; }
+#ashna-tab-dashboard .ashna-dc-card.is-purple { --t: 139, 92, 246; --ink: #6d28d9; }
+#ashna-tab-dashboard .ashna-dc-card.is-red    { --t: 239, 68, 68;  --ink: #b91c1c; }
+#ashna-tab-dashboard .ashna-dc-card.is-slate  { --t: 100, 116, 139; --ink: #475569; }
+
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-card { --on-solid: #0b1120; --ink: rgb(var(--t)); }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-card.is-blue   { --t: 96, 165, 250; }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-card.is-amber  { --t: 251, 191, 36; }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-card.is-green  { --t: 52, 211, 153; }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-card.is-purple { --t: 167, 139, 250; }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-card.is-red    { --t: 248, 113, 113; }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-card.is-slate  { --t: 148, 163, 184; }
+
+/* section titles */
+#ashna-tab-dashboard .ashna-dc-section {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin: 24px 2px 12px;
+}
+#ashna-tab-dashboard .ashna-dc-section:first-child { margin-top: 20px; }
+#ashna-tab-dashboard .ashna-dc-section h3 {
+	margin: 0;
+	padding: 0;
+	font-size: 13.5px;
+	font-weight: 800;
+	line-height: 1.6;
+	color: var(--s-text);
+}
+#ashna-tab-dashboard .ashna-dc-section::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: linear-gradient(to left, var(--s-border), transparent);
+}
+
+/* grid: 4 -> 2 -> 1 columns based on the container, not the window */
+#ashna-tab-dashboard .ashna-dc-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 14px;
+}
+@container ashna-dc (max-width: 959px) {
+	#ashna-tab-dashboard .ashna-dc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container ashna-dc (max-width: 479px) {
+	#ashna-tab-dashboard .ashna-dc-status-grid { grid-template-columns: minmax(0, 1fr); }
+	/* phones: KPI stay 2x2 so four numbers don't become a long scroll */
+	#ashna-tab-dashboard .ashna-dc-grid { gap: 10px; }
+	#ashna-tab-dashboard .ashna-dc-kpi { padding: 14px; }
+	#ashna-tab-dashboard .ashna-dc-kpi .ashna-dc-top { flex-direction: column; align-items: flex-start; gap: 8px; }
+	#ashna-tab-dashboard .ashna-dc-number { font-size: 32px; }
+}
+
+/* card shell */
+#ashna-tab-dashboard .ashna-dc-card {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	min-width: 0;
+	padding: 16px;
+	overflow: hidden;
+	isolation: isolate;
+	border-radius: 22px;
+	border: 1px solid rgba(15, 23, 42, 0.08);
+	background:
+		radial-gradient(150px 110px at 100% 0%, rgba(var(--t), 0.14), transparent 72%),
+		var(--s-bg-surface);
+	box-shadow:
+		0 1px 2px rgba(15, 23, 42, 0.04),
+		0 14px 28px -22px rgba(15, 23, 42, 0.3);
+	transition: transform 0.22s cubic-bezier(0.8, 0, 0.2, 1), border-color 0.2s ease, box-shadow 0.22s ease;
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-card {
+	border-color: rgba(148, 163, 184, 0.14);
+	background:
+		radial-gradient(150px 110px at 100% 0%, rgba(var(--t), 0.2), transparent 72%),
+		var(--s-bg-surface);
+	box-shadow: 0 18px 34px -26px rgba(0, 0, 0, 0.85);
+}
+#ashna-tab-dashboard .ashna-dc-status:hover {
+	transform: translateY(-3px);
+	border-color: rgba(var(--t), 0.4);
+	box-shadow:
+		0 1px 2px rgba(15, 23, 42, 0.04),
+		0 26px 40px -26px rgba(var(--t), 0.55);
+}
+#ashna-tab-dashboard .ashna-dc-status:active { transform: translateY(-1px); }
+
+/* top row: icon + tag */
+#ashna-tab-dashboard .ashna-dc-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	min-height: 44px;
+}
+#ashna-tab-dashboard .ashna-dc-icon {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 50%;
+	color: var(--ink);
+	background: linear-gradient(145deg, rgba(var(--t), 0.22), rgba(var(--t), 0.08));
+	box-shadow:
+		inset 0 0 0 1px rgba(var(--t), 0.26),
+		0 8px 16px -8px rgba(var(--t), 0.55);
+}
+#ashna-tab-dashboard .ashna-dc-icon svg { width: 21px; height: 21px; }
+
+#ashna-tab-dashboard .ashna-dc-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 4px 11px 4px 12px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 700;
+	line-height: 1.6;
+	white-space: nowrap;
+	color: var(--ink);
+	background: rgba(var(--t), 0.1);
+	box-shadow: inset 0 0 0 1px rgba(var(--t), 0.2);
+}
+#ashna-tab-dashboard .ashna-dc-tag i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: rgb(var(--t));
+	box-shadow: 0 0 0 3px rgba(var(--t), 0.22);
+}
+
+/* text */
+#ashna-tab-dashboard .ashna-dc-body {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+#ashna-tab-dashboard .ashna-dc-title {
+	font-size: 15px;
+	font-weight: 800;
+	line-height: 1.6;
+	color: var(--s-text);
+}
+#ashna-tab-dashboard .ashna-dc-hint {
+	font-size: 12px;
+	line-height: 1.75;
+	color: var(--s-text-muted);
+	overflow-wrap: anywhere;
+}
+
+/* status footer = the only real button; ::after stretches it over the card */
+#ashna-app-shell #ashna-tab-dashboard .ashna-dc-link {
+	all: unset;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	width: 100%;
+	margin-top: auto;
+	padding-top: 12px;
+	border-top: 1px solid rgba(100, 116, 139, 0.18);
+	font-size: 12.5px;
+	font-weight: 700;
+	line-height: 1.6;
+	color: var(--ink);
+	cursor: pointer;
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dc-link::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: 22px;
+}
+/* the shell has a global !important focus outline on buttons; the ring lives on the whole card instead */
+#ashna-app-shell #ashna-tab-dashboard .ashna-dc-link:focus-visible { outline: none !important; }
+#ashna-app-shell #ashna-tab-dashboard .ashna-dc-link:focus-visible::after {
+	outline: 2px solid var(--s-primary);
+	outline-offset: -3px;
+}
+#ashna-tab-dashboard .ashna-dc-go {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	margin-block: -3px;
+	border-radius: 50%;
+	color: var(--ink);
+	background: rgba(var(--t), 0.12);
+	transition: transform 0.22s cubic-bezier(0.8, 0, 0.2, 1), background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+#ashna-tab-dashboard .ashna-dc-go svg { width: 15px; height: 15px; }
+#ashna-tab-dashboard .ashna-dc-status:hover .ashna-dc-go,
+#ashna-tab-dashboard .ashna-dc-link:focus-visible .ashna-dc-go {
+	transform: translateX(-3px);
+	background: var(--ink);
+	color: var(--on-solid);
+	box-shadow: 0 8px 16px -6px rgba(var(--t), 0.6);
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-status:hover .ashna-dc-go,
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dc-link:focus-visible .ashna-dc-go {
+	background: rgb(var(--t));
+}
+
+/* KPI */
+#ashna-tab-dashboard .ashna-dc-kpi { gap: 10px; }
+#ashna-tab-dashboard .ashna-dc-kpi .ashna-dc-top {
+	flex-wrap: nowrap;
+	justify-content: flex-start;
+	gap: 11px;
+}
+#ashna-tab-dashboard .ashna-dc-label {
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.6;
+	color: var(--s-text-secondary);
+}
+#ashna-tab-dashboard .ashna-dc-number {
+	font-size: clamp(28px, 3.4cqw, 38px);
+	font-weight: 800;
+	line-height: 1.15;
+	letter-spacing: -0.03em;
+	font-variant-numeric: tabular-nums;
+	color: var(--s-text);
+}
+#ashna-tab-dashboard .ashna-dc-kpi.is-red .ashna-dc-number { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+	#ashna-tab-dashboard .ashna-dc-card,
+	#ashna-tab-dashboard .ashna-dc-go { transition: none; }
+	#ashna-tab-dashboard .ashna-dc-status:hover,
+	#ashna-tab-dashboard .ashna-dc-status:hover .ashna-dc-go { transform: none; }
+}
+
+/* Google / Telegram: compact provider cards next to each other. */
+#ashna-tab-social .ashna-sso-card-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px;
+	align-items: start;
+	margin-bottom: 14px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-card {
+	min-width: 0;
+	margin: 0;
+	padding: 17px 18px;
+	border-radius: 16px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-head {
+	align-items: flex-start;
+	gap: 10px;
+	padding-bottom: 12px;
+	margin-bottom: 14px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-card-head-title {
+	gap: 9px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-card-icon {
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-card-head h2 {
+	font-size: 14px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-card-head p {
+	font-size: 10.5px;
+	line-height: 1.7;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-columns {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-guide {
+	display: none;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-config {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-config .ashna-sso-col-title {
+	margin-bottom: 10px;
+	font-size: 12px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-head-actions {
+	gap: 8px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-url-row {
+	gap: 7px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-tools {
+	gap: 8px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-field {
+	gap: 5px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-scope {
+	padding: 12px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-scope-title {
+	font-size: 11px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-scope p,
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-scope li {
+	font-size: 10.4px;
+	line-height: 1.8;
+}
+
+/* Compact education launcher above the provider cards. */
+#ashna-tab-social .ashna-sso-edu-launcher {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	margin: 0 0 14px;
+	padding: 13px 15px;
+	border: 1px solid rgba(37, 99, 235, 0.18);
+	border-radius: 15px;
+	background:
+		linear-gradient(120deg, rgba(37, 99, 235, 0.08), rgba(59, 130, 246, 0.035)),
+		var(--s-bg-surface);
+	color: var(--s-text);
+	font: inherit;
+	text-align: right;
+	cursor: pointer;
+	box-shadow: 0 14px 30px -28px rgba(37, 99, 235, 0.55);
+	transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+#ashna-tab-social .ashna-sso-edu-launcher:hover {
+	transform: translateY(-1px);
+	border-color: rgba(37, 99, 235, 0.4);
+	box-shadow: 0 18px 34px -26px rgba(37, 99, 235, 0.5);
+}
+#ashna-tab-social .ashna-sso-edu-launcher > svg {
+	flex: 0 0 auto;
+	width: 34px;
+	height: 34px;
+	padding: 7px;
+	border-radius: 11px;
+	background: rgba(37, 99, 235, 0.11);
+	color: var(--s-primary);
+}
+#ashna-tab-social .ashna-sso-edu-launcher-copy {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+	gap: 2px;
+}
+#ashna-tab-social .ashna-sso-edu-launcher-copy strong {
+	font-size: 12.5px;
+	font-weight: 800;
+	line-height: 1.6;
+}
+#ashna-tab-social .ashna-sso-edu-launcher-copy small {
+	font-size: 10.5px;
+	line-height: 1.75;
+	color: var(--s-text-muted);
+}
+#ashna-tab-social .ashna-sso-edu-launcher-action {
+	flex: 0 0 auto;
+	padding: 6px 10px;
+	border-radius: 9px;
+	background: var(--s-primary);
+	color: #ffffff;
+	font-size: 10.5px;
+	font-weight: 750;
+	white-space: nowrap;
+}
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-edu-launcher {
+	border-color: rgba(96, 165, 250, 0.2);
+	background:
+		linear-gradient(120deg, rgba(96, 165, 250, 0.11), rgba(59, 130, 246, 0.04)),
+		#141b2d;
+}
+
+/* Education modal. The full content remains in the DOM and is accessible by
+   click/touch and keyboard; no external assets are used. */
+#ashna-app-shell .ashna-sso-edu-modal[hidden] {
+	display: none !important;
+}
+#ashna-app-shell .ashna-sso-edu-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 2147482000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+}
+#ashna-app-shell .ashna-sso-edu-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(7, 12, 25, 0.64);
+	backdrop-filter: blur(7px);
+	-webkit-backdrop-filter: blur(7px);
+	animation: ashnaSsoEduFade 0.28s cubic-bezier(0.8, 0, 0.2, 1) both;
+}
+#ashna-app-shell .ashna-sso-edu-dialog {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	width: min(620px, 100%);
+	max-height: min(88vh, 920px);
+	overflow: hidden;
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	border-radius: 21px;
+	background: var(--s-bg-surface);
+	box-shadow: 0 36px 90px -28px rgba(2, 6, 23, 0.7);
+	outline: none;
+	animation: ashnaSsoEduIn 0.34s cubic-bezier(0.8, 0, 0.2, 1) both;
+}
+#ashna-app-shell.is-dark .ashna-sso-edu-dialog {
+	border-color: rgba(148, 163, 184, 0.18);
+	background: #141b2d;
+}
+#ashna-app-shell .ashna-sso-edu-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 18px;
+	padding: 20px 22px 16px;
+	border-bottom: 1px solid var(--s-border);
+	background:
+		linear-gradient(120deg, rgba(37, 99, 235, 0.07), transparent 62%),
+		var(--s-bg-surface);
+}
+#ashna-app-shell.is-dark .ashna-sso-edu-head {
+	background: linear-gradient(120deg, rgba(96, 165, 250, 0.09), transparent 62%), #141b2d;
+}
+#ashna-app-shell .ashna-sso-edu-eyebrow {
+	display: block;
+	margin-bottom: 4px;
+	color: var(--s-primary);
+	font-size: 10.5px;
+	font-weight: 800;
+}
+#ashna-app-shell .ashna-sso-edu-head h2 {
+	margin: 0;
+	color: var(--s-text);
+	font-size: 18px;
+	font-weight: 850;
+	line-height: 1.55;
+}
+#ashna-app-shell .ashna-sso-edu-head p {
+	margin: 4px 0 0;
+	color: var(--s-text-muted);
+	font-size: 11.5px;
+	line-height: 1.85;
+}
+#ashna-app-shell .ashna-sso-edu-close {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 36px;
+	height: 36px;
+	padding: 0;
+	border: 1px solid var(--s-border);
+	border-radius: 11px;
+	background: var(--s-bg-subtle);
+	color: var(--s-text-secondary);
+	cursor: pointer;
+	transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+#ashna-app-shell .ashna-sso-edu-close:hover {
+	background: var(--s-bg-hover);
+	color: var(--s-primary);
+	transform: rotate(3deg);
+}
+#ashna-app-shell .ashna-sso-edu-close svg {
+	width: 18px;
+	height: 18px;
+}
+#ashna-app-shell .ashna-sso-edu-body {
+	display: block;
+	padding: 18px 20px 20px;
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+#ashna-app-shell .ashna-sso-edu-section[hidden] {
+	display: none !important;
+}
+#ashna-app-shell .ashna-sso-edu-section {
+	min-width: 0;
+	padding: 18px;
+	border: 1px solid var(--s-border);
+	border-radius: 15px;
+	background: var(--s-bg-subtle);
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-col-title {
+	margin: 0 0 12px;
+	font-size: 13px;
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-steps {
+	gap: 10px;
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-step {
+	gap: 9px;
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-step-num {
+	width: 23px;
+	height: 23px;
+	border-radius: 8px;
+	font-size: 10px;
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-step-body strong {
+	font-size: 11.5px;
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-step-body p {
+	font-size: 10.7px;
+	line-height: 1.85;
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-console-link {
+	margin-top: 13px;
+}
+#ashna-app-shell .ashna-sso-edu-foot {
+	padding: 13px 20px 16px;
+	border-top: 1px solid var(--s-border);
+	color: var(--s-text-muted);
+	font-size: 10.8px;
+	line-height: 1.85;
+	background: var(--s-bg-subtle);
+}
+@keyframes ashnaSsoEduFade {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+@keyframes ashnaSsoEduIn {
+	from { opacity: 0; transform: translateY(10px) scale(0.985); }
+	to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 960px) {
+	#ashna-tab-social .ashna-sso-card-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-app-shell .ashna-sso-edu-body {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (max-width: 640px) {
+	#ashna-app-shell .ashna-sso-edu-modal {
+		padding: 10px;
+	}
+	#ashna-app-shell .ashna-sso-edu-dialog {
+		max-height: 94vh;
+		border-radius: 17px;
+	}
+	#ashna-app-shell .ashna-sso-edu-head {
+		padding: 16px;
+	}
+	#ashna-app-shell .ashna-sso-edu-head h2 {
+		font-size: 15px;
+	}
+	#ashna-app-shell .ashna-sso-edu-body {
+		padding: 13px;
+	}
+	#ashna-tab-social .ashna-sso-edu-launcher {
+		flex-wrap: wrap;
+		padding: 12px;
+	}
+	#ashna-tab-social .ashna-sso-edu-launcher-action {
+		margin-right: 46px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#ashna-app-shell .ashna-sso-edu-backdrop,
+	#ashna-app-shell .ashna-sso-edu-dialog,
+	#ashna-app-shell .ashna-app-body,
+	#ashna-app-shell .ashna-sidebar,
+	#ashna-app-shell .ashna-sidebar-collapse-svg {
+		animation: none !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* One compact education trigger at the top of each provider card. */
+#ashna-tab-social .ashna-sso-card-edu-trigger {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	margin: -2px 0 15px;
+	padding: 10px 11px;
+	border: 1px solid rgba(37, 99, 235, 0.16);
+	border-radius: 12px;
+	background:
+		linear-gradient(120deg, rgba(37, 99, 235, 0.075), rgba(59, 130, 246, 0.025)),
+		var(--s-bg-subtle);
+	color: var(--s-text);
+	font: inherit;
+	text-align: right;
+	cursor: pointer;
+	transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+#ashna-tab-social .ashna-sso-card-edu-trigger:hover {
+	transform: translateY(-1px);
+	border-color: rgba(37, 99, 235, 0.36);
+	box-shadow: 0 12px 22px -20px rgba(37, 99, 235, 0.5);
+}
+#ashna-tab-social .ashna-sso-card-edu-trigger > svg {
+	flex: 0 0 auto;
+	width: 30px;
+	height: 30px;
+	padding: 6px;
+	border-radius: 9px;
+	background: rgba(37, 99, 235, 0.1);
+	color: var(--s-primary);
+}
+#ashna-tab-social .ashna-sso-card-edu-copy {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+	gap: 1px;
+}
+#ashna-tab-social .ashna-sso-card-edu-copy strong {
+	font-size: 11.8px;
+	font-weight: 800;
+	line-height: 1.65;
+}
+#ashna-tab-social .ashna-sso-card-edu-copy small {
+	font-size: 9.8px;
+	line-height: 1.7;
+	color: var(--s-text-muted);
+}
+#ashna-tab-social .ashna-sso-card-edu-action {
+	flex: 0 0 auto;
+	color: var(--s-primary);
+	font-size: 10px;
+	font-weight: 800;
+	white-space: nowrap;
+}
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-card-edu-trigger {
+	border-color: rgba(96, 165, 250, 0.18);
+	background:
+		linear-gradient(120deg, rgba(96, 165, 250, 0.1), rgba(59, 130, 246, 0.03)),
+		#101827;
+}
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-card-edu-trigger > svg {
+	background: rgba(96, 165, 250, 0.13);
+}
+#ashna-app-shell .ashna-sso-edu-section {
+	transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
+}
+#ashna-app-shell .ashna-sso-edu-section.is-provider-focus {
+	border-color: var(--s-border);
+	box-shadow: none;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-head-actions {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+@media (max-width: 430px) {
+	#ashna-tab-social .ashna-sso-card-edu-trigger {
+		flex-wrap: wrap;
+	}
+	#ashna-tab-social .ashna-sso-card-edu-action {
+		margin-right: 40px;
+	}
+}
+
+/* Accessible target sizes and focus states for the newly introduced
+   compact controls without changing their visual density. */
+@media (min-width: 1025px) {
+	#ashna-app-shell .ashna-sidebar-collapse {
+		position: relative;
+		top: auto;
+		z-index: 2;
+	}
+	#ashna-app-shell .ashna-sidebar-collapse::before {
+		content: "";
+		position: absolute;
+		inset: -4px;
+		border-radius: 15px;
+	}
+}
+#ashna-app-shell .ashna-sidebar-collapse:focus-visible,
+#ashna-tab-social .ashna-sso-card-edu-trigger:focus-visible,
+#ashna-app-shell .ashna-sso-edu-close:focus-visible {
+	outline: 3px solid rgba(96, 165, 250, 0.52);
+	outline-offset: 3px;
+}
+/* The browser applies the stronger opacity layer; avoid a doubly-dark
+   backdrop on lower-powered devices. */
+@supports not ((backdrop-filter: blur(2px)) or (-webkit-backdrop-filter: blur(2px))) {
+	#ashna-app-shell .ashna-sso-edu-backdrop { background: rgba(7, 12, 25, 0.82); }
+}
+
+/* Preview-bearing appearance choices: the selection state is already
+   communicated by the blue border and tinted background. Decorative card
+   icons and tick circles are intentionally omitted to keep the choices
+   visual and uncluttered. This does not affect icons inside the previews. */
+#ashna-tab-appearance_studio .ashna-choice-card.ashna-preview-choice-clean .ashna-choice-card-top:empty,
+#ashna-tab-appearance_studio .ashna-choice-card.ashna-preview-choice-clean .ashna-choice-top-left:empty {
+	display: none;
+}
+#ashna-tab-appearance_studio .ashna-choice-card.ashna-preview-choice-clean .ashna-choice-card-top {
+	justify-content: flex-end;
+	min-height: 0;
+}
+#ashna-tab-appearance_studio .ashna-choice-card.ashna-preview-choice-clean:has(.ashna-choice-card-top:empty) {
+	padding-top: 0;
+}
+
+/* ==========================================================================
+   UI Polish & Bugfixes: sticky sidebar, logs toolbar layout, RTL selects,
+   active nav spacing, login top accent bar, and compact floating save bar.
+   ========================================================================== */
+
+/* 1. Desktop sticky sidebar so navigation & collapse button stay reachable */
+@media (min-width: 1025px) {
+	:is(#ashna-app-shell, #ashna-logs-shell) .ashna-sidebar {
+		position: sticky !important;
+		top: 100px;
+		align-self: start;
+		height: calc(100vh - 116px);
+		max-height: calc(100vh - 116px);
+		overflow-y: auto;
+		scrollbar-width: thin;
+	}
+}
+
+/* 2. Active sidebar indicator spacing (prevent overlap with SVG icon) */
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-nav-item {
+	padding-inline-start: 16px;
+}
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-nav-item::before {
+	right: 5px;
+	width: 3px;
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-sidebar-collapsed .ashna-nav-item {
+	padding-inline-start: 9px;
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-sidebar-collapsed .ashna-nav-item::before {
+	display: none;
+}
+
+/* 3. Logs filter toolbar: keep search, selects, and submit aligned in one row on desktop */
+.ashna-logs-shell .ashna-logs-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+@media (min-width: 783px) {
+	.ashna-logs-shell .ashna-logs-filter-form {
+		flex: 1 1 auto;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		width: auto;
+	}
+	.ashna-logs-shell .ashna-logs-filter-form input[type="search"] {
+		width: auto !important;
+		flex: 1 1 230px;
+		max-width: 340px;
+	}
+	.ashna-logs-shell .ashna-logs-filter-form select {
+		width: auto !important;
+		min-width: 155px;
+		flex: 0 1 180px;
+	}
+	.ashna-logs-shell .ashna-logs-toolbar form[method="post"] {
+		flex: 0 0 auto;
+	}
+	.ashna-logs-shell .ashna-logs-toolbar form[method="post"] select {
+		width: auto !important;
+		min-width: 165px;
+	}
+}
+
+/* 4. Custom RTL select chevron for consistent appearance in light & dark mode */
+:is(#ashna-app-shell, #ashna-logs-shell) select {
+	appearance: none;
+	-webkit-appearance: none;
+	-moz-appearance: none;
+	padding-left: 36px !important;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: left 12px center;
+	background-size: 15px 15px;
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark select {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+}
+
+/* 6. Floating bottom save bar: slimmer profile, bottom clearance, compact mobile view */
+#ashna-app-shell .ashna-main {
+	padding-bottom: 92px;
+}
+#ashna-app-shell .ashna-bottom-save-bar,
+.ashna-logs-shell .ashna-bottom-save-bar {
+	padding: 11px 16px !important;
+}
+@media (max-width: 782px) {
+	#ashna-app-shell .ashna-bottom-save-bar {
+		padding: 10px 12px !important;
+	}
+	#ashna-app-shell .ashna-bottom-save-bar > div {
+		display: none !important;
+	}
+}
+
+/* ==========================================================================
+   Dashboard v3 Layout: Slim Header, Top KPI Strip, 8+4 Bento & Collapsible Checklist
+   ========================================================================== */
+#ashna-tab-dashboard {
+	container: ashna-dash / inline-size;
+}
+
+/* 1. Slim page header replacing the tall blue hero */
+#ashna-tab-dashboard .ashna-dash-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px 16px;
+	padding: 2px 2px 14px;
+	margin-bottom: 16px;
+	border-bottom: 1px solid var(--s-border);
+}
+#ashna-tab-dashboard .ashna-dash-header-copy {
+	min-width: 0;
+}
+#ashna-tab-dashboard .ashna-dash-header-copy h2 {
+	margin: 0;
+	font-size: clamp(18px, 1.8cqi, 21px);
+	font-weight: 850;
+	line-height: 1.45;
+	letter-spacing: -0.02em;
+	color: var(--s-text);
+}
+#ashna-tab-dashboard .ashna-dash-subtitle {
+	margin: 3px 0 0;
+	font-size: 12.2px;
+	line-height: 1.7;
+	color: var(--s-text-muted);
+}
+#ashna-tab-dashboard .ashna-dash-header-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	flex-shrink: 0;
+}
+#ashna-tab-dashboard .ashna-dash-status-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 6px 12px;
+	border-radius: 999px;
+	font-size: 11.5px;
+	font-weight: 700;
+	line-height: 1.5;
+	border: 1px solid transparent;
+}
+#ashna-tab-dashboard .ashna-dash-status-pill i {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+#ashna-tab-dashboard .ashna-dash-status-pill.is-ready {
+	color: #047857;
+	background: rgba(16, 185, 129, 0.1);
+	border-color: rgba(16, 185, 129, 0.24);
+}
+#ashna-tab-dashboard .ashna-dash-status-pill.is-ready i {
+	background: #10b981;
+	box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+#ashna-tab-dashboard .ashna-dash-status-pill.is-attention {
+	color: #b45309;
+	background: rgba(245, 158, 11, 0.11);
+	border-color: rgba(245, 158, 11, 0.25);
+}
+#ashna-tab-dashboard .ashna-dash-status-pill.is-attention i {
+	background: #f59e0b;
+	box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-status-pill.is-ready {
+	color: #34d399;
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-status-pill.is-attention {
+	color: #fbbf24;
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-quick-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 13px;
+	border-radius: 10px;
+	border: 1px solid var(--s-border-input);
+	background: var(--s-bg-surface);
+	color: var(--s-text);
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1.6;
+	cursor: pointer;
+	transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-quick-btn:hover {
+	border-color: var(--s-primary);
+	color: var(--s-primary);
+	background: var(--s-primary-soft);
+}
+
+/* 2. Top KPI row refinement */
+#ashna-tab-dashboard .ashna-dc {
+	margin: 0 0 16px;
+}
+#ashna-tab-dashboard .ashna-dc-kpi {
+	padding: 15px 16px;
+	gap: 8px;
+	border-radius: 18px;
+}
+#ashna-tab-dashboard .ashna-dc-kpi .ashna-dc-top {
+	min-height: 36px;
+	gap: 10px;
+}
+#ashna-tab-dashboard .ashna-dc-kpi .ashna-dc-icon {
+	width: 36px;
+	height: 36px;
+}
+#ashna-tab-dashboard .ashna-dc-kpi .ashna-dc-icon svg {
+	width: 18px;
+	height: 18px;
+}
+#ashna-tab-dashboard .ashna-dc-kpi .ashna-dc-number {
+	font-size: clamp(26px, 2.8cqw, 34px);
+}
+
+/* 3. Asymmetric 8+4 Bento rows */
+#ashna-tab-dashboard .ashna-dash-bento {
+	display: grid;
+	grid-template-columns: minmax(0, 1.75fr) minmax(290px, 1fr);
+	gap: 16px;
+	align-items: stretch;
+	margin-bottom: 16px;
+}
+#ashna-tab-dashboard .ashna-dash-bento > .ashna-card {
+	min-width: 0;
+	height: 100%;
+	box-sizing: border-box;
+}
+#ashna-tab-dashboard .ashna-dash-chart-card .ashna-card-head {
+	flex-wrap: wrap;
+}
+#ashna-tab-dashboard .ashna-dash-chart-card .ashna-bar-chart {
+	flex: 1;
+	min-height: 204px;
+	align-items: flex-end;
+	padding-top: 24px;
+}
+#ashna-tab-dashboard .ashna-dash-chart-card .ashna-bar-track {
+	height: 162px;
+}
+
+/* 4. Compact 4-item Setup Status panel inside Row 2 sidebar */
+#ashna-tab-dashboard .ashna-dash-config-card .ashna-card-head {
+	margin-bottom: 12px;
+	padding-bottom: 11px;
+}
+#ashna-tab-dashboard .ashna-dash-config-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	flex: 1;
+	justify-content: space-between;
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item {
+	--t: 37, 99, 235;
+	--ink: #1d4ed8;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 9px 11px;
+	border-radius: 13px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	font-family: inherit;
+	text-align: start;
+	cursor: pointer;
+	transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s cubic-bezier(0.8, 0, 0.2, 1);
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item.is-green { --t: 16, 185, 129; --ink: #047857; }
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item.is-amber { --t: 245, 158, 11; --ink: #b45309; }
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item.is-blue  { --t: 37, 99, 235; --ink: #1d4ed8; }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-config-item {
+	background: rgba(15, 23, 42, 0.45);
+	border-color: rgba(148, 163, 184, 0.14);
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-config-item.is-green { --t: 52, 211, 153; --ink: #34d399; }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-config-item.is-amber { --t: 251, 191, 36; --ink: #fbbf24; }
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-config-item.is-blue  { --t: 96, 165, 250; --ink: #60a5fa; }
+
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item:hover {
+	border-color: rgba(var(--t), 0.45);
+	background: rgba(var(--t), 0.07);
+	transform: translateY(-1px);
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item:focus-visible {
+	outline: 2px solid var(--s-primary);
+	outline-offset: 2px;
+}
+#ashna-tab-dashboard .ashna-dash-config-icon {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+	color: var(--ink);
+	background: rgba(var(--t), 0.14);
+	border: 1px solid rgba(var(--t), 0.24);
+}
+#ashna-tab-dashboard .ashna-dash-config-icon svg {
+	width: 17px;
+	height: 17px;
+}
+#ashna-tab-dashboard .ashna-dash-config-meta {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+#ashna-tab-dashboard .ashna-dash-config-kicker {
+	font-size: 10.5px;
+	font-weight: 700;
+	line-height: 1.5;
+	color: var(--ink);
+}
+#ashna-tab-dashboard .ashna-dash-config-meta strong {
+	font-size: 12.8px;
+	font-weight: 800;
+	line-height: 1.5;
+	color: var(--s-text);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#ashna-tab-dashboard .ashna-dash-config-meta small {
+	font-size: 11px;
+	line-height: 1.55;
+	color: var(--s-text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#ashna-tab-dashboard .ashna-dash-config-go {
+	flex: none;
+	display: inline-grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	color: var(--ink);
+	background: rgba(var(--t), 0.12);
+	transition: transform 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+#ashna-tab-dashboard .ashna-dash-config-go svg {
+	width: 13px;
+	height: 13px;
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item:hover .ashna-dash-config-go {
+	transform: translateX(-2px);
+	background: var(--ink);
+	color: #fff;
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-config-item:hover .ashna-dash-config-go {
+	color: #0b1120;
+}
+
+/* 5. Recent logs card inside 8-col Bento */
+#ashna-tab-dashboard .ashna-dash-logs-card .ashna-card-head {
+	flex-wrap: wrap;
+	margin-bottom: 12px;
+	padding-bottom: 12px;
+}
+#ashna-tab-dashboard .ashna-dash-logs-card .ashna-modern-table th {
+	padding: 10px 12px;
+	font-size: 11.2px;
+}
+#ashna-tab-dashboard .ashna-dash-logs-card .ashna-modern-table td {
+	padding: 10px 12px;
+	font-size: 12px;
+	line-height: 1.75;
+}
+
+/* 6. Native collapsible Quick Setup Checklist (<details>) */
+#ashna-tab-dashboard .ashna-checklist-disclosure {
+	display: block;
+}
+#ashna-tab-dashboard .ashna-checklist-summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px 16px;
+	list-style: none;
+	cursor: pointer;
+	user-select: none;
+}
+#ashna-tab-dashboard .ashna-checklist-summary::-webkit-details-marker {
+	display: none;
+}
+#ashna-tab-dashboard .ashna-checklist-summary-title {
+	display: block;
+	font-size: 15px;
+	font-weight: 800;
+	line-height: 1.5;
+	color: var(--s-text);
+}
+#ashna-tab-dashboard .ashna-checklist-summary-desc {
+	margin: 2px 0 0;
+	font-size: 12px;
+	line-height: 1.65;
+	color: var(--s-text-muted);
+}
+#ashna-tab-dashboard .ashna-checklist-summary-end {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+#ashna-tab-dashboard .ashna-checklist-chevron {
+	display: inline-grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 10px;
+	border: 1px solid var(--s-border-input);
+	background: var(--s-bg-subtle);
+	color: var(--s-text-muted);
+	transition: transform 0.22s cubic-bezier(0.8, 0, 0.2, 1), color 0.18s ease, border-color 0.18s ease;
+}
+#ashna-tab-dashboard .ashna-checklist-disclosure[open] > .ashna-checklist-summary {
+	padding-bottom: 14px;
+	margin-bottom: 14px;
+	border-bottom: 1px solid var(--s-border);
+}
+#ashna-tab-dashboard .ashna-checklist-disclosure[open] .ashna-checklist-chevron {
+	transform: rotate(180deg);
+	color: var(--s-primary);
+	border-color: var(--s-primary);
+	background: var(--s-primary-soft);
+}
+#ashna-tab-dashboard .ashna-checklist-summary:focus-visible {
+	outline: 2px solid var(--s-primary);
+	outline-offset: 4px;
+	border-radius: 10px;
+}
+
+/* Container-aware responsive collapse of 8+4 Bento */
+@container ashna-dash (max-width: 920px) {
+	#ashna-tab-dashboard .ashna-dash-bento {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-dashboard .ashna-dash-bento > .ashna-card {
+		height: auto;
+	}
+}
+@container ashna-dash (max-width: 560px) {
+	#ashna-tab-dashboard .ashna-dash-header {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	#ashna-tab-dashboard .ashna-checklist-summary-end {
+		width: 100%;
+		justify-content: space-between;
+	}
+	#ashna-tab-dashboard .ashna-checklist-progress-wrap {
+		flex: 1;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#ashna-tab-dashboard .ashna-dash-quick-btn,
+	#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item,
+	#ashna-tab-dashboard .ashna-dash-config-go,
+	#ashna-tab-dashboard .ashna-checklist-chevron {
+		transition: none;
+	}
+	#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item:hover,
+	#ashna-app-shell #ashna-tab-dashboard .ashna-dash-config-item:hover .ashna-dash-config-go {
+		transform: none;
+	}
+}
+
+/* ==========================================================================
+   Appearance Studio: Unified Ease 80/80, Synchronized Preview Zoom &
+   Smooth Fade-Out -> Swap -> Enter-In Stage Transitions
+   ========================================================================== */
+:is(#ashna-app-shell, #ashna-logs-shell) {
+	--s-ease: cubic-bezier(0.8, 0, 0.2, 1);
+	--ashna-ease-80: cubic-bezier(0.8, 0, 0.2, 1);
+	--ashna-zoom-dur: 0.42s;
+	--ashna-switch-out-dur: 0.22s;
+	--ashna-switch-in-dur: 0.42s;
+}
+
+/* Force every animated element in the preview zoom pipeline to share one exact speed & ease */
+#ashna-app-shell .ashna-studio-layout,
+#ashna-app-shell .ashna-studio-preview-col,
+#ashna-app-shell #ashna-preview-canvas,
+#ashna-app-shell #ashna-preview-viewport,
+#ashna-app-shell #ashna-live-preview-shell,
+#ashna-app-shell #ashna-live-preview-card,
+#ashna-app-shell #ashna-prev-split-banner,
+#ashna-app-shell #ashna-prev-title,
+#ashna-app-shell #ashna-prev-subtitle,
+#ashna-app-shell #ashna-live-preview-card input.ashna-prev-input,
+#ashna-app-shell #ashna-prev-btn-1,
+#ashna-app-shell #ashna-prev-btn-2,
+#ashna-app-shell #ashna-prev-digits,
+#ashna-app-shell #ashna-prev-digits .ashna-prev-digit,
+#ashna-app-shell #ashna-prev-split-title,
+#ashna-app-shell #ashna-prev-split-subtitle,
+#ashna-app-shell #ashna-prev-split-badge,
+#ashna-app-shell #ashna-prev-split-features {
+	transition-timing-function: var(--ashna-ease-80) !important;
+}
+
+#ashna-app-shell .ashna-studio-layout {
+	transition: grid-template-columns var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-preview-canvas {
+	transition:
+		background var(--ashna-zoom-dur) var(--ashna-ease-80),
+		padding var(--ashna-zoom-dur) var(--ashna-ease-80),
+		min-height var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-preview-viewport {
+	transition:
+		opacity var(--ashna-switch-out-dur) var(--ashna-ease-80),
+		transform var(--ashna-switch-out-dur) var(--ashna-ease-80),
+		padding var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-live-preview-shell {
+	transition:
+		width var(--ashna-zoom-dur) var(--ashna-ease-80),
+		max-width var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-radius var(--ashna-zoom-dur) var(--ashna-ease-80),
+		box-shadow var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-live-preview-card {
+	transition:
+		padding var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-radius var(--ashna-zoom-dur) var(--ashna-ease-80),
+		background-color var(--ashna-zoom-dur) var(--ashna-ease-80),
+		color var(--ashna-zoom-dur) var(--ashna-ease-80),
+		backdrop-filter var(--ashna-zoom-dur) var(--ashna-ease-80),
+		-webkit-backdrop-filter var(--ashna-zoom-dur) var(--ashna-ease-80),
+		box-shadow var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-color var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-prev-split-banner {
+	transition:
+		padding var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-radius var(--ashna-zoom-dur) var(--ashna-ease-80),
+		background var(--ashna-zoom-dur) var(--ashna-ease-80),
+		color var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-prev-title,
+#ashna-app-shell #ashna-prev-subtitle,
+#ashna-app-shell #ashna-prev-split-title,
+#ashna-app-shell #ashna-prev-split-subtitle {
+	transition:
+		font-size var(--ashna-zoom-dur) var(--ashna-ease-80),
+		color var(--ashna-zoom-dur) var(--ashna-ease-80),
+		margin var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-prev-split-badge,
+#ashna-app-shell #ashna-prev-split-features {
+	transition:
+		font-size var(--ashna-zoom-dur) var(--ashna-ease-80),
+		padding var(--ashna-zoom-dur) var(--ashna-ease-80),
+		margin var(--ashna-zoom-dur) var(--ashna-ease-80),
+		gap var(--ashna-zoom-dur) var(--ashna-ease-80),
+		color var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-live-preview-card input.ashna-prev-input {
+	transition:
+		height var(--ashna-zoom-dur) var(--ashna-ease-80),
+		font-size var(--ashna-zoom-dur) var(--ashna-ease-80),
+		padding var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-radius var(--ashna-zoom-dur) var(--ashna-ease-80),
+		background-color var(--ashna-zoom-dur) var(--ashna-ease-80),
+		color var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-color var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-prev-btn-1,
+#ashna-app-shell #ashna-prev-btn-2 {
+	transition:
+		height var(--ashna-zoom-dur) var(--ashna-ease-80),
+		font-size var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-radius var(--ashna-zoom-dur) var(--ashna-ease-80),
+		background var(--ashna-zoom-dur) var(--ashna-ease-80),
+		transform var(--ashna-zoom-dur) var(--ashna-ease-80),
+		filter var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-prev-digits {
+	transition:
+		gap var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-radius var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+#ashna-app-shell #ashna-prev-digits .ashna-prev-digit {
+	transition:
+		width var(--ashna-zoom-dur) var(--ashna-ease-80),
+		max-width var(--ashna-zoom-dur) var(--ashna-ease-80),
+		height var(--ashna-zoom-dur) var(--ashna-ease-80),
+		line-height var(--ashna-zoom-dur) var(--ashna-ease-80),
+		font-size var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-radius var(--ashna-zoom-dur) var(--ashna-ease-80),
+		background-color var(--ashna-zoom-dur) var(--ashna-ease-80),
+		color var(--ashna-zoom-dur) var(--ashna-ease-80),
+		border-color var(--ashna-zoom-dur) var(--ashna-ease-80),
+		box-shadow var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+
+/* Smooth Stage Transition: Fade out old form completely -> swap layout while hidden -> reveal new form */
+#ashna-app-shell #ashna-preview-viewport.is-switching-out {
+	opacity: 0 !important;
+	transform: scale(0.965) translate3d(0, 8px, 0) !important;
+	pointer-events: none !important;
+}
+#ashna-app-shell #ashna-preview-viewport.is-switching-out #ashna-live-preview-shell {
+	animation: none !important;
+}
+#ashna-app-shell #ashna-preview-viewport.is-switching-hidden {
+	opacity: 0 !important;
+	transform: none !important;
+	transition: none !important;
+	pointer-events: none !important;
+}
+#ashna-app-shell #ashna-preview-viewport.is-switching-hidden,
+#ashna-app-shell #ashna-preview-viewport.is-switching-hidden * {
+	transition: none !important;
+	animation: none !important;
+}
+
+/* Silky 80/80 ease for Modal / Drawer / Bottom-Sheet / Page switch-in */
+@keyframes ashnaSimModalCenter {
+	0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.97); }
+	100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes ashnaSimDrawerLeft {
+	0% { opacity: 0; transform: translate3d(-100%, 0, 0); }
+	100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes ashnaSimDrawerRight {
+	0% { opacity: 0; transform: translate3d(100%, 0, 0); }
+	100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes ashnaSimBottomSheet {
+	0% { opacity: 0; transform: translate3d(0, 100%, 0); }
+	100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes ashnaSwitchFadeIn {
+	0% { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.975); }
+	100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-center #ashna-live-preview-shell {
+	animation: ashnaSimModalCenter var(--ashna-switch-in-dur) var(--ashna-ease-80) both !important;
+}
+#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-live-preview-shell {
+	animation: ashnaSimDrawerLeft var(--ashna-switch-in-dur) var(--ashna-ease-80) both !important;
+}
+#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-live-preview-shell {
+	animation: ashnaSimDrawerRight var(--ashna-switch-in-dur) var(--ashna-ease-80) both !important;
+}
+#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-live-preview-shell {
+	animation: ashnaSimBottomSheet var(--ashna-switch-in-dur) var(--ashna-ease-80) both !important;
+}
+#ashna-app-shell #ashna-live-preview-shell.is-switch-in {
+	animation: ashnaSwitchFadeIn var(--ashna-switch-in-dur) var(--ashna-ease-80) both !important;
+}
+
+/* Also ensure backdrop & skeleton fade cleanly with 80/80 ease */
+#ashna-app-shell .ashna-prev-modal-backdrop,
+#ashna-app-shell .ashna-prev-site-skeleton {
+	transition: opacity var(--ashna-zoom-dur) var(--ashna-ease-80), visibility var(--ashna-zoom-dur) var(--ashna-ease-80) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#ashna-app-shell .ashna-studio-layout,
+	#ashna-app-shell #ashna-preview-canvas,
+	#ashna-app-shell #ashna-preview-viewport,
+	#ashna-app-shell #ashna-live-preview-shell,
+	#ashna-app-shell #ashna-live-preview-card,
+	#ashna-app-shell #ashna-prev-split-banner,
+	#ashna-app-shell #ashna-prev-title,
+	#ashna-app-shell #ashna-prev-subtitle,
+	#ashna-app-shell #ashna-live-preview-card input.ashna-prev-input,
+	#ashna-app-shell #ashna-prev-btn-1,
+	#ashna-app-shell #ashna-prev-btn-2,
+	#ashna-app-shell #ashna-prev-digits,
+	#ashna-app-shell #ashna-prev-digits .ashna-prev-digit,
+	#ashna-app-shell .ashna-prev-modal-backdrop,
+	#ashna-app-shell .ashna-prev-site-skeleton {
+		transition: none !important;
+	}
+	#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-center #ashna-live-preview-shell,
+	#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-live-preview-shell,
+	#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-live-preview-shell,
+	#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-live-preview-shell,
+	#ashna-app-shell #ashna-live-preview-shell.is-switch-in {
+		animation: none !important;
+	}
+}
+
+/* Compact "رفتار دکمه‌ها" card inside Social Login tab */
+#ashna-tab-social .ashna-sso-behavior-card {
+	padding: 15px 18px !important;
+}
+#ashna-tab-social .ashna-sso-behavior-card .ashna-card-head {
+	margin-bottom: 12px;
+	padding-bottom: 10px;
+}
+#ashna-tab-social .ashna-sso-behavior-card .ashna-card-icon {
+	width: 34px;
+	height: 34px;
+	border-radius: 10px;
+}
+#ashna-tab-social .ashna-sso-behavior-card .ashna-card-icon svg {
+	width: 17px;
+	height: 17px;
+}
+#ashna-tab-social .ashna-sso-behavior-card .ashna-card-head h2 {
+	font-size: 14.5px;
+	margin: 0;
+}
+#ashna-tab-social .ashna-sso-behavior-card .ashna-sso-switches {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+#ashna-tab-social .ashna-sso-behavior-card .ashna-switch-row {
+	margin: 0;
+	padding: 11px 14px;
+	gap: 12px;
+	border-radius: 12px;
+	align-items: center;
+}
+#ashna-tab-social .ashna-sso-behavior-card .ashna-switch-text strong {
+	font-size: 12.6px;
+	margin-bottom: 2px;
+}
+#ashna-tab-social .ashna-sso-behavior-card .ashna-switch-text p {
+	font-size: 11.2px;
+	line-height: 1.65;
+	margin: 0;
+}
+@media (max-width: 860px) {
+	#ashna-tab-social .ashna-sso-behavior-card .ashna-sso-switches {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
