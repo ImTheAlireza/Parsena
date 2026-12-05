@@ -2299,3 +2299,27 @@
 	#ashna-tab-sms_gateways .ashna-failover-card .ashna-fields-grid { grid-template-columns: 1fr; }
 	#ashna-tab-sms_gateways .ashna-gw-dialog .ashna-fields-grid { grid-template-columns: 1fr; }
 }
+
+/* Match the subtle motion used by the existing centered preview modal. */
+@keyframes ashnaGatewayDialogIn {
+	from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.98); }
+	to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes ashnaGatewayDialogOut {
+	from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+	to { opacity: 0; transform: translate3d(0, 6px, 0) scale(.985); }
+}
+@keyframes ashnaGatewayBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ashnaGatewayBackdropOut { from { opacity: 1; } to { opacity: 0; } }
+#ashna-tab-sms_gateways .ashna-gw-dialog[open] {
+	animation: ashnaGatewayDialogIn 240ms var(--ashna-ease-80, cubic-bezier(.8, 0, .2, 1)) both;
+}
+#ashna-tab-sms_gateways .ashna-gw-dialog[open]::backdrop { animation: ashnaGatewayBackdropIn 240ms ease both; }
+#ashna-tab-sms_gateways .ashna-gw-dialog[open].is-closing {
+	animation: ashnaGatewayDialogOut 180ms var(--ashna-ease-80, cubic-bezier(.8, 0, .2, 1)) both;
+}
+#ashna-tab-sms_gateways .ashna-gw-dialog[open].is-closing::backdrop { animation: ashnaGatewayBackdropOut 180ms ease both; }
+@media (prefers-reduced-motion: reduce) {
+	#ashna-tab-sms_gateways .ashna-gw-dialog[open],
+	#ashna-tab-sms_gateways .ashna-gw-dialog[open]::backdrop { animation: none; }
+}

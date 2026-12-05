@@ -132,35 +132,57 @@
 
 		var gwDialog = document.getElementById('ashna-gw-dialog');
 		var gwDialogOpener = null;
+		var gwDialogCloseTimer = null;
+		var gwDialogRestoreFocus = true;
 
 		function showGatewayConfigBox(gwId) {
 			$gwBoxes.hide();
 			$gwBoxes.filter('[data-gateway="' + gwId + '"]').show();
 		}
 
-		function closeGatewayDialog() {
-			if (!gwDialog) { return; }
-			if (typeof gwDialog.close === 'function' && gwDialog.open) { gwDialog.close(); }
-			else { $(gwDialog).removeAttr('open'); }
-			if (gwDialogOpener) { gwDialogOpener.focus(); }
+		function finishGatewayDialogClose() {
+			clearTimeout(gwDialogCloseTimer);
+			gwDialogCloseTimer = null;
+			if (!gwDialog || !gwDialog.open) { return; }
+			if (typeof gwDialog.close === 'function') { gwDialog.close(); }
+			else {
+				$(gwDialog).removeAttr('open');
+				if (gwDialogRestoreFocus && gwDialogOpener) { gwDialogOpener.focus(); }
+			}
+			$(gwDialog).removeClass('is-closing');
+		}
+
+		function closeGatewayDialog(immediate, restoreFocus) {
+			if (!gwDialog || !gwDialog.open) { return; }
+			gwDialogRestoreFocus = restoreFocus !== false;
+			if (immediate === true || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+				finishGatewayDialogClose();
+				return;
+			}
+			if (gwDialogCloseTimer !== null) { return; }
+			$(gwDialog).addClass('is-closing');
+			gwDialogCloseTimer = setTimeout(finishGatewayDialogClose, 180);
 		}
 
 		$('.ashna-gw-config-button').on('click', function () {
-			if (!gwDialog) { return; }
+			if (!gwDialog || gwDialog.open) { return; }
 			var id = $(this).attr('data-config-gateway');
 			var title = $(this).siblings('.ashna-gw-select-card').attr('data-gw-title') || '';
 			gwDialogOpener = this;
+			gwDialogRestoreFocus = true;
 			showGatewayConfigBox(id);
 			$('#ashna-gw-dialog-title').text('تنظیمات ' + title);
 			if (typeof gwDialog.showModal === 'function') { gwDialog.showModal(); }
 			else { $(gwDialog).attr('open', 'open'); }
 			$(gwDialog).find('.ashna-gw-dialog-close').trigger('focus');
 		});
-		$('.ashna-gw-dialog-close, .ashna-gw-dialog-done').on('click', closeGatewayDialog);
+		$('.ashna-gw-dialog-close, .ashna-gw-dialog-done').on('click', function () { closeGatewayDialog(); });
 		if (gwDialog) {
-			$(gwDialog).on('close', function () { if (gwDialogOpener) { gwDialogOpener.focus(); } });
+			$(gwDialog).on('cancel', function (event) { event.preventDefault(); closeGatewayDialog(); });
+			$(gwDialog).on('close', function () { if (gwDialogRestoreFocus && gwDialogOpener) { gwDialogOpener.focus(); } });
 			$(gwDialog).on('click', function (event) { if (event.target === gwDialog) { closeGatewayDialog(); } });
-			$(gwDialog).on('click', '[data-ashna-jump-tab]', closeGatewayDialog);
+			// Navigation must not wait for the closing animation or return focus to a hidden tab.
+			$(gwDialog).on('click', '[data-ashna-jump-tab]', function () { closeGatewayDialog(true, false); });
 		}
 
 		function refreshFailoverStrip() {
