@@ -489,16 +489,16 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 
 						<div class="ashna-failover-section-heading ashna-failover-settings-heading"><h3>زمان‌بندی و بررسی سلامت</h3><p>زمان انتظار و رفتار درگاه‌ها هنگام قطعی را مشخص کنید.</p></div>
 
-						<div class="ashna-fields-grid ashna-cols-2">
+						<div class="ashna-fields-grid ashna-cols-2 ashna-failover-timing">
 							<div class="ashna-field">
 								<label for="gateway_timeout">حداکثر انتظار برای هر درگاه (ثانیه)</label>
 								<input type="number" min="2" max="15" step="1" inputmode="numeric" name="ashna[gateway_timeout]" id="gateway_timeout" value="<?php echo esc_attr( (string) $settings['gateway_timeout'] ); ?>" dir="ltr" />
-								<small>اگر درگاه در این مدت جواب ندهد، کد از پشتیبان بعدی ارسال می‌شود. بین ۲ تا ۱۵ ثانیه (پیشنهادی: ۵)</small>
+								<small>پس از این زمان سراغ پشتیبان می‌رود. ۲ تا ۱۵ ثانیه؛ پیشنهاد: ۵.</small>
 							</div>
 							<div class="ashna-field">
 								<label for="gateway_cooldown">کنار گذاشتن درگاه قطع‌شده (دقیقه)</label>
 								<input type="number" min="1" max="60" step="1" inputmode="numeric" name="ashna[gateway_cooldown]" id="gateway_cooldown" value="<?php echo esc_attr( (string) $settings['gateway_cooldown'] ); ?>" dir="ltr" />
-								<small>در این مدت کاربران بعدی مستقیم از پشتیبان کد می‌گیرند؛ بعد درگاه یک بار کوتاه دوباره امتحان می‌شود. بین ۱ تا ۶۰ دقیقه</small>
+								<small>درگاه قطع‌شده پس از این مدت دوباره امتحان می‌شود. ۱ تا ۶۰ دقیقه.</small>
 							</div>
 						</div>
 
@@ -506,20 +506,20 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 						<div class="ashna-switch-row">
 							<div class="ashna-switch-text">
 								<strong>یادگیری زمان پاسخ هر درگاه</strong>
-								<p>درگاهی که معمولاً در کسری از ثانیه جواب می‌دهد، برای سوییچ به پشتیبان ۵ ثانیه منتظر نمی‌ماند؛ مهلتش ۴ برابر زمان پاسخ معمولش می‌شود (حداقل ۲ ثانیه).</p>
+								<p>مهلت سوییچ بر اساس ۴ برابر زمان پاسخ معمول تنظیم می‌شود؛ حداقل ۲ ثانیه.</p>
 							</div>
 							<label class="ashna-switch">
-								<input type="checkbox" name="ashna[gateway_adaptive]" value="1" <?php checked( ! empty( $settings['gateway_adaptive'] ), true ); ?> />
+								<input type="checkbox" aria-label="یادگیری زمان پاسخ هر درگاه" name="ashna[gateway_adaptive]" value="1" <?php checked( ! empty( $settings['gateway_adaptive'] ), true ); ?> />
 								<span class="ashna-slider"></span>
 							</label>
 						</div>
 						<div class="ashna-switch-row">
 							<div class="ashna-switch-text">
 								<strong>بررسی خودکار سلامت درگاه‌ها (هر ۵ دقیقه)</strong>
-								<p>درگاه‌های مسیر ارسال در پس‌زمینه بررسی می‌شوند و اگر یکی قطع باشد، قبل از رسیدن اولین کاربر کنار گذاشته می‌شود. پیامکی ارسال و اعتباری مصرف نمی‌شود.</p>
+								<p>درگاه قطع‌شده پیش از ارسال کنار گذاشته می‌شود؛ بدون ارسال پیامک یا مصرف اعتبار.</p>
 							</div>
 							<label class="ashna-switch">
-								<input type="checkbox" name="ashna[gateway_probe]" value="1" <?php checked( ! empty( $settings['gateway_probe'] ), true ); ?> />
+								<input type="checkbox" aria-label="بررسی خودکار سلامت درگاه‌ها" name="ashna[gateway_probe]" value="1" <?php checked( ! empty( $settings['gateway_probe'] ), true ); ?> />
 								<span class="ashna-slider"></span>
 							</label>
 						</div>
