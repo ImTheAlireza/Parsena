@@ -143,28 +143,31 @@
 
 		function refreshFailoverStrip() {
 			var $container = $('#ashna-live-route-nodes');
-			if (!$container.length) {
-				return;
-			}
+			if (!$container.length) { return; }
+			var primary = $gwHiddenInput.val();
 			var primaryTitle = $('.ashna-gw-select-card.selected').attr('data-gw-title') || 'درگاه اصلی';
-			var svgSignal = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>';
-			var svgShield = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
-			var html = '<span class="ashna-route-pill is-primary">' + svgSignal + 'اصلی: ' + primaryTitle + '</span>';
-
-			var b1 = $('#backup_sms_gateway_1');
-			var b2 = $('#backup_sms_gateway_2');
-			var b3 = $('#backup_sms_gateway_3');
-
-			if (b1.length && b1.val() && b1.val() !== 'none') {
-				html += '<span class="ashna-flow-sep">&larr;</span><span class="ashna-route-pill">' + svgShield + 'پشتیبان ۱: ' + b1.find('option:selected').text().trim() + '</span>';
-			}
-			if (b2.length && b2.val() && b2.val() !== 'none') {
-				html += '<span class="ashna-flow-sep">&larr;</span><span class="ashna-route-pill">' + svgShield + 'پشتیبان ۲: ' + b2.find('option:selected').text().trim() + '</span>';
-			}
-			if (b3.length && b3.val() && b3.val() !== 'none') {
-				html += '<span class="ashna-flow-sep">&larr;</span><span class="ashna-route-pill">' + svgShield + 'پشتیبان ۳: ' + b3.find('option:selected').text().trim() + '</span>';
-			}
-			$container.html(html);
+			var seen = {};
+			var warnings = [];
+			var count = 0;
+			seen[primary] = true;
+			$container.empty().append($('<span class="ashna-route-pill is-primary">').text('اصلی: ' + primaryTitle));
+			[1, 2, 3].forEach(function (index) {
+				var $select = $('#backup_sms_gateway_' + index);
+				var id = $select.val();
+				var $step = $select.closest('.ashna-pipeline-step');
+				$step.find('.ashna-backup-readiness').remove();
+				if (!id || id === 'none') { return; }
+				count++;
+				var name = $.trim($select.find('option:selected').text());
+				var ready = isSmsGatewayConfigured(id);
+				$step.append($('<small class="ashna-backup-readiness">').text(ready ? 'آماده ارسال' : 'نیاز به تکمیل کلید یا الگو'));
+				if (seen[id]) { warnings.push(name + ' تکراری است یا به عنوان درگاه اصلی انتخاب شده است.'); }
+				seen[id] = true;
+				$container.append($('<span class="ashna-flow-sep" aria-hidden="true">').text('←'));
+				$container.append($('<span class="ashna-route-pill">').text('پشتیبان ' + index + ': ' + name));
+			});
+			if (!count) { $container.append($('<span class="ashna-route-empty">').text('هیچ پشتیبانی انتخاب نشده است.')); }
+			$('#ashna-failover-warning').text(warnings.join(' ')).prop('hidden', !warnings.length);
 		}
 
 		var smsCredentialChecks = {
@@ -340,7 +343,10 @@
 			'#melipayamak_api_key, #melipayamak_username, #melipayamak_password, #melipayamak_body_id, ' +
 			'#farazsms_api_key, #farazsms_pattern_code, #ippanel_api_key, #ippanel_pattern_code, ' +
 			'#msgway_api_key, #msgway_sms_template_id, #gateway_timeout'
-		).on('input change', syncSmsGatewayHeaderPills);
+		).on('input change', function () {
+			syncSmsGatewayHeaderPills();
+			refreshFailoverStrip();
+		});
 
 		$(document).on('click', '[data-ashna-jump-tab]', function (e) {
 			e.preventDefault();

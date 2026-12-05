@@ -2210,3 +2210,50 @@
 		transform: none;
 	}
 }
+
+/* SMS failover and health: adapt to the available panel, not the viewport. */
+#ashna-tab-sms_gateways .ashna-failover-warning {
+	margin: 12px 0 0;
+	padding: 10px 14px;
+	border: 1px solid #d99c25;
+	border-radius: 10px;
+	color: var(--s-text);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-sms_gateways .ashna-failover-warning[hidden] { display: none; }
+#ashna-tab-sms_gateways .ashna-backup-readiness,
+#ashna-tab-sms_gateways .ashna-route-empty { color: var(--s-text-muted); font-size: 12px; }
+#ashna-tab-sms_gateways .ashna-flow-sep { color: var(--s-primary); font-weight: 800; }
+#ashna-tab-sms_gateways .ashna-failover-switches {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin-top: 16px;
+}
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch-row { margin: 0; min-width: 0; }
+@container ashna-sms (max-width: 700px) {
+	#ashna-tab-sms_gateways .ashna-failover-pipeline,
+	#ashna-tab-sms_gateways .ashna-failover-switches { grid-template-columns: 1fr; }
+}
+#ashna-tab-sms_gateways .ashna-gw-health-scroll { container: ashna-health / inline-size; }
+#ashna-tab-sms_gateways .ashna-gw-health-table { font-variant-numeric: tabular-nums; }
+#ashna-tab-sms_gateways .ashna-gw-health-error { overflow-wrap: anywhere; }
+@container ashna-health (max-width: 640px) {
+	#ashna-tab-sms_gateways .ashna-gw-health-table,
+	#ashna-tab-sms_gateways .ashna-gw-health-table tbody,
+	#ashna-tab-sms_gateways .ashna-gw-health-table tr,
+	#ashna-tab-sms_gateways .ashna-gw-health-table th[scope="row"],
+	#ashna-tab-sms_gateways .ashna-gw-health-table td { display: block; width: auto; min-width: 0; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table { min-width: 0; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table tr { padding: 12px; border-bottom: 1px solid var(--s-border-input); }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td,
+	#ashna-tab-sms_gateways .ashna-gw-health-table th[scope="row"] { border: 0; padding: 6px 0; white-space: normal; text-align: start; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td::before { display: block; color: var(--s-text-muted); font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(2)::before { content: 'نقش'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(3)::before { content: 'وضعیت'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(4)::before { content: 'آخرین زمان پاسخ'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(5)::before { content: 'میانگین موفق'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(6)::before { content: 'مهلت سوییچ'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(7)::before { content: 'آخرین خطا'; }
+}

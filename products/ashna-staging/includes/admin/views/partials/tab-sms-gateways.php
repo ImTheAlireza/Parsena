@@ -174,81 +174,6 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 							<?php endforeach; ?>
 						</div>
 
-						<!-- 3 Prioritized Backup Gateways (Visual Failover Pipeline) -->
-						<label class="ashna-section-label" style="margin-top:24px;">۲. زنجیره نجات پیامک (اگر درگاه اصلی قطع بود، به ترتیب از کدام بفرستد؟)</label>
-						<div class="ashna-failover-pipeline">
-							<div class="ashna-pipeline-step">
-								<div class="ashna-pipeline-step-head">
-									<span class="ashna-step-num-badge">
-										<span class="ashna-step-num-circle">۱</span>
-										<span>پشتیبان اول</span>
-									</span>
-									<span class="ashna-pill is-info">اولویت اول</span>
-								</div>
-								<select name="ashna[backup_sms_gateway_1]" id="backup_sms_gateway_1">
-									<option value="none" <?php selected( $b1_selected, 'none' ); ?>>غیرفعال (ندارم)</option>
-									<?php foreach ( $sms_gateways as $gw_id => $gw_obj ) : ?>
-										<?php if ( 'sandbox' !== $gw_id ) : ?>
-											<option value="<?php echo esc_attr( $gw_id ); ?>" <?php selected( $b1_selected, $gw_id ); ?>>
-												<?php echo esc_html( $gw_obj->get_title() ); ?>
-											</option>
-										<?php endif; ?>
-									<?php endforeach; ?>
-								</select>
-								<small>به محض خطای درگاه اصلی، از این پنل ارسال می‌شود.</small>
-							</div>
-
-							<div class="ashna-pipeline-step">
-								<div class="ashna-pipeline-step-head">
-									<span class="ashna-step-num-badge">
-										<span class="ashna-step-num-circle">۲</span>
-										<span>پشتیبان دوم</span>
-									</span>
-									<span class="ashna-pill is-muted">اولویت دوم</span>
-								</div>
-								<select name="ashna[backup_sms_gateway_2]" id="backup_sms_gateway_2">
-									<option value="none" <?php selected( $settings['backup_sms_gateway_2'], 'none' ); ?>>غیرفعال (ندارم)</option>
-									<?php foreach ( $sms_gateways as $gw_id => $gw_obj ) : ?>
-										<?php if ( 'sandbox' !== $gw_id ) : ?>
-											<option value="<?php echo esc_attr( $gw_id ); ?>" <?php selected( $settings['backup_sms_gateway_2'], $gw_id ); ?>>
-												<?php echo esc_html( $gw_obj->get_title() ); ?>
-											</option>
-										<?php endif; ?>
-									<?php endforeach; ?>
-								</select>
-								<small>اگر پشتیبان اول هم خطا داد، سراغ این پنل می‌رود.</small>
-							</div>
-
-							<div class="ashna-pipeline-step">
-								<div class="ashna-pipeline-step-head">
-									<span class="ashna-step-num-badge">
-										<span class="ashna-step-num-circle">۳</span>
-										<span>پشتیبان سوم</span>
-									</span>
-									<span class="ashna-pill is-muted">اولویت سوم</span>
-								</div>
-								<select name="ashna[backup_sms_gateway_3]" id="backup_sms_gateway_3">
-									<option value="none" <?php selected( $settings['backup_sms_gateway_3'], 'none' ); ?>>غیرفعال (ندارم)</option>
-									<?php foreach ( $sms_gateways as $gw_id => $gw_obj ) : ?>
-										<?php if ( 'sandbox' !== $gw_id ) : ?>
-											<option value="<?php echo esc_attr( $gw_id ); ?>" <?php selected( $settings['backup_sms_gateway_3'], $gw_id ); ?>>
-												<?php echo esc_html( $gw_obj->get_title() ); ?>
-											</option>
-										<?php endif; ?>
-									<?php endforeach; ?>
-								</select>
-								<small>آخرین سپر اطمینان برای تحویل ۱۰۰٪ پیامک.</small>
-							</div>
-						</div>
-
-						<!-- Live Visual Failover Route Strip -->
-						<div class="ashna-live-route-strip" id="ashna-live-failover-strip">
-							<span style="font-size:12px;font-weight:700;color:var(--s-text-muted);">مسیر فعلی ارسال پیامک:</span>
-							<div class="ashna-route-nodes" id="ashna-live-route-nodes">
-								<span class="ashna-route-pill is-primary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>اصلی: <?php echo esc_html( $ashna_active_gw_title ); ?></span>
-							</div>
-						</div>
-
 						<!-- Gateway Switcher Pills with Logos to Inspect/Edit Any Gateway -->
 						<div class="ashna-gw-tabs-bar">
 							<span class="ashna-section-label" style="margin:0;">۳. تنظیم کلید API و کد پترن هر سامانه:</span>
@@ -490,26 +415,104 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 									<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
 								</span>
 								<div>
-									<h2>سرعت و ضدقطعی ارسال</h2>
+									<h2>زنجیره پشتیبان، سرعت و ضدقطعی ارسال</h2>
 									<p>اگر درگاهی قطع یا کند شد، کاربر معطل نمی‌ماند و کد بلافاصله از پشتیبان بعدی ارسال می‌شود.</p>
 								</div>
 							</div>
 						</div>
 
+						<!-- 3 Prioritized Backup Gateways (Visual Failover Pipeline) -->
+						<label class="ashna-section-label" style="margin-top:24px;">زنجیره نجات پیامک (اگر درگاه اصلی قطع بود، به ترتیب از کدام بفرستد؟)</label>
+						<div class="ashna-failover-pipeline">
+							<div class="ashna-pipeline-step">
+								<div class="ashna-pipeline-step-head">
+									<span class="ashna-step-num-badge">
+										<span class="ashna-step-num-circle">۱</span>
+										<span>پشتیبان اول</span>
+									</span>
+									<span class="ashna-pill is-info">اولویت اول</span>
+								</div>
+								<select name="ashna[backup_sms_gateway_1]" id="backup_sms_gateway_1">
+									<option value="none" <?php selected( $b1_selected, 'none' ); ?>>غیرفعال (ندارم)</option>
+									<?php foreach ( $sms_gateways as $gw_id => $gw_obj ) : ?>
+										<?php if ( 'sandbox' !== $gw_id ) : ?>
+											<option value="<?php echo esc_attr( $gw_id ); ?>" <?php selected( $b1_selected, $gw_id ); ?>>
+												<?php echo esc_html( $gw_obj->get_title() ); ?>
+											</option>
+										<?php endif; ?>
+									<?php endforeach; ?>
+								</select>
+								<small>به محض خطای درگاه اصلی، از این پنل ارسال می‌شود.</small>
+							</div>
+
+							<div class="ashna-pipeline-step">
+								<div class="ashna-pipeline-step-head">
+									<span class="ashna-step-num-badge">
+										<span class="ashna-step-num-circle">۲</span>
+										<span>پشتیبان دوم</span>
+									</span>
+									<span class="ashna-pill is-muted">اولویت دوم</span>
+								</div>
+								<select name="ashna[backup_sms_gateway_2]" id="backup_sms_gateway_2">
+									<option value="none" <?php selected( $settings['backup_sms_gateway_2'], 'none' ); ?>>غیرفعال (ندارم)</option>
+									<?php foreach ( $sms_gateways as $gw_id => $gw_obj ) : ?>
+										<?php if ( 'sandbox' !== $gw_id ) : ?>
+											<option value="<?php echo esc_attr( $gw_id ); ?>" <?php selected( $settings['backup_sms_gateway_2'], $gw_id ); ?>>
+												<?php echo esc_html( $gw_obj->get_title() ); ?>
+											</option>
+										<?php endif; ?>
+									<?php endforeach; ?>
+								</select>
+								<small>اگر پشتیبان اول هم خطا داد، سراغ این پنل می‌رود.</small>
+							</div>
+
+							<div class="ashna-pipeline-step">
+								<div class="ashna-pipeline-step-head">
+									<span class="ashna-step-num-badge">
+										<span class="ashna-step-num-circle">۳</span>
+										<span>پشتیبان سوم</span>
+									</span>
+									<span class="ashna-pill is-muted">اولویت سوم</span>
+								</div>
+								<select name="ashna[backup_sms_gateway_3]" id="backup_sms_gateway_3">
+									<option value="none" <?php selected( $settings['backup_sms_gateway_3'], 'none' ); ?>>غیرفعال (ندارم)</option>
+									<?php foreach ( $sms_gateways as $gw_id => $gw_obj ) : ?>
+										<?php if ( 'sandbox' !== $gw_id ) : ?>
+											<option value="<?php echo esc_attr( $gw_id ); ?>" <?php selected( $settings['backup_sms_gateway_3'], $gw_id ); ?>>
+												<?php echo esc_html( $gw_obj->get_title() ); ?>
+											</option>
+										<?php endif; ?>
+									<?php endforeach; ?>
+								</select>
+								<small>آخرین سپر اطمینان برای تحویل ۱۰۰٪ پیامک.</small>
+							</div>
+						</div>
+
+						<!-- Live Visual Failover Route Strip -->
+						<p class="ashna-failover-warning" id="ashna-failover-warning" role="status" aria-live="polite" hidden></p>
+						<div class="ashna-live-route-strip" id="ashna-live-failover-strip">
+							<span style="font-size:12px;font-weight:700;color:var(--s-text-muted);">مسیر فعلی ارسال پیامک:</span>
+							<div class="ashna-route-nodes" id="ashna-live-route-nodes">
+								<span class="ashna-route-pill is-primary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>اصلی: <?php echo esc_html( $ashna_active_gw_title ); ?></span>
+							</div>
+						</div>
+
+
 						<div class="ashna-fields-grid ashna-cols-2">
 							<div class="ashna-field">
 								<label for="gateway_timeout">حداکثر انتظار برای هر درگاه (ثانیه)</label>
-								<input type="text" inputmode="numeric" name="ashna[gateway_timeout]" id="gateway_timeout" value="<?php echo esc_attr( (string) $settings['gateway_timeout'] ); ?>" dir="ltr" />
+								<input type="number" min="2" max="15" step="1" inputmode="numeric" name="ashna[gateway_timeout]" id="gateway_timeout" value="<?php echo esc_attr( (string) $settings['gateway_timeout'] ); ?>" dir="ltr" />
 								<small>اگر درگاه در این مدت جواب ندهد، کد از پشتیبان بعدی ارسال می‌شود. بین ۲ تا ۱۵ ثانیه (پیشنهادی: ۵)</small>
 							</div>
 							<div class="ashna-field">
 								<label for="gateway_cooldown">کنار گذاشتن درگاه قطع‌شده (دقیقه)</label>
-								<input type="text" inputmode="numeric" name="ashna[gateway_cooldown]" id="gateway_cooldown" value="<?php echo esc_attr( (string) $settings['gateway_cooldown'] ); ?>" dir="ltr" />
+								<input type="number" min="1" max="60" step="1" inputmode="numeric" name="ashna[gateway_cooldown]" id="gateway_cooldown" value="<?php echo esc_attr( (string) $settings['gateway_cooldown'] ); ?>" dir="ltr" />
 								<small>در این مدت کاربران بعدی مستقیم از پشتیبان کد می‌گیرند؛ بعد درگاه یک بار کوتاه دوباره امتحان می‌شود. بین ۱ تا ۶۰ دقیقه</small>
 							</div>
 						</div>
 
-						<div class="ashna-switch-row" style="margin-top:16px;">
+						<div class="ashna-failover-switches">
+						<div class="ashna-switch-row">
 							<div class="ashna-switch-text">
 								<strong>یادگیری زمان پاسخ هر درگاه</strong>
 								<p>درگاهی که معمولاً در کسری از ثانیه جواب می‌دهد، برای سوییچ به پشتیبان ۵ ثانیه منتظر نمی‌ماند؛ مهلتش ۴ برابر زمان پاسخ معمولش می‌شود (حداقل ۲ ثانیه).</p>
@@ -519,7 +522,7 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 								<span class="ashna-slider"></span>
 							</label>
 						</div>
-						<div class="ashna-switch-row" style="margin-top:10px;">
+						<div class="ashna-switch-row">
 							<div class="ashna-switch-text">
 								<strong>بررسی خودکار سلامت درگاه‌ها (هر ۵ دقیقه)</strong>
 								<p>درگاه‌های مسیر ارسال در پس‌زمینه بررسی می‌شوند و اگر یکی قطع باشد، قبل از رسیدن اولین کاربر کنار گذاشته می‌شود. پیامکی ارسال و اعتباری مصرف نمی‌شود.</p>
@@ -530,26 +533,27 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 							</label>
 						</div>
 
+						</div>
 						<p class="ashna-failover-note" id="ashna-failover-budget-note">
 							سقف کل زمان ارسال یک کد با همه پشتیبان‌ها: <strong id="ashna-failover-budget-val"><?php echo esc_html( (string) round( Ashna_Failover::total_budget() ) ); ?> ثانیه</strong>
 							· برقراری اتصال با هر درگاه: حداکثر <strong id="ashna-failover-connect-val"><?php echo esc_html( (string) round( min( Ashna_Failover::CONNECT_TIMEOUT, Ashna_Failover::gateway_timeout() ) ) ); ?> ثانیه</strong>
 						</p>
 
 						<div class="ashna-failover-health-head">
-							<span class="ashna-section-label">وضعیت لحظه‌ای درگاه‌های مسیر ارسال</span>
+							<h3 class="ashna-section-label" id="ashna-gw-health-heading">وضعیت لحظه‌ای درگاه‌های مسیر ارسال</h3>
 							<button type="button" class="ashna-btn-secondary" id="ashna-reset-gw-health">بازنشانی وضعیت درگاه‌ها</button>
 						</div>
-						<div class="ashna-gw-health-scroll ashna-table-scroll" role="region" tabindex="0" aria-label="جدول گزارش؛ در صفحه‌های کوچک با پیمایش افقی">
+						<div class="ashna-gw-health-scroll ashna-table-scroll" role="region" tabindex="0" aria-labelledby="ashna-gw-health-heading">
 							<table class="ashna-modern-table ashna-gw-health-table">
 								<thead>
 									<tr>
-										<th>درگاه</th>
-										<th>نقش</th>
-										<th>وضعیت</th>
-										<th>آخرین زمان پاسخ</th>
-										<th>میانگین موفق</th>
-										<th>مهلت سوییچ</th>
-										<th>آخرین خطا</th>
+										<th scope="col">درگاه</th>
+										<th scope="col">نقش</th>
+										<th scope="col">وضعیت</th>
+										<th scope="col">آخرین زمان پاسخ</th>
+										<th scope="col">میانگین موفق</th>
+										<th scope="col">مهلت سوییچ</th>
+										<th scope="col">آخرین خطا</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -574,7 +578,7 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 										}
 										?>
 										<tr data-gw="<?php echo esc_attr( $ashna_gw_id ); ?>">
-											<td><strong><?php echo esc_html( $ashna_gw_label( $ashna_gw_id, $ashna_row['gw']->get_title() ) ); ?></strong></td>
+											<th scope="row"><strong><?php echo esc_html( $ashna_gw_label( $ashna_gw_id, $ashna_row['gw']->get_title() ) ); ?></strong></th>
 											<td><?php echo esc_html( $ashna_row['role'] ); ?></td>
 											<td class="ashna-gw-health-state">
 												<span class="ashna-pill <?php echo esc_attr( $ashna_pill[0] ); ?>"><?php echo esc_html( $ashna_pill[1] ); ?></span>
@@ -587,7 +591,7 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 											<td class="ashna-gw-health-slot"><?php echo 'sandbox' === $ashna_gw_id ? '—' : esc_html( number_format( Ashna_Failover::slot_for( $ashna_gw_id ), 1 ) . ' ثانیه' ); ?></td>
 											<td class="ashna-gw-health-error">
 												<?php if ( ! empty( $ashna_health['last_fail'] ) && '' !== $ashna_health['last_error'] ) : ?>
-													<span title="<?php echo esc_attr( $ashna_health['last_error'] ); ?>"><?php echo esc_html( Ashna_Failover::type_label( $ashna_health['last_type'] ) ); ?></span>
+													<span><?php echo esc_html( Ashna_Failover::type_label( $ashna_health['last_type'] ) ); ?>: <?php echo esc_html( $ashna_health['last_error'] ); ?></span>
 													<small><?php echo esc_html( Ashna_Failover::ago( (int) $ashna_health['last_fail'] ) ); ?></small>
 												<?php else : ?>
 													—
