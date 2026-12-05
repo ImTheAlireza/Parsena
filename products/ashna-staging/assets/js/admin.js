@@ -164,7 +164,7 @@
 			gwDialogCloseTimer = setTimeout(finishGatewayDialogClose, 180);
 		}
 
-		$('.ashna-gw-config-button').on('click', function () {
+		$('.ashna-gw-config-button[data-config-gateway]').on('click', function () {
 			if (!gwDialog || gwDialog.open) { return; }
 			var id = $(this).attr('data-config-gateway');
 			var title = $(this).siblings('.ashna-gw-select-card').attr('data-gw-title') || '';

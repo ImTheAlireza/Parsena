@@ -172,7 +172,11 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 										<span class="ashna-gw-card-title"><?php echo esc_html( $ashna_card_title ); ?></span>
 									</div>
 								</button>
-								<button type="button" class="ashna-gw-config-button" data-config-gateway="<?php echo esc_attr( $gw_id ); ?>" aria-haspopup="dialog" aria-label="<?php echo esc_attr( 'تنظیمات ‘' . $ashna_card_title . '’' ); ?>">تنظیمات درگاه <span aria-hidden="true">←</span></button>
+								<?php if ( 'msgway' === $gw_id ) : ?>
+									<button type="button" class="ashna-gw-config-button" data-ashna-jump-tab="bale_email" data-ashna-jump-target="ashna-msgway-card" aria-label="رفتن به تنظیمات راه‌پیام">تنظیمات درگاه <span aria-hidden="true">←</span></button>
+								<?php else : ?>
+									<button type="button" class="ashna-gw-config-button" data-config-gateway="<?php echo esc_attr( $gw_id ); ?>" aria-haspopup="dialog" aria-label="<?php echo esc_attr( 'تنظیمات ‘' . $ashna_card_title . '’' ); ?>">تنظیمات درگاه <span aria-hidden="true">←</span></button>
+								<?php endif; ?>
 								</div>
 							<?php endforeach; ?>
 						</div>
@@ -326,16 +330,6 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 									<input type="text" name="ashna[ippanel_param_name]" id="ippanel_param_name" value="<?php echo esc_attr( $settings['ippanel_param_name'] ); ?>" dir="ltr" placeholder="code" />
 								</div>
 							</div>
-						</div>
-
-						<!-- 7. Rahpayam (MsgWay) Box: settings live with the messenger options -->
-						<div class="ashna-gateway-box" data-gateway="msgway" style="display: <?php echo 'msgway' === $settings['active_sms_gateway'] ? 'block' : 'none'; ?>">
-							<div class="ashna-gw-box-head">
-								<h3>تنظیمات درگاه راه‌پیام (MsgWay)</h3>
-								<span class="ashna-pill is-info">پیامک + پیام‌رسان‌های ایرانی</span>
-							</div>
-							<p class="ashna-gw-box-desc">کلید API، شناسه الگوی پیامک و خط ارسال راه‌پیام یک جا تنظیم می‌شوند: تب «پیام‌رسان‌ها و ایمیل»، کارت «پیام‌رسان‌های ایرانی با راه‌پیام». همان کلید برای پیامک و پیام‌رسان‌ها کار می‌کند.</p>
-							<button type="button" class="ashna-btn-secondary" style="margin-top:10px;" data-ashna-jump-tab="bale_email" data-ashna-jump-target="ashna-msgway-card">رفتن به تنظیمات راه‌پیام</button>
 						</div>
 
 							<div class="ashna-gw-dialog-footer"><button type="button" class="ashna-btn-secondary ashna-gw-dialog-done">تأیید و بستن</button></div>
