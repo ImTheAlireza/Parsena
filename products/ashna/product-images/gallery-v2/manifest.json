@@ -1,0 +1,74 @@
+[
+  {
+    "file": "01-otp.webp",
+    "title": "یک کد کوتاه، ورود بدون دردسر",
+    "alt": "ورود با کد یک‌بارمصرف",
+    "width": 1600,
+    "height": 1800,
+    "bytes": 124272,
+    "html": "01-otp.html"
+  },
+  {
+    "file": "02-gateways.webp",
+    "title": "انتخاب‌های بیشتر، ارسال آسان‌تر",
+    "alt": "درگاه‌های پیامکی و پیام‌رسان بله",
+    "width": 1600,
+    "height": 1800,
+    "bytes": 119118,
+    "html": "02-gateways.html"
+  },
+  {
+    "file": "03-limits.webp",
+    "title": "امنیت ورود، زیر کنترل شما",
+    "alt": "محدودیت درخواست‌های کد",
+    "width": 1600,
+    "height": 1800,
+    "bytes": 110532,
+    "html": "03-limits.html"
+  },
+  {
+    "file": "04-failover.webp",
+    "title": "اگر مسیر اول قطع شد، مسیر بعدی آماده است",
+    "alt": "ارسال از مسیر جایگزین",
+    "width": 1600,
+    "height": 1800,
+    "bytes": 100228,
+    "html": "04-failover.html"
+  },
+  {
+    "file": "05-sso.webp",
+    "title": "چند راه ورود، یک تجربهٔ یکپارچه",
+    "alt": "ورود با گوگل، تلگرام و Passkey",
+    "width": 1600,
+    "height": 1800,
+    "bytes": 100048,
+    "html": "05-sso.html"
+  },
+  {
+    "file": "06-appearance.webp",
+    "title": "فرم را همرنگ سایت خودتان کنید",
+    "alt": "شخصی‌سازی ظاهر فرم",
+    "width": 1600,
+    "height": 1800,
+    "bytes": 135026,
+    "html": "06-appearance.html"
+  },
+  {
+    "file": "07-panel.webp",
+    "title": "تنظیمات در دسترس، همان‌طور که هست",
+    "alt": "تصاویر واقعی پیشخوان آشنا",
+    "width": 1600,
+    "height": 1800,
+    "bytes": 122972,
+    "html": "07-panel.html"
+  },
+  {
+    "file": "08-form.webp",
+    "title": "تجربهٔ ورود، ساده و روشن",
+    "alt": "تصویر واقعی فرم ورود آشنا",
+    "width": 1600,
+    "height": 1800,
+    "bytes": 88378,
+    "html": "08-form.html"
+  }
+]
