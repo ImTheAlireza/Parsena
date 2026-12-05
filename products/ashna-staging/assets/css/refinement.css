@@ -2257,3 +2257,45 @@
 	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(6)::before { content: 'مهلت سوییچ'; }
 	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(7)::before { content: 'آخرین خطا'; }
 }
+
+/* Gateway cards: selection and configuration are separate actions. */
+#ashna-tab-sms_gateways .ashna-gw-card-wrap { display: flex; flex-direction: column; min-width: 0; }
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-card-wrap .ashna-gw-select-card { width: 100%; flex: 1; }
+#ashna-tab-sms_gateways .ashna-gw-config-button {
+	margin: 6px 2px 0; padding: 7px 10px; border: 0; border-radius: 8px;
+	background: transparent; color: var(--s-primary); font: inherit; font-size: 12px;
+	font-weight: 700; cursor: pointer; text-align: start;
+}
+#ashna-tab-sms_gateways .ashna-gw-config-button:hover { background: var(--s-primary-soft); }
+#ashna-tab-sms_gateways .ashna-gw-config-button:focus-visible,
+#ashna-tab-sms_gateways .ashna-gw-dialog-close:focus-visible { outline: 2px solid var(--s-primary); outline-offset: 2px; }
+#ashna-tab-sms_gateways .ashna-gw-dialog {
+	box-sizing: border-box; width: min(720px, calc(100% - 32px)); max-width: 720px;
+	max-height: min(85vh, 800px); padding: 24px; margin: auto; overflow: auto;
+	border: 1px solid var(--s-border-input); border-radius: 18px;
+	background: var(--s-bg-surface); color: var(--s-text); box-shadow: 0 24px 80px rgba(0, 0, 0, .35);
+}
+#ashna-tab-sms_gateways .ashna-gw-dialog::backdrop { background: rgba(5, 12, 28, .7); }
+#ashna-tab-sms_gateways .ashna-gw-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+#ashna-tab-sms_gateways .ashna-gw-dialog-head h2 { margin: 0; color: var(--s-text); font-size: 18px; }
+#ashna-tab-sms_gateways .ashna-gw-dialog-head p { margin: 8px 0 0; color: var(--s-text-muted); font-size: 12px; line-height: 1.8; }
+#ashna-tab-sms_gateways .ashna-gw-dialog-close { flex: none; width: 36px; height: 36px; border: 1px solid var(--s-border-input); border-radius: 10px; background: var(--s-bg-subtle); color: var(--s-text); font-size: 24px; cursor: pointer; }
+#ashna-tab-sms_gateways .ashna-gw-dialog .ashna-gateway-box { margin-top: 20px; }
+#ashna-tab-sms_gateways .ashna-gw-dialog-footer { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+/* Distinct groups and quieter backup cards improve the failover hierarchy. */
+#ashna-tab-sms_gateways .ashna-failover-section-heading { margin: 26px 0 14px; }
+#ashna-tab-sms_gateways .ashna-failover-section-heading h3 { color: var(--s-text); font-size: 14px; margin: 0 0 5px; }
+#ashna-tab-sms_gateways .ashna-failover-section-heading p { color: var(--s-text-muted); font-size: 12px; line-height: 1.8; margin: 0; }
+#ashna-tab-sms_gateways .ashna-failover-settings-heading { border-top: 1px solid var(--s-border-input); padding-top: 22px; margin-top: 26px; }
+#ashna-tab-sms_gateways .ashna-failover-pipeline { gap: 12px; margin-top: 0; }
+#ashna-tab-sms_gateways .ashna-pipeline-step { padding: 14px; gap: 9px; }
+#ashna-tab-sms_gateways .ashna-pipeline-step select { width: 100%; }
+#ashna-tab-sms_gateways .ashna-pipeline-step > small { color: var(--s-text-muted); line-height: 1.7; }
+#ashna-tab-sms_gateways .ashna-live-route-strip { justify-content: flex-start; gap: 8px 14px; padding: 11px 14px; }
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch-row { align-items: flex-start; }
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch { flex: none; }
+@container ashna-sms (max-width: 700px) {
+	#ashna-tab-sms_gateways .ashna-failover-card .ashna-fields-grid { grid-template-columns: 1fr; }
+	#ashna-tab-sms_gateways .ashna-gw-dialog .ashna-fields-grid { grid-template-columns: 1fr; }
+}

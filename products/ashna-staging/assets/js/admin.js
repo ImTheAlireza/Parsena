@@ -130,15 +130,37 @@
 		var $gwPills = $('.ashna-gw-pill');
 		var $gwBoxes = $('.ashna-gateway-box');
 
+		var gwDialog = document.getElementById('ashna-gw-dialog');
+		var gwDialogOpener = null;
+
 		function showGatewayConfigBox(gwId) {
-			$gwPills.removeClass('active');
-			$gwPills.filter('[data-gw="' + gwId + '"]').addClass('active');
 			$gwBoxes.hide();
-			$gwBoxes.filter('[data-gateway="' + gwId + '"]').fadeIn(160);
+			$gwBoxes.filter('[data-gateway="' + gwId + '"]').show();
 		}
 
-		if ($gwHiddenInput.length) {
-			showGatewayConfigBox($gwHiddenInput.val());
+		function closeGatewayDialog() {
+			if (!gwDialog) { return; }
+			if (typeof gwDialog.close === 'function' && gwDialog.open) { gwDialog.close(); }
+			else { $(gwDialog).removeAttr('open'); }
+			if (gwDialogOpener) { gwDialogOpener.focus(); }
+		}
+
+		$('.ashna-gw-config-button').on('click', function () {
+			if (!gwDialog) { return; }
+			var id = $(this).attr('data-config-gateway');
+			var title = $(this).siblings('.ashna-gw-select-card').attr('data-gw-title') || '';
+			gwDialogOpener = this;
+			showGatewayConfigBox(id);
+			$('#ashna-gw-dialog-title').text('تنظیمات ' + title);
+			if (typeof gwDialog.showModal === 'function') { gwDialog.showModal(); }
+			else { $(gwDialog).attr('open', 'open'); }
+			$(gwDialog).find('.ashna-gw-dialog-close').trigger('focus');
+		});
+		$('.ashna-gw-dialog-close, .ashna-gw-dialog-done').on('click', closeGatewayDialog);
+		if (gwDialog) {
+			$(gwDialog).on('close', function () { if (gwDialogOpener) { gwDialogOpener.focus(); } });
+			$(gwDialog).on('click', function (event) { if (event.target === gwDialog) { closeGatewayDialog(); } });
+			$(gwDialog).on('click', '[data-ashna-jump-tab]', closeGatewayDialog);
 		}
 
 		function refreshFailoverStrip() {
@@ -323,7 +345,6 @@
 			$card.addClass('selected').attr('aria-pressed', 'true');
 			$gwHiddenInput.val(gwId);
 			$('#ashna-topbar-gw-name').text(gwTitle);
-			showGatewayConfigBox(gwId);
 			refreshFailoverStrip();
 			syncSmsGatewayHeaderPills();
 		});
