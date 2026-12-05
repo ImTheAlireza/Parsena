@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Ashna Activation Diagnostics (Temporary)
  * Description: گزارش خصوصی و موقت محیط PHP و مراحل فعال‌سازی آشنا؛ بدون تغییر لایسنس.
- * Version: 1.2.1
+ * Version: 1.2.2
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * License: GPL-2.0-or-later
@@ -71,7 +71,7 @@ final class Ashna_Activation_Diagnostics {
 		}
 		self::$reserve = str_repeat( 'x', 65536 );
 		self::$report = array(
-			'tool_version' => '1.2.1',
+			'tool_version' => '1.2.2',
 			'attempt_id' => wp_generate_uuid4(),
 			'time_utc' => gmdate( 'c' ),
 			'request_kind' => $action,
@@ -99,10 +99,13 @@ final class Ashna_Activation_Diagnostics {
 		$dir = WP_PLUGIN_DIR . '/' . dirname( $plugin );
 		$license = $dir . '/RTL_License_c1595a7238d64f3a.php';
 		$readable = is_file( $license ) && is_readable( $license );
+		$actual_sha1 = $readable ? @sha1_file( $license ) : null;
 		$result = array(
 			'license_present' => is_file( $license ),
 			'license_readable' => $readable,
-			'license_matches_expected_sha1' => $readable ? ( '3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc' === @sha1_file( $license ) ) : null,
+			'license_expected_sha1' => '9552b673b2377c68fa3025e19b17993b38b66d1e',
+			'license_actual_sha1' => is_string( $actual_sha1 ) ? $actual_sha1 : null,
+			'license_matches_expected_sha1' => is_string( $actual_sha1 ) ? ( '9552b673b2377c68fa3025e19b17993b38b66d1e' === $actual_sha1 ) : null,
 		);
 		foreach ( array( 'index.php', 'ashna.php' ) as $name ) {
 			$file = $dir . '/' . $name;

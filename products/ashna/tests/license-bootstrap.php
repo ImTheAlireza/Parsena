@@ -79,6 +79,12 @@ if (!$late) {
 	do_action('plugins_loaded');
 }
 if (!$unlicensed) {
+	if ('not_hash_mismatch' === $expected) {
+		// Real ionCube license with Loader present: vendor domain/manager state is environment-dependent.
+		check(Ashna_License_Bootstrap::get_status() !== 'license_hash_mismatch', 'Real license rejected with license_hash_mismatch');
+		echo 'PASS ' . $scenario . ' (' . Ashna_License_Bootstrap::get_status() . ') / PHP ' . PHP_VERSION . "\n";
+		exit;
+	}
 	check(Ashna_License_Bootstrap::get_status() === $expected, 'Unexpected status: ' . Ashna_License_Bootstrap::get_status());
 	$calls_before_rerun = $GLOBALS['license_calls'];
 	Ashna_License_Bootstrap::run();

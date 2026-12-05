@@ -7,7 +7,9 @@ import hashlib
 import json
 import argparse
 import re
-from license_protection import AUTOLOADER, CORE, CORE_SOURCES, PROTECT, licensed_files
+from license_protection import (
+    AUTOLOADER, CORE, CORE_SOURCES, LICENSE_FILE, PROTECT, licensed_files, verify_license_consistency,
+)
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--plugin-only", action="store_true", help="Accepted for backward compatibility; only plugin ZIPs are built now.")
@@ -24,6 +26,15 @@ if bool(args.protected_dir) != bool(args.protection_input):
     parser.error('--protected-dir and --protection-input must be supplied together')
 
 ROOT = Path(__file__).resolve().parents[1]
+license_file = ROOT / LICENSE_FILE
+include_license = not args.without_license and not args.without_license_file and license_file.is_file()
+expected_hash = None
+if not args.without_license:
+    try:
+        expected_hash = verify_license_consistency(ROOT)
+    except ValueError as error:
+        raise SystemExit(f'License file does not match the verifier hash; refusing to package a mismatched license. ({error})')
+
 OUT = args.output_dir.resolve() if args.output_dir else ROOT / 'deliverables'
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -40,7 +51,7 @@ plugin_readme = '''آشنا | ورود و ثبت‌نام با کد یکبارم
 نصب: پیشخوان وردپرس ← افزونه‌ها ← افزودن ← بارگذاری افزونه.
 قبل از نصب یا جایگزینی، از سایت و دیتابیس نسخهٔ پشتیبان بگیرید.
 
-مهم: فعال‌شدن امکانات به فایل معتبر RTL_License_c1595a7238d64f3a.php با هش 3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc و تأیید isActive() نیاز دارد. {license_note}
+مهم: فعال‌شدن امکانات به فایل معتبر RTL_License_c1595a7238d64f3a.php با هش {expected_hash} و تأیید isActive() نیاز دارد. {license_note}
 در خروجی اولیهٔ بسته‌ساز، فایل‌های قابل‌محافظت خام هستند و پیش از فروش باید محافظت شوند. چهار فایل داخل ashna-protection.zip را مطابق راهنمای جداگانه محافظت کنید و خروجی‌ها را بدون بازکردن یا تغییر، در مسیرهای اصلی داخل این بسته جایگزین کنید. فایل ashna.php و فایل رسمی لایسنس را برای محافظت ارسال نکنید.
 وردپرس حداقل ۵.۸ و PHP حداقل ۸.۲ مطابق سربرگ افزونه لازم است؛ فعال‌سازی استاندارد وردپرس روی PHP پایین‌تر رد می‌شود. نصب این ZIP، PHP هاست را تغییر نمی‌دهد. اگر فایل لایسنس یا فایل محافظت‌شده ionCube باشد، Loader باید در PHP وب فعال و سازگار با همان فایل و PHP باشد؛ سازگاری با همهٔ نسخه‌های جدیدتر PHP تضمین نشده است.
 بررسی مسیر لایسنس بعد از بارگذاری وردپرس انجام می‌شود. خطاهای قابل‌گرفتنِ فایل لایسنس، بدون فعال‌کردن امکانات، با کد تشخیصی در پیشخوان نمایش داده می‌شوند. هش و شرط isActive() === true همچنان اجباری هستند. اگر فایل لایسنس ionCube باشد و Loader روی PHP وب فعال نباشد، کد license_loader_missing نمایش داده می‌شود و فایل لایسنس اجرا نمی‌شود؛ این حالت را با افزونهٔ عیب‌یابی آشنا قبل از تماس با پشتیبانی بررسی کنید.
@@ -75,15 +86,11 @@ def archive_check(path, prefix):
     return {'file': path.name, 'bytes': path.stat().st_size,
             'sha256': hashlib.sha256(path.read_bytes()).hexdigest(), 'files': len(names)}
 
-license_file = ROOT / 'RTL_License_c1595a7238d64f3a.php'
-include_license = not args.without_license and not args.without_license_file and license_file.is_file()
-if include_license:
-    expected_hash = re.search(r"'([0-9a-f]{40})'\s*!==\s*\$rtlLicenseFileHash", (ROOT / 'ashna.php').read_text())
-    if not expected_hash or hashlib.sha1(license_file.read_bytes()).hexdigest() != expected_hash.group(1):
-        raise SystemExit('License file does not match the verifier hash; refusing to package a mismatched license.')
-
 if not args.without_license:
-    plugin_readme = plugin_readme.format(license_note=LICENSE_INCLUDED_NOTE if include_license else LICENSE_MISSING_NOTE)
+    plugin_readme = plugin_readme.format(
+        license_note=LICENSE_INCLUDED_NOTE if include_license else LICENSE_MISSING_NOTE,
+        expected_hash=expected_hash,
+    )
 
 SLUG = 'ashna'
 plugin = OUT / (SLUG + '-no-license.zip' if args.without_license else SLUG + '.zip')

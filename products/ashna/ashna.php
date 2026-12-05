@@ -78,7 +78,7 @@ final class Ashna_License_Bootstrap {
 		try {
 			// Refuse a stale or modified license before executing any of its code.
 			$rtlLicenseFileHash = @sha1_file( $rtlLicenseFilePath );
-			if ( '3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc' !== $rtlLicenseFileHash ) {
+			if ( '9552b673b2377c68fa3025e19b17993b38b66d1e' !== $rtlLicenseFileHash ) {
 				self::fail( 'license_hash_mismatch', 'هش فایل لایسنس با نسخهٔ مورد انتظار افزونه مطابقت ندارد. از فایل اصلی متناظر با همین نسخه استفاده کنید.' );
 				return;
 			}
