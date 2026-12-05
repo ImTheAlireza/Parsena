@@ -9,19 +9,117 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 ?>
-				<section class="ashna-panel" id="ashna-tab-sms_gateways">
-<section class="ashna-page-hero" data-page-hero="sms_gateways" aria-label="درگاه پیامک خود را متصل کنید"><div class="ashna-page-hero-copy"><span class="ashna-page-eyebrow">ارتباط با کاربران</span><div class="ashna-title-with-help"><h2>درگاه پیامک خود را متصل کنید</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: درگاه پیامک خود را متصل کنید"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">درگاه اصلی را انتخاب کنید و برای ادامهٔ ارسال در زمان اختلال، درگاه‌های پشتیبان بسازید.</span></button></div><p class="ashna-help-source" data-help-source="true">درگاه اصلی را انتخاب کنید و برای ادامهٔ ارسال در زمان اختلال، درگاه‌های پشتیبان بسازید.</p></div><div class="ashna-page-hero-side"><span aria-hidden="true" class="ashna-page-hero-icon"><svg aria-hidden="true" class="ashna-hero-svg"><use href="#ashna-i-sms"></use></svg></span><span class="ashna-page-hero-badge">ارسال بدون معطلی</span></div><span aria-hidden="true" class="ashna-page-hero-orb is-one"></span><span aria-hidden="true" class="ashna-page-hero-orb is-two"></span></section>
+<?php
+$ashna_active_sms_id = isset( $settings['active_sms_gateway'] ) ? (string) $settings['active_sms_gateway'] : 'sandbox';
+$ashna_gw_label     = static function ( $gw_id, $raw_title ) {
+	$title = trim( (string) $raw_title );
+	if ( 'sandbox' === $gw_id ) {
+		$clean = trim( preg_replace( '/\s*\(ثبت در لاگ\)\s*/u', ' ', $title ) );
+		return '' !== $clean ? $clean : 'حالت تست / آزمایشی';
+	}
+	return $title;
+};
+$ashna_active_gw_title = $ashna_gw_label( $ashna_active_sms_id, $active_gw_title );
+$ashna_gw_val          = function ( $key ) use ( $settings ) {
+	return isset( $settings[ $key ] ) ? trim( (string) $settings[ $key ] ) : '';
+};
+$ashna_gw_ready = array(
+	'sandbox'     => true,
+	'smsir'       => '' !== $ashna_gw_val( 'smsir_api_key' ) && '' !== $ashna_gw_val( 'smsir_template_id' ),
+	'kavenegar'   => '' !== $ashna_gw_val( 'kavenegar_api_key' ) && '' !== $ashna_gw_val( 'kavenegar_template' ),
+	'melipayamak' => ( '' !== $ashna_gw_val( 'melipayamak_api_key' ) || ( '' !== $ashna_gw_val( 'melipayamak_username' ) && '' !== $ashna_gw_val( 'melipayamak_password' ) ) ) && '' !== $ashna_gw_val( 'melipayamak_body_id' ),
+	'farazsms'    => '' !== $ashna_gw_val( 'farazsms_api_key' ) && '' !== $ashna_gw_val( 'farazsms_pattern_code' ),
+	'ippanel'     => '' !== $ashna_gw_val( 'ippanel_api_key' ) && '' !== $ashna_gw_val( 'ippanel_pattern_code' ),
+	'msgway'      => '' !== $ashna_gw_val( 'msgway_api_key' ) && '' !== $ashna_gw_val( 'msgway_sms_template_id' ),
+);
+$ashna_configured_count = 0;
+foreach ( $ashna_gw_ready as $ashna_gid => $ashna_is_ready ) {
+	if ( 'sandbox' !== $ashna_gid && $ashna_is_ready ) {
+		++$ashna_configured_count;
+	}
+}
+$ashna_backup_count      = count( Ashna_Gateway_Manager::get_backup_sms_gateways() );
+$ashna_primary_ready     = ! isset( $ashna_gw_ready[ $ashna_active_sms_id ] ) || ! empty( $ashna_gw_ready[ $ashna_active_sms_id ] );
+$ashna_primary_sidelined = ! empty( $primary_down );
+$ashna_sms_channel_mode  = isset( $settings['mobile_delivery_channel'] ) ? (string) $settings['mobile_delivery_channel'] : 'sms_fallback_bale';
+$ashna_sms_excluded      = in_array( $ashna_sms_channel_mode, array( 'bale', 'messenger' ), true );
+$ashna_sms_timeout_sec   = max( 2, min( 15, (int) round( Ashna_Failover::gateway_timeout() ) ) );
+
+if ( $ashna_primary_sidelined ) {
+	$ashna_pill_primary_class = 'is-red';
+	$ashna_pill_primary_text  = 'اصلی: ' . $ashna_active_gw_title . ' (کنار گذاشته شده)';
+} elseif ( 'sandbox' === $ashna_active_sms_id ) {
+	$ashna_pill_primary_class = 'is-amber';
+	$ashna_pill_primary_text  = 'اصلی: ' . $ashna_active_gw_title;
+} else {
+	$ashna_pill_primary_class = 'is-blue';
+	$ashna_pill_primary_text  = 'اصلی: ' . $ashna_active_gw_title;
+}
+
+if ( $ashna_backup_count > 0 ) {
+	$ashna_pill_backups_class = 'is-green';
+	$ashna_pill_backups_text  = sprintf( 'پشتیبان: %d درگاه فعال', $ashna_backup_count );
+} else {
+	$ashna_pill_backups_class = 'is-muted';
+	$ashna_pill_backups_text  = 'بدون پشتیبان';
+}
+
+if ( 'sandbox' === $ashna_active_sms_id ) {
+	$ashna_pill_ready_class = 'is-muted';
+	$ashna_pill_ready_text  = $ashna_configured_count > 0 ? sprintf( 'حالت تست · %d درگاه آماده', $ashna_configured_count ) : 'حالت تست لوکال';
+} elseif ( ! $ashna_primary_ready ) {
+	$ashna_pill_ready_class = 'is-amber';
+	$ashna_pill_ready_text  = 'درگاه اصلی بدون کلید یا الگو';
+} else {
+	$ashna_pill_ready_class = 'is-green';
+	$ashna_pill_ready_text  = sprintf( 'آماده ارسال (%d درگاه تنظیم‌شده)', $ashna_configured_count );
+}
+?>
+				<section class="ashna-panel" id="ashna-tab-sms_gateways" data-sidelined-gw="<?php echo esc_attr( $ashna_primary_sidelined ? $ashna_active_sms_id : '' ); ?>">
+					<!-- Compact Header & Live SMS Gateway Summary -->
+					<header class="ashna-sms-header" data-page-hero="sms_gateways">
+						<div class="ashna-sms-header-copy">
+							<h2>درگاه پیامک و زنجیره ارسال</h2>
+							<p class="ashna-sms-subtitle">سامانه پیامکی اصلی را متصل کنید، کلید وب‌سرویس را بررسی کرده و در صورت نیاز تا ۳ درگاه پشتیبان ضدقطعی بسازید.</p>
+						</div>
+						<div class="ashna-sms-summary-pills" aria-label="خلاصه وضعیت درگاه پیامک">
+							<span class="ashna-sms-pill <?php echo esc_attr( $ashna_pill_primary_class ); ?>" id="ashna-sms-pill-primary"><?php echo esc_html( $ashna_pill_primary_text ); ?></span>
+							<span class="ashna-sms-pill <?php echo esc_attr( $ashna_pill_backups_class ); ?>" id="ashna-sms-pill-backups"><?php echo esc_html( $ashna_pill_backups_text ); ?></span>
+							<span class="ashna-sms-pill <?php echo esc_attr( $ashna_pill_ready_class ); ?>" id="ashna-sms-pill-ready"><?php echo esc_html( $ashna_pill_ready_text ); ?></span>
+							<span class="ashna-sms-pill <?php echo $ashna_sms_excluded ? 'is-amber' : 'is-purple'; ?>" id="ashna-sms-pill-timeout"><?php echo $ashna_sms_excluded ? 'مسیر موبایل: فقط پیام‌رسان' : esc_html( sprintf( 'مهلت هر درگاه: %d ثانیه', $ashna_sms_timeout_sec ) ); ?></span>
+						</div>
+					</header>
+
+					<div class="ashna-sms-channel-notice" id="ashna-sms-channel-notice" <?php echo $ashna_sms_excluded ? '' : 'hidden'; ?>>
+						<div class="ashna-sms-channel-notice-copy">
+							<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+							<span>در تب «روش و مسیر ورود»، کانال ارسال موبایل روی <strong>ارسال بدون پیامک (فقط پیام‌رسان)</strong> است؛ تنظیمات این صفحه پس از افزودن پیامک به مسیر ارسال فعال می‌شوند.</span>
+						</div>
+						<button type="button" class="ashna-btn-secondary" data-ashna-jump-tab="auth_flow" data-ashna-jump-target="ashna-mobile-strategy-card">تغییر مسیر ارسال</button>
+					</div>
 					<?php
-					$gw_logos = array(
-						'sandbox'     => '<span class="ashna-gw-logo is-sandbox"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6m-5 0v5.172a2 2 0 0 1-.586 1.414l-4.828 4.828A2 2 0 0 0 4 15.828V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.172a2 2 0 0 0-.586-1.414l-4.828-4.828A2 2 0 0 1 14 8.172V3"/></svg></span>',
-						'smsir'       => '<span class="ashna-gw-logo is-smsir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M8 11h8m-8 4h5"/></svg></span>',
-						'kavenegar'   => '<span class="ashna-gw-logo is-kavenegar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></span>',
-						'melipayamak' => '<span class="ashna-gw-logo is-melipayamak"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>',
-						'farazsms'    => '<span class="ashna-gw-logo is-farazsms"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>',
-						'ippanel'     => '<span class="ashna-gw-logo is-ippanel"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>',
-						'msgway'      => '<span class="ashna-gw-logo is-msgway"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></span>',
+					$ashna_gw_logos_base = trailingslashit( ASHNA_OTP_URL ) . 'assets/images/gateways/';
+					$gw_logos            = array(
+						'sandbox' => '<span class="ashna-gw-logo is-sandbox" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v5.172a2 2 0 0 1-.586 1.414l-4.828 4.828A2 2 0 0 0 4 15.828V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.172a2 2 0 0 0-.586-1.414l-4.828-4.828A2 2 0 0 1 14 8.172V3"/></svg></span>',
 					);
-					$b1_selected = ! empty( $settings['backup_sms_gateway_1'] ) && 'none' !== $settings['backup_sms_gateway_1']
+					$ashna_gw_logo_files = array(
+						'smsir'       => 'smsir.png',
+						'kavenegar'   => 'kavenegar.svg',
+						'melipayamak' => 'melipayamak.svg',
+						'farazsms'    => 'farazsms.png',
+						'ippanel'     => 'ippanel.png',
+						'msgway'      => 'msgway.png',
+					);
+					foreach ( $ashna_gw_logo_files as $ashna_logo_id => $ashna_logo_file ) {
+						$ashna_logo_cls = 'smsir' === $ashna_logo_id ? 'is-fullbleed' : 'is-contained';
+						$gw_logos[ $ashna_logo_id ] = sprintf(
+							'<span class="ashna-gw-logo is-%1$s is-brand-img %2$s" aria-hidden="true"><img class="ashna-gw-logo-img" src="%3$s" alt="" width="24" height="24" decoding="async" /></span>',
+							esc_attr( $ashna_logo_id ),
+							esc_attr( $ashna_logo_cls ),
+							esc_url( $ashna_gw_logos_base . $ashna_logo_file )
+						);
+					}
+					$b1_selected        = ! empty( $settings['backup_sms_gateway_1'] ) && 'none' !== $settings['backup_sms_gateway_1']
 						? $settings['backup_sms_gateway_1']
 						: $settings['backup_sms_gateway'];
 					?>
@@ -32,8 +130,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 									<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
 								</span>
 								<div>
-									<div class="ashna-title-with-help"><h2>کدام سامانه پیامک را دارید؟</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: کدام سامانه پیامک را دارید؟"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">درگاه اصلی خود را انتخاب کنید و در صورت تمایل تا ۳ درگاه پشتیبان برای مواقع قطعی تعیین نمایید بعد از وارد کردن کلید API، شماره موبایل خود را وارد کنید تا اتصال درگاه همین الان تست شود</span></button></div>
-									<p class="ashna-help-source" data-help-source="true">درگاه اصلی خود را انتخاب کنید و در صورت تمایل تا ۳ درگاه پشتیبان برای مواقع قطعی تعیین نمایید</p>
+									<h2>کدام سامانه پیامک را دارید؟</h2>
+									<p>درگاه اصلی خود را انتخاب کنید، کلید وب‌سرویس را وارد کرده و در صورت تمایل تا ۳ درگاه پشتیبان برای مواقع قطعی تعیین نمایید.</p>
 								</div>
 							</div>
 						</div>
@@ -43,13 +141,35 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<input type="hidden" name="ashna[active_sms_gateway]" id="active_sms_gateway" value="<?php echo esc_attr( $settings['active_sms_gateway'] ); ?>" />
 						<div class="ashna-gw-selector-grid">
 							<?php foreach ( $sms_gateways as $gw_id => $gw_obj ) : ?>
-								<button type="button" class="ashna-gw-select-card <?php echo $settings['active_sms_gateway'] === $gw_id ? 'selected' : ''; ?>" data-gw-id="<?php echo esc_attr( $gw_id ); ?>" data-gw-title="<?php echo esc_attr( $gw_obj->get_title() ); ?>">
-									<?php
-									// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-									echo isset( $gw_logos[ $gw_id ] ) ? $gw_logos[ $gw_id ] : '';
-									?>
-									<span class="ashna-gw-card-title"><?php echo esc_html( $gw_obj->get_title() ); ?></span>
-									<span class="ashna-gw-check-badge">فعال</span>
+								<?php
+								$ashna_card_selected = ( $settings['active_sms_gateway'] === $gw_id );
+								$ashna_card_title    = $ashna_gw_label( $gw_id, $gw_obj->get_title() );
+								$ashna_card_ready    = ! isset( $ashna_gw_ready[ $gw_id ] ) || ! empty( $ashna_gw_ready[ $gw_id ] );
+								if ( 'sandbox' === $gw_id ) {
+									$ashna_ready_class = 'is-test';
+									$ashna_ready_text  = 'آزمایشی';
+								} elseif ( $ashna_card_ready ) {
+									$ashna_ready_class = 'is-ready';
+									$ashna_ready_text  = 'آماده';
+								} else {
+									$ashna_ready_class = 'is-missing';
+									$ashna_ready_text  = 'نیاز به کلید';
+								}
+								?>
+								<button type="button" class="ashna-gw-select-card <?php echo $ashna_card_selected ? 'selected' : ''; ?><?php echo 'sandbox' === $gw_id ? ' is-sandbox-card' : ''; ?>" data-gw-id="<?php echo esc_attr( $gw_id ); ?>" data-gw-title="<?php echo esc_attr( $ashna_card_title ); ?>" aria-pressed="<?php echo $ashna_card_selected ? 'true' : 'false'; ?>">
+									<div class="ashna-gw-card-top">
+										<?php
+										// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+										echo isset( $gw_logos[ $gw_id ] ) ? $gw_logos[ $gw_id ] : '';
+										?>
+										<div class="ashna-gw-card-badges">
+											<span class="ashna-gw-ready-chip <?php echo esc_attr( $ashna_ready_class ); ?>"><i></i><span><?php echo esc_html( $ashna_ready_text ); ?></span></span>
+											<span class="ashna-gw-check-badge">اصلی</span>
+										</div>
+									</div>
+									<div class="ashna-gw-card-meta">
+										<span class="ashna-gw-card-title"><?php echo esc_html( $ashna_card_title ); ?></span>
+									</div>
 								</button>
 							<?php endforeach; ?>
 						</div>
@@ -125,7 +245,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<div class="ashna-live-route-strip" id="ashna-live-failover-strip">
 							<span style="font-size:12px;font-weight:700;color:var(--s-text-muted);">مسیر فعلی ارسال پیامک:</span>
 							<div class="ashna-route-nodes" id="ashna-live-route-nodes">
-								<span class="ashna-route-pill is-primary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>اصلی: <?php echo esc_html( $active_gw_title ); ?></span>
+								<span class="ashna-route-pill is-primary"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>اصلی: <?php echo esc_html( $ashna_active_gw_title ); ?></span>
 							</div>
 						</div>
 
@@ -139,7 +259,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 										// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 										echo isset( $gw_logos[ $gw_id ] ) ? $gw_logos[ $gw_id ] : '';
 										?>
-										<span><?php echo esc_html( $gw_obj->get_title() ); ?></span>
+										<span><?php echo esc_html( $ashna_gw_label( $gw_id, $gw_obj->get_title() ) ); ?></span>
 									</button>
 								<?php endforeach; ?>
 							</div>
@@ -148,14 +268,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<!-- 1. Sandbox Box -->
 						<div class="ashna-gateway-box" data-gateway="sandbox" style="display: <?php echo 'sandbox' === $settings['active_sms_gateway'] ? 'block' : 'none'; ?>">
 							<div class="ashna-gw-box-head">
-								<h3 style="display:inline-flex;align-items:center;gap:8px;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v5.172a2 2 0 0 1-.586 1.414l-4.828 4.828A2 2 0 0 0 4 15.828V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.172a2 2 0 0 0-.586-1.414l-4.828-4.828A2 2 0 0 1 14 8.172V3"/></svg> حالت تست لوکال (Sandbox)<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: حالت تست لوکال (Sandbox)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">در این حالت پیامکی ارسال نمی‌شود و کد تایید در «لاگ کدها» ثبت می‌گردد تا بدون نیاز به شارژ پنل، فرم ورود را تست کنید.</span></button></h3>
+								<h3><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6m-5 0v5.172a2 2 0 0 1-.586 1.414l-4.828 4.828A2 2 0 0 0 4 15.828V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3.172a2 2 0 0 0-.586-1.414l-4.828-4.828A2 2 0 0 1 14 8.172V3"/></svg><span>حالت تست لوکال (Sandbox)</span></h3>
 								<span class="ashna-pill is-warn">بدون ارسال پیامک واقعی</span>
 							</div>
-							<p class="ashna-help-source description" data-help-source="true">در این حالت پیامکی ارسال نمی‌شود و کد تایید در «لاگ کدها» ثبت می‌گردد تا بدون نیاز به شارژ پنل، فرم ورود را تست کنید.</p>
+							<p class="ashna-gw-box-desc">در این حالت پیامکی ارسال نمی‌شود و کد تایید در «لاگ کدها» ثبت می‌گردد تا بدون نیاز به شارژ پنل، فرم ورود را تست کنید.</p>
 							<div class="ashna-switch-row" style="margin-top:14px;">
 								<div class="ashna-switch-text">
-									<strong>نمایش کد آزمایشی بالای فرم ورود<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: نمایش کد آزمایشی بالای فرم ورود"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">کد تایید تولیدشده در کادر پیام بالای فرم به شما نمایش داده شود (در سایت اصلی خاموش کنید).</span></button></strong>
-									<p class="ashna-help-source" data-help-source="true">کد تایید تولیدشده در کادر پیام بالای فرم به شما نمایش داده شود (در سایت اصلی خاموش کنید).</p>
+									<strong>نمایش کد آزمایشی بالای فرم ورود</strong>
+									<p>کد تایید تولیدشده در کادر پیام بالای فرم به شما نمایش داده شود (در سایت اصلی خاموش کنید).</p>
 								</div>
 								<label class="ashna-switch">
 									<input type="checkbox" name="ashna[show_debug_code_in_toast]" value="1" <?php checked( $settings['show_debug_code_in_toast'], 1 ); ?> />
@@ -213,9 +333,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 							</div>
 							<div class="ashna-fields-grid ashna-cols-2">
 								<div class="ashna-field">
-									<label for="melipayamak_api_key">کلید API کنسول ملی‌پیامک<span class="ashna-help-tip" data-help-tip="true" role="button" tabindex="0" aria-expanded="false" aria-label="راهنما: کلید API کنسول ملی‌پیامک"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">از منوی «وب‌سرویس» در کنسول ملی‌پیامک؛ رمز عبور پنل دیگر ارسال نمی‌شود.</span></span></label>
+									<label for="melipayamak_api_key">کلید API کنسول ملی‌پیامک</label>
 									<input type="text" name="ashna[melipayamak_api_key]" id="melipayamak_api_key" value="<?php echo esc_attr( $settings['melipayamak_api_key'] ); ?>" dir="ltr" placeholder="console.melipayamak.com" />
-									<small class="ashna-help-source" data-help-source="true">از منوی «وب‌سرویس» در کنسول ملی‌پیامک؛ رمز عبور پنل دیگر ارسال نمی‌شود.</small>
+									<small>از منوی «وب‌سرویس» در کنسول ملی‌پیامک؛ در این روش رمز عبور پنل استفاده نمی‌شود.</small>
 								</div>
 								<div class="ashna-field">
 									<label for="melipayamak_body_id">کد پترن (bodyId)</label>
@@ -294,10 +414,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<!-- 7. Rahpayam (MsgWay) Box: settings live with the messenger options -->
 						<div class="ashna-gateway-box" data-gateway="msgway" style="display: <?php echo 'msgway' === $settings['active_sms_gateway'] ? 'block' : 'none'; ?>">
 							<div class="ashna-gw-box-head">
-								<h3>تنظیمات درگاه راه‌پیام (MsgWay)<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: تنظیمات درگاه راه‌پیام (MsgWay)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">کلید API، شناسه الگوی پیامک و خط ارسال راه‌پیام یک جا تنظیم می‌شوند: تب «پیام‌رسان‌ها و ایمیل»، کارت «پیام‌رسان‌های ایرانی با راه‌پیام». همان کلید برای پیامک و پیام‌رسان‌ها کار می‌کند.</span></button></h3>
+								<h3>تنظیمات درگاه راه‌پیام (MsgWay)</h3>
 								<span class="ashna-pill is-info">پیامک + پیام‌رسان‌های ایرانی</span>
 							</div>
-							<p class="description ashna-help-source" data-help-source="true">کلید API، شناسه الگوی پیامک و خط ارسال راه‌پیام یک جا تنظیم می‌شوند: تب «پیام‌رسان‌ها و ایمیل»، کارت «پیام‌رسان‌های ایرانی با راه‌پیام». همان کلید برای پیامک و پیام‌رسان‌ها کار می‌کند.</p>
+							<p class="ashna-gw-box-desc">کلید API، شناسه الگوی پیامک و خط ارسال راه‌پیام یک جا تنظیم می‌شوند: تب «پیام‌رسان‌ها و ایمیل»، کارت «پیام‌رسان‌های ایرانی با راه‌پیام». همان کلید برای پیامک و پیام‌رسان‌ها کار می‌کند.</p>
 							<button type="button" class="ashna-btn-secondary" style="margin-top:10px;" onclick="var t=document.querySelector('.ashna-nav-item[data-tab=&quot;bale_email&quot;]');if(t){t.click();var c=document.getElementById('ashna-msgway-card');if(c){c.scrollIntoView({behavior:'smooth',block:'start'});}}return false;">رفتن به تنظیمات راه‌پیام</button>
 						</div>
 
@@ -309,7 +429,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								</span>
 								<div>
 									<strong style="font-size:13.5px;color:var(--s-text);display:block;">تست فوری ارسال پیامک با همین درگاه</strong>
-									<small class="ashna-help-source" data-help-source="true" style="font-size:12px;color:var(--s-text-muted);">بعد از وارد کردن کلید API، شماره موبایل خود را وارد کنید تا اتصال درگاه همین الان تست شود</small>
+									<small style="font-size:12px;color:var(--s-text-muted);">بعد از وارد کردن کلید API، شماره موبایل خود را وارد کنید تا اتصال درگاه همین الان تست شود.</small>
 								</div>
 							</div>
 							<div class="ashna-inline-test-controls">
@@ -363,14 +483,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 						);
 					}
 					?>
-					<?php
-					// Plain-text copy of the failover note (shown in the card's help tip).
-					$ashna_failover_note = sprintf(
-						'سقف کل زمان ارسال یک کد با همه پشتیبان‌ها: %s ثانیه · برقراری اتصال با هر درگاه: حداکثر %s ثانیه',
-						round( Ashna_Failover::total_budget() ),
-						round( min( Ashna_Failover::CONNECT_TIMEOUT, Ashna_Failover::gateway_timeout() ) )
-					);
-					?>
 					<div class="ashna-card ashna-failover-card" id="ashna-failover-card">
 						<div class="ashna-card-head">
 							<div class="ashna-card-head-title">
@@ -378,29 +490,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 									<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
 								</span>
 								<div>
-									<div class="ashna-title-with-help"><h2>سرعت و ضدقطعی ارسال</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: سرعت و ضدقطعی ارسال"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">اگر درگاهی قطع یا کند شد، کاربر معطل نمی‌ماند و کد بلافاصله از پشتیبان بعدی ارسال می‌شود <?php echo esc_html( $ashna_failover_note ); ?> با ذخیره تنظیمات، درگاه‌های کنار گذاشته‌شده هم دوباره در مسیر ارسال قرار می‌گیرند.</span></button></div>
-									<p class="ashna-help-source" data-help-source="true">اگر درگاهی قطع یا کند شد، کاربر معطل نمی‌ماند و کد بلافاصله از پشتیبان بعدی ارسال می‌شود</p>
+									<h2>سرعت و ضدقطعی ارسال</h2>
+									<p>اگر درگاهی قطع یا کند شد، کاربر معطل نمی‌ماند و کد بلافاصله از پشتیبان بعدی ارسال می‌شود.</p>
 								</div>
 							</div>
 						</div>
 
 						<div class="ashna-fields-grid ashna-cols-2">
 							<div class="ashna-field">
-								<label for="gateway_timeout">حداکثر انتظار برای هر درگاه (ثانیه)<span class="ashna-help-tip" data-help-tip="true" role="button" tabindex="0" aria-expanded="false" aria-label="راهنما: حداکثر انتظار برای هر درگاه (ثانیه)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">اگر درگاه در این مدت جواب ندهد، کد از پشتیبان بعدی ارسال می‌شود. بین ۲ تا ۱۵ ثانیه (پیشنهادی: ۵)</span></span></label>
+								<label for="gateway_timeout">حداکثر انتظار برای هر درگاه (ثانیه)</label>
 								<input type="text" inputmode="numeric" name="ashna[gateway_timeout]" id="gateway_timeout" value="<?php echo esc_attr( (string) $settings['gateway_timeout'] ); ?>" dir="ltr" />
-								<small class="ashna-help-source" data-help-source="true">اگر درگاه در این مدت جواب ندهد، کد از پشتیبان بعدی ارسال می‌شود. بین ۲ تا ۱۵ ثانیه (پیشنهادی: ۵)</small>
+								<small>اگر درگاه در این مدت جواب ندهد، کد از پشتیبان بعدی ارسال می‌شود. بین ۲ تا ۱۵ ثانیه (پیشنهادی: ۵)</small>
 							</div>
 							<div class="ashna-field">
-								<label for="gateway_cooldown">کنار گذاشتن درگاه قطع‌شده (دقیقه)<span class="ashna-help-tip" data-help-tip="true" role="button" tabindex="0" aria-expanded="false" aria-label="راهنما: کنار گذاشتن درگاه قطع‌شده (دقیقه)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">در این مدت کاربران بعدی مستقیم از پشتیبان کد می‌گیرند؛ بعد درگاه یک بار کوتاه دوباره امتحان می‌شود. بین ۱ تا ۶۰ دقیقه</span></span></label>
+								<label for="gateway_cooldown">کنار گذاشتن درگاه قطع‌شده (دقیقه)</label>
 								<input type="text" inputmode="numeric" name="ashna[gateway_cooldown]" id="gateway_cooldown" value="<?php echo esc_attr( (string) $settings['gateway_cooldown'] ); ?>" dir="ltr" />
-								<small class="ashna-help-source" data-help-source="true">در این مدت کاربران بعدی مستقیم از پشتیبان کد می‌گیرند؛ بعد درگاه یک بار کوتاه دوباره امتحان می‌شود. بین ۱ تا ۶۰ دقیقه</small>
+								<small>در این مدت کاربران بعدی مستقیم از پشتیبان کد می‌گیرند؛ بعد درگاه یک بار کوتاه دوباره امتحان می‌شود. بین ۱ تا ۶۰ دقیقه</small>
 							</div>
 						</div>
 
 						<div class="ashna-switch-row" style="margin-top:16px;">
 							<div class="ashna-switch-text">
-								<strong>یادگیری زمان پاسخ هر درگاه<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: یادگیری زمان پاسخ هر درگاه"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">درگاهی که معمولاً در کسری از ثانیه جواب می‌دهد، برای سوییچ به پشتیبان ۵ ثانیه منتظر نمی‌ماند؛ مهلتش ۴ برابر زمان پاسخ معمولش می‌شود (حداقل ۲ ثانیه).</span></button></strong>
-								<p class="ashna-help-source" data-help-source="true">درگاهی که معمولاً در کسری از ثانیه جواب می‌دهد، برای سوییچ به پشتیبان ۵ ثانیه منتظر نمی‌ماند؛ مهلتش ۴ برابر زمان پاسخ معمولش می‌شود (حداقل ۲ ثانیه).</p>
+								<strong>یادگیری زمان پاسخ هر درگاه</strong>
+								<p>درگاهی که معمولاً در کسری از ثانیه جواب می‌دهد، برای سوییچ به پشتیبان ۵ ثانیه منتظر نمی‌ماند؛ مهلتش ۴ برابر زمان پاسخ معمولش می‌شود (حداقل ۲ ثانیه).</p>
 							</div>
 							<label class="ashna-switch">
 								<input type="checkbox" name="ashna[gateway_adaptive]" value="1" <?php checked( ! empty( $settings['gateway_adaptive'] ), true ); ?> />
@@ -409,8 +521,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</div>
 						<div class="ashna-switch-row" style="margin-top:10px;">
 							<div class="ashna-switch-text">
-								<strong>بررسی خودکار سلامت درگاه‌ها (هر ۵ دقیقه)<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: بررسی خودکار سلامت درگاه‌ها (هر ۵ دقیقه)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">درگاه‌های مسیر ارسال در پس‌زمینه بررسی می‌شوند و اگر یکی قطع باشد، قبل از رسیدن اولین کاربر کنار گذاشته می‌شود. پیامکی ارسال و اعتباری مصرف نمی‌شود.</span></button></strong>
-								<p class="ashna-help-source" data-help-source="true">درگاه‌های مسیر ارسال در پس‌زمینه بررسی می‌شوند و اگر یکی قطع باشد، قبل از رسیدن اولین کاربر کنار گذاشته می‌شود. پیامکی ارسال و اعتباری مصرف نمی‌شود.</p>
+								<strong>بررسی خودکار سلامت درگاه‌ها (هر ۵ دقیقه)</strong>
+								<p>درگاه‌های مسیر ارسال در پس‌زمینه بررسی می‌شوند و اگر یکی قطع باشد، قبل از رسیدن اولین کاربر کنار گذاشته می‌شود. پیامکی ارسال و اعتباری مصرف نمی‌شود.</p>
 							</div>
 							<label class="ashna-switch">
 								<input type="checkbox" name="ashna[gateway_probe]" value="1" <?php checked( ! empty( $settings['gateway_probe'] ), true ); ?> />
@@ -418,9 +530,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 							</label>
 						</div>
 
-						<p class="ashna-failover-note ashna-help-source" data-help-source="true">
-							سقف کل زمان ارسال یک کد با همه پشتیبان‌ها: <strong><?php echo esc_html( (string) round( Ashna_Failover::total_budget() ) ); ?> ثانیه</strong>
-							· برقراری اتصال با هر درگاه: حداکثر <strong><?php echo esc_html( (string) round( min( Ashna_Failover::CONNECT_TIMEOUT, Ashna_Failover::gateway_timeout() ) ) ); ?> ثانیه</strong>
+						<p class="ashna-failover-note" id="ashna-failover-budget-note">
+							سقف کل زمان ارسال یک کد با همه پشتیبان‌ها: <strong id="ashna-failover-budget-val"><?php echo esc_html( (string) round( Ashna_Failover::total_budget() ) ); ?> ثانیه</strong>
+							· برقراری اتصال با هر درگاه: حداکثر <strong id="ashna-failover-connect-val"><?php echo esc_html( (string) round( min( Ashna_Failover::CONNECT_TIMEOUT, Ashna_Failover::gateway_timeout() ) ) ); ?> ثانیه</strong>
 						</p>
 
 						<div class="ashna-failover-health-head">
@@ -462,7 +574,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 										}
 										?>
 										<tr data-gw="<?php echo esc_attr( $ashna_gw_id ); ?>">
-											<td><strong><?php echo esc_html( $ashna_row['gw']->get_title() ); ?></strong></td>
+											<td><strong><?php echo esc_html( $ashna_gw_label( $ashna_gw_id, $ashna_row['gw']->get_title() ) ); ?></strong></td>
 											<td><?php echo esc_html( $ashna_row['role'] ); ?></td>
 											<td class="ashna-gw-health-state">
 												<span class="ashna-pill <?php echo esc_attr( $ashna_pill[0] ); ?>"><?php echo esc_html( $ashna_pill[1] ); ?></span>
@@ -486,6 +598,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 								</tbody>
 							</table>
 						</div>
-						<small class="ashna-failover-foot ashna-help-source" data-help-source="true">با ذخیره تنظیمات، درگاه‌های کنار گذاشته‌شده هم دوباره در مسیر ارسال قرار می‌گیرند.</small>
+						<small class="ashna-failover-foot">با ذخیره تنظیمات، درگاه‌های کنار گذاشته‌شده هم دوباره در مسیر ارسال قرار می‌گیرند.</small>
 					</div>
 				</section>
