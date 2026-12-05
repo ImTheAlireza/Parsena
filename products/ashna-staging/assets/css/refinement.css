@@ -2028,7 +2028,8 @@
 	border: 1.5px solid var(--s-border);
 	background: var(--s-bg-surface);
 	text-align: right;
-	transition: transform 0.22s var(--ashna-ease-80), border-color 0.22s var(--ashna-ease-80), background 0.22s var(--ashna-ease-80), box-shadow 0.22s var(--ashna-ease-80);
+	/* Theme colors update immediately; keep the hover lift smooth. */
+	transition: transform 0.22s var(--ashna-ease-80), box-shadow 0.22s var(--ashna-ease-80);
 }
 #ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-select-card:hover {
 	transform: translateY(-2px);
