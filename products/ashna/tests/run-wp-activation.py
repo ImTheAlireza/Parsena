@@ -8,6 +8,7 @@ from pathlib import Path
 from zipfile import ZipFile
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 
@@ -17,7 +18,7 @@ PACKAGE = Path(os.environ.get('ASHNA_TEST_PACKAGE', ROOT / 'deliverables/ashna.z
 PHP = os.environ.get('PHP_BINARY', 'php')
 if not SITE.is_relative_to(ROOT / '.cache') or not (SITE / 'wp-load.php').is_file():
     raise SystemExit('A disposable WordPress site inside .cache is required')
-EXPECTED = '3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc'
+HASH_RE = re.compile(r"'([0-9a-f]{40})'\s*!==\s*\$rtlLicenseFileHash")
 LICENSE = 'RTL_License_c1595a7238d64f3a'
 paths = ['ashna.php', 'includes/class-ashna-license-guard.php', 'includes/class-ashna-protected-core.php',
          'includes/integrations/elementor/class-ashna-elementor-login-widget.php',
@@ -50,6 +51,13 @@ for scenario, expected in [('missing', 'license_file_missing'), ('inactive', 'li
         shutil.rmtree(dest)
     with ZipFile(PACKAGE) as archive:
         archive.extractall(dest.parent)
+    bundled_license = dest / (LICENSE + '.php')
+    if bundled_license.exists():
+        bundled_license.unlink()
+    match = HASH_RE.search((dest / 'ashna.php').read_text())
+    if not match:
+        raise SystemExit('Expected one license SHA-1 in packaged ashna.php')
+    expected_hash = match.group(1)
     if scenario != 'missing':
         val = 'true' if scenario == 'active' else 'false'
         fake = ('<?php class ' + LICENSE + ' { public function isActive() { $GLOBALS["qa_license_calls"] = ($GLOBALS["qa_license_calls"] ?? 0) + 1; return ' + val + '; } }\n').encode()
@@ -58,9 +66,9 @@ for scenario, expected in [('missing', 'license_file_missing'), ('inactive', 'li
         for relative in paths:
             path = dest / relative
             content = path.read_text()
-            if content.count(EXPECTED) != 1:
+            if content.count(expected_hash) != 1:
                 raise SystemExit('Expected one license hash in ' + relative)
-            path.write_text(content.replace(EXPECTED, fake_hash))
+            path.write_text(content.replace(expected_hash, fake_hash))
     run_php("""
 $result = activate_plugin('ashna/ashna.php');
 qa_assert(!is_wp_error($result), 'WordPress activation returned an error');

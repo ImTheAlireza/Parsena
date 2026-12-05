@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import hashlib
+import re
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +42,10 @@ def sync_plugin():
         license_name = 'RTL_License_c1595a7238d64f3a'
         fake = ('<?php class ' + license_name + ' { public function isActive() { return true; } }\n').encode()
         (dest / (license_name + '.php')).write_bytes(fake)
-        expected = '3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc'
+        match = re.search(r"'([0-9a-f]{40})'\s*!==\s*\$rtlLicenseFileHash", (dest / 'ashna.php').read_text())
+        if not match:
+            raise SystemExit('Expected one license SHA-1 in packaged ashna.php')
+        expected = match.group(1)
         fake_hash = hashlib.sha1(fake).hexdigest()
         for relative in ['ashna.php', 'includes/class-ashna-license-guard.php',
                          'includes/class-ashna-protected-core.php',

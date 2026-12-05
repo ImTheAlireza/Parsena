@@ -8,12 +8,16 @@ Production hashes/files are never altered: all fixture edits use temporary copie
 from pathlib import Path
 import hashlib
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from license_protection import LICENSE_FILE, verify_license_consistency
 PACKAGE = os.environ.get('ASHNA_TEST_PACKAGE')
 if PACKAGE:
     PACKAGE = Path(PACKAGE).resolve()
@@ -68,7 +72,8 @@ if PACKAGE:
     })
 original = (ROOT / 'ashna.php').read_bytes()
 guard_original = (ROOT / 'includes/class-ashna-license-guard.php').read_bytes()
-expected_hash = '3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc'
+# Derive from the gates and fail immediately if the committed RTL license drifted.
+expected_hash = verify_license_consistency(ROOT)
 assert original.decode().count(expected_hash) == 1
 assert guard_original.decode().count(expected_hash) == 1
 assert b"require_once __DIR__ . '/class-ashna-autoloader.php';" in guard_original
@@ -94,6 +99,9 @@ for scenario, (body, expected) in fixtures.items():
             (plugin / 'delegated-class.php').write_text(fixture)
             fixture = "<?php require __DIR__ . '/delegated-class.php';"
         license_file = plugin / (license_name + '.php')
+        # A distribution ZIP may bundle the real license; these scenarios use only fixtures.
+        if packaged and license_file.exists():
+            license_file.unlink()
         if 'missing' not in [scenario, scenario.removeprefix('activation_')]:
             license_file.write_text(fixture)
         if scenario == 'conflict':
@@ -148,3 +156,29 @@ for scenario, (body, expected) in fixtures.items():
 assert (ROOT / 'ashna.php').read_bytes() == original
 assert (ROOT / 'includes/class-ashna-license-guard.php').read_bytes() == guard_original
 print(f'PASS {len(fixtures)} scenarios; production license hash and source unchanged by tests.')
+
+# Regression for the customer ticket: run unmodified ashna.php against the REAL
+# committed RTL license file, with no fixture hash substitution. Without ionCube
+# Loader the real encoded license must pass the SHA-1 gate and stop at
+# license_loader_missing, never license_hash_mismatch.
+real_license = ROOT / LICENSE_FILE
+if not PACKAGE and real_license.is_file():
+    head = real_license.read_bytes()[:512]
+    is_encoded = bool(re.search(rb'<\?php\s*//(?:ICB0|[0-9A-F]{5})\b', head, re.IGNORECASE))
+    with tempfile.TemporaryDirectory(prefix='real-license-', dir=ROOT / '.cache/license-tests') as temp:
+        plugin = Path(temp) / 'ashna-otp'
+        plugin.mkdir()
+        for name in ['index.php', 'ashna.php', LICENSE_FILE]:
+            shutil.copyfile(ROOT / name, plugin / name)
+        shutil.copytree(ROOT / 'includes', plugin / 'includes')
+        probe = "echo extension_loaded('ionCube Loader') ? '1' : '0';"
+        has_loader = subprocess.run([PHP, '-r', probe], capture_output=True, text=True, cwd=ROOT).stdout.strip() == '1'
+        real_expected = 'license_loader_missing' if (is_encoded and not has_loader) else 'not_hash_mismatch'
+        result = subprocess.run(
+            [PHP, str(ROOT / 'tests/license-bootstrap.php'), str(plugin), 'real_license', real_expected, str(WP), 'source'],
+            capture_output=True, text=True, cwd=ROOT,
+        )
+        output = result.stdout + result.stderr
+        assert result.returncode == 0 and 'PASS real_license' in output and 'Fatal error' not in output, output
+        assert 'license_hash_mismatch' not in output, output
+        print(f'PASS real committed {LICENSE_FILE} ({expected_hash}) passes hash gate -> {real_expected}')

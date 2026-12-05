@@ -13,9 +13,12 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
+from license_protection import verify_license_consistency
+
 CACHE = ROOT / '.cache'
 CACHE.mkdir(exist_ok=True)
-EXPECTED = '3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc'
+EXPECTED = verify_license_consistency(ROOT)
 LICENSE = 'RTL_License_c1595a7238d64f3a.php'
 GUARD = 'includes/class-ashna-license-guard.php'
 CORE = 'includes/class-ashna-protected-core.php'
@@ -50,6 +53,25 @@ with TemporaryDirectory(prefix='ashna-packaging-', dir=CACHE) as temp:
     assert not (out / 'ashna.zip').exists()
     assert (fixture / LICENSE).read_bytes() == dummy_license
     print('PASS mismatched license rejected without changing its bytes')
+
+    # --without-license-file only omits the file from the ZIP; the hash is still
+    # baked into ashna.php/guard/core, so a mismatched repo license must fail too.
+    result, out = package('wrong-hash-without-file', '--without-license-file')
+    assert result.returncode != 0 and 'does not match the verifier hash' in result.stderr
+    assert not (out / 'ashna.zip').exists()
+    print('PASS mismatched license rejected even with --without-license-file')
+
+    # Disagreeing gate hashes (e.g. updating ashna.php but forgetting the encoded guard)
+    # must fail before an ashna-protection.zip can be sent to the encoder.
+    (fixture / LICENSE).unlink()
+    main_path = fixture / 'ashna.php'
+    main_original = main_path.read_text()
+    main_path.write_text(main_original.replace(EXPECTED, hashlib.sha1(dummy_license).hexdigest()))
+    result, out = package('disagreeing-gates', '--without-license-file')
+    assert result.returncode != 0 and 'disagree across gates' in result.stderr
+    assert not (out / 'ashna.zip').exists()
+    main_path.write_text(main_original)
+    print('PASS disagreeing gate hashes rejected before protection ZIP is created')
 
     result, out = package('without-file', '--without-license-file')
     assert result.returncode == 0, result.stderr
@@ -138,13 +160,17 @@ with TemporaryDirectory(prefix='ashna-packaging-', dir=CACHE) as temp:
     print('PASS re-encoding and unrooted local includes are rejected')
 
     fixture_hash = hashlib.sha1(dummy_license).hexdigest()
-    main = fixture / 'ashna.php'
-    main.write_text(main.read_text().replace(EXPECTED, fixture_hash))
+    (fixture / LICENSE).write_bytes(dummy_license)
+    for gate in ['ashna.php', GUARD, 'scripts/templates/rtl-protected-wrapper.php']:
+        gate_path = fixture / gate
+        gate_path.write_text(gate_path.read_text().replace(EXPECTED, fixture_hash))
     result, matching = package('matching')
     assert result.returncode == 0, result.stderr
     with ZipFile(matching / 'ashna.zip') as bundle:
         assert bundle.read('ashna/' + LICENSE) == dummy_license
-    print('PASS matching fixture license is copied byte-for-byte')
+        assert fixture_hash.encode() in bundle.read('ashna/' + CORE)
+        assert fixture_hash in bundle.read('ashna/README-INSTALL-FA.txt').decode()
+    print('PASS matching fixture license and rotated gates are packaged byte-for-byte')
 
     result, _ = package('invalid-flags', '--without-license', '--without-license-file')
     assert result.returncode != 0

@@ -8,12 +8,13 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 import hashlib
 import os
+import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = Path(os.environ.get('ASHNA_TEST_PACKAGE', ROOT / 'deliverables/ashna.zip')).resolve()
 PHP = os.environ.get('PHP_BINARY', 'php')
-EXPECTED_HASH = '3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc'
+HASH_RE = re.compile(r"'([0-9a-f]{40})'\s*!==\s*\$rtlLicenseFileHash")
 LICENSE = 'RTL_License_c1595a7238d64f3a'
 files = [
     'includes/class-ashna-protected-core.php',
@@ -37,6 +38,9 @@ for scenario, body in fixtures.items():
             with ZipFile(PACKAGE) as archive:
                 archive.extractall(tmp)
             plugin = Path(tmp) / 'ashna'
+            match = HASH_RE.search((plugin / 'ashna.php').read_text())
+            assert match, 'Expected one license SHA-1 in packaged ashna.php'
+            expected_hash = match.group(1)
             license_content = ('<?php class ' + LICENSE + ' { ' + body + ' }\n').encode()
             (plugin / (LICENSE + '.php')).write_bytes(license_content)
             if scenario == 'wrong_origin':
@@ -45,9 +49,9 @@ for scenario, body in fixtures.items():
             for path in files:
                 target = plugin / path
                 text = target.read_text()
-                assert text.count(EXPECTED_HASH) == 1
+                assert text.count(expected_hash) == 1
                 if scenario != 'wrong_hash':
-                    target.write_text(text.replace(EXPECTED_HASH, fake_hash))
+                    target.write_text(text.replace(expected_hash, fake_hash))
             (plugin / 'templates/login-form.php').write_text('<?php echo "plugin:" . $args["context"];')
             theme = Path(tmp) / 'theme/ashna/login-form.php'
             theme.parent.mkdir(parents=True)

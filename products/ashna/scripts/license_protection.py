@@ -10,9 +10,12 @@ This is source preparation, not encoding. The resulting PHP files must still be
 protected by the vendor and replaced byte-for-byte in the distribution ZIP.
 """
 from pathlib import Path
+import hashlib
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
+LICENSE_FILE = 'RTL_License_c1595a7238d64f3a.php'
+WRAPPER_TEMPLATE = 'scripts/templates/rtl-protected-wrapper.php'
 GUARD = 'includes/class-ashna-license-guard.php'
 CORE = 'includes/class-ashna-protected-core.php'
 AUTOLOADER = 'includes/class-ashna-autoloader.php'
@@ -118,8 +121,49 @@ def validate_protection_input(name, content):
             raise ValueError(f'{name}: local include/require needs a supported base path: {expression!r}')
 
 
+GATE_HASH_PATTERNS = {
+    'ashna.php': re.compile(r"'([0-9a-f]{40})'\s*!==\s*\$rtlLicenseFileHash"),
+    GUARD: re.compile(r"hash_equals\(\s*'([0-9a-f]{40})'\s*,\s*\$rtlLicenseFileHash\s*\)"),
+    WRAPPER_TEMPLATE: re.compile(r"hash_equals\(\s*'([0-9a-f]{40})'\s*,\s*\$rtlLicenseFileHash\s*\)"),
+}
+ANY_SHA1 = re.compile(r'(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])')
+
+
+def verifier_hashes(root=ROOT):
+    """Return the single license SHA-1 shared by ashna.php, the guard, and the wrapper."""
+    found = {}
+    for relative, pattern in GATE_HASH_PATTERNS.items():
+        raw = (root / relative).read_bytes()
+        if re.match(rb'<\?php\s*//(?:ICB0|[0-9A-F]{5})\b', raw, re.IGNORECASE):
+            raise ValueError(f'{relative}: appears already ionCube encoded; do not re-encode it')
+        text = raw.decode('utf-8')
+        matches = pattern.findall(text)
+        literals = set(ANY_SHA1.findall(text))
+        if len(matches) != 1 or literals != {matches[0]}:
+            raise ValueError(f'{relative}: expected exactly one license SHA-1 literal, found {sorted(literals)}')
+        found[relative] = matches[0]
+    if len(set(found.values())) != 1:
+        details = ', '.join(f'{name}={value}' for name, value in found.items())
+        raise ValueError(f'License verifier hashes disagree across gates: {details}')
+    return next(iter(found.values()))
+
+
+def verify_license_consistency(root=ROOT):
+    """Fail if the gates disagree or a repo license file does not match their SHA-1."""
+    expected = verifier_hashes(root)
+    license_path = root / LICENSE_FILE
+    if license_path.is_file():
+        actual = hashlib.sha1(license_path.read_bytes()).hexdigest()
+        if actual != expected:
+            raise ValueError(
+                f'{LICENSE_FILE} has SHA-1 {actual} but the gates expect {expected}; '
+                'sync all three gates from the RTL-Theme snippet before packaging or encoding'
+            )
+    return expected
+
+
 def wrap(body):
-    template = (ROOT / 'scripts/templates/rtl-protected-wrapper.php').read_text(encoding='utf-8')
+    template = (ROOT / WRAPPER_TEMPLATE).read_text(encoding='utf-8')
     if template.count(MARKER) != 1:
         raise ValueError('Protected wrapper marker must be unique')
     result = template.replace(MARKER, body).encode('utf-8')
@@ -154,4 +198,8 @@ def licensed_files():
         result[path] = wrap(source_body(path))
     for path in PROTECT:
         validate_protection_input(path, result[path])
+    expected = verify_license_consistency(ROOT).encode('ascii')
+    for path in PROTECT:
+        if result[path].count(expected) != 1:
+            raise ValueError(f'{path}: expected exactly one current license SHA-1 before encoding')
     return result

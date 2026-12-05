@@ -39,7 +39,7 @@ final class Ashna_License_Guard {
 
 					if (
 						is_string($rtlLicenseFileHash)
-						&& hash_equals('3fac0395eb82fa65036a1e9aabcf0aac9c2bcedc', $rtlLicenseFileHash)
+						&& hash_equals('9552b673b2377c68fa3025e19b17993b38b66d1e', $rtlLicenseFileHash)
 					) {
 						$rtlLicenseClass = new $rtlLicenseClassName();
 
