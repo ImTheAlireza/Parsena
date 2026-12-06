@@ -1,5 +1,0 @@
-# Local temporary and test caches.
-.cache/
-.venv/
-node_modules/
-__pycache__/

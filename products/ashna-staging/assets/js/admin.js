@@ -130,41 +130,232 @@
 		var $gwPills = $('.ashna-gw-pill');
 		var $gwBoxes = $('.ashna-gateway-box');
 
+		var gwDialog = document.getElementById('ashna-gw-dialog');
+		var gwDialogOpener = null;
+		var gwDialogCloseTimer = null;
+		var gwDialogRestoreFocus = true;
+
 		function showGatewayConfigBox(gwId) {
-			$gwPills.removeClass('active');
-			$gwPills.filter('[data-gw="' + gwId + '"]').addClass('active');
 			$gwBoxes.hide();
-			$gwBoxes.filter('[data-gateway="' + gwId + '"]').fadeIn(160);
+			$gwBoxes.filter('[data-gateway="' + gwId + '"]').show();
 		}
 
-		if ($gwHiddenInput.length) {
-			showGatewayConfigBox($gwHiddenInput.val());
+		function finishGatewayDialogClose() {
+			clearTimeout(gwDialogCloseTimer);
+			gwDialogCloseTimer = null;
+			if (!gwDialog || !gwDialog.open) { return; }
+			if (typeof gwDialog.close === 'function') { gwDialog.close(); }
+			else {
+				$(gwDialog).removeAttr('open');
+				if (gwDialogRestoreFocus && gwDialogOpener) { gwDialogOpener.focus(); }
+			}
+			$(gwDialog).removeClass('is-closing');
+		}
+
+		function closeGatewayDialog(immediate, restoreFocus) {
+			if (!gwDialog || !gwDialog.open) { return; }
+			gwDialogRestoreFocus = restoreFocus !== false;
+			if (immediate === true || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+				finishGatewayDialogClose();
+				return;
+			}
+			if (gwDialogCloseTimer !== null) { return; }
+			$(gwDialog).addClass('is-closing');
+			gwDialogCloseTimer = setTimeout(finishGatewayDialogClose, 180);
+		}
+
+		$('.ashna-gw-config-button[data-config-gateway]').on('click', function () {
+			if (!gwDialog || gwDialog.open) { return; }
+			var id = $(this).attr('data-config-gateway');
+			var title = $(this).siblings('.ashna-gw-select-card').attr('data-gw-title') || '';
+			gwDialogOpener = this;
+			gwDialogRestoreFocus = true;
+			showGatewayConfigBox(id);
+			$('#ashna-gw-dialog-title').text('تنظیمات ' + title);
+			if (typeof gwDialog.showModal === 'function') { gwDialog.showModal(); }
+			else { $(gwDialog).attr('open', 'open'); }
+			$(gwDialog).find('.ashna-gw-dialog-close').trigger('focus');
+		});
+		$('.ashna-gw-dialog-close, .ashna-gw-dialog-done').on('click', function () { closeGatewayDialog(); });
+		if (gwDialog) {
+			$(gwDialog).on('cancel', function (event) { event.preventDefault(); closeGatewayDialog(); });
+			$(gwDialog).on('close', function () { if (gwDialogRestoreFocus && gwDialogOpener) { gwDialogOpener.focus(); } });
+			$(gwDialog).on('click', function (event) { if (event.target === gwDialog) { closeGatewayDialog(); } });
+			// Navigation must not wait for the closing animation or return focus to a hidden tab.
+			$(gwDialog).on('click', '[data-ashna-jump-tab]', function () { closeGatewayDialog(true, false); });
 		}
 
 		function refreshFailoverStrip() {
 			var $container = $('#ashna-live-route-nodes');
-			if (!$container.length) {
+			if (!$container.length) { return; }
+			var primary = $gwHiddenInput.val();
+			var primaryTitle = $('.ashna-gw-select-card.selected').attr('data-gw-title') || 'درگاه اصلی';
+			var seen = {};
+			var warnings = [];
+			var count = 0;
+			seen[primary] = true;
+			$container.empty().append($('<span class="ashna-route-pill is-primary">').text('اصلی: ' + primaryTitle));
+			[1, 2, 3].forEach(function (index) {
+				var $select = $('#backup_sms_gateway_' + index);
+				var id = $select.val();
+				var $step = $select.closest('.ashna-pipeline-step');
+				$step.find('.ashna-backup-readiness').remove();
+				if (!id || id === 'none') { return; }
+				count++;
+				var name = $.trim($select.find('option:selected').text());
+				var ready = isSmsGatewayConfigured(id);
+				$step.append($('<small class="ashna-backup-readiness">').text(ready ? 'آماده ارسال' : 'نیاز به تکمیل کلید یا الگو'));
+				if (seen[id]) { warnings.push(name + ' تکراری است یا به عنوان درگاه اصلی انتخاب شده است.'); }
+				seen[id] = true;
+				$container.append($('<span class="ashna-flow-sep" aria-hidden="true">').text('←'));
+				$container.append($('<span class="ashna-route-pill">').text('پشتیبان ' + index + ': ' + name));
+			});
+			if (!count) { $container.append($('<span class="ashna-route-empty">').text('هیچ پشتیبانی انتخاب نشده است.')); }
+			$('#ashna-failover-warning').text(warnings.join(' ')).prop('hidden', !warnings.length);
+		}
+
+		var smsCredentialChecks = {
+			sandbox: function () {
+				return true;
+			},
+			smsir: function () {
+				return !!$.trim($('#smsir_api_key').val()) && !!$.trim($('#smsir_template_id').val());
+			},
+			kavenegar: function () {
+				return !!$.trim($('#kavenegar_api_key').val()) && !!$.trim($('#kavenegar_template').val());
+			},
+			melipayamak: function () {
+				var hasAuth = !!$.trim($('#melipayamak_api_key').val()) || (!!$.trim($('#melipayamak_username').val()) && !!$.trim($('#melipayamak_password').val()));
+				return hasAuth && !!$.trim($('#melipayamak_body_id').val());
+			},
+			farazsms: function () {
+				return !!$.trim($('#farazsms_api_key').val()) && !!$.trim($('#farazsms_pattern_code').val());
+			},
+			ippanel: function () {
+				return !!$.trim($('#ippanel_api_key').val()) && !!$.trim($('#ippanel_pattern_code').val());
+			},
+			msgway: function () {
+				return !!$.trim($('#msgway_api_key').val()) && !!$.trim($('#msgway_sms_template_id').val());
+			}
+		};
+
+		function isSmsGatewayConfigured(gwId) {
+			if (Object.prototype.hasOwnProperty.call(smsCredentialChecks, gwId)) {
+				return smsCredentialChecks[gwId]();
+			}
+			return true;
+		}
+
+		function setSmsPillTone($el, tone) {
+			$el.removeClass('is-blue is-green is-purple is-amber is-red is-muted').addClass(tone);
+		}
+
+		function syncGatewayCardStates() {
+			$gwCards.each(function () {
+				var $card = $(this);
+				var gwId = $card.attr('data-gw-id');
+				var $chip = $card.find('.ashna-gw-ready-chip');
+				if (!gwId || !$chip.length || gwId === 'sandbox') {
+					return;
+				}
+				var ready = isSmsGatewayConfigured(gwId);
+				$chip
+					.toggleClass('is-ready', ready)
+					.toggleClass('is-missing', !ready)
+					.find('span')
+					.text(ready ? 'آماده' : 'نیاز به کلید');
+			});
+			$gwPills.each(function () {
+				var $pill = $(this);
+				var gwId = $pill.attr('data-gw');
+				if (!gwId || gwId === 'sandbox') {
+					return;
+				}
+				var ready = isSmsGatewayConfigured(gwId);
+				$pill.toggleClass('is-configured', ready).toggleClass('is-missing', !ready);
+			});
+		}
+
+		function syncSmsGatewayHeaderPills() {
+			var $tab = $('#ashna-tab-sms_gateways');
+			var $pillPrimary = $('#ashna-sms-pill-primary');
+			syncGatewayCardStates();
+			if (!$tab.length || !$pillPrimary.length) {
 				return;
 			}
-			var primaryTitle = $('.ashna-gw-select-card.selected').attr('data-gw-title') || 'درگاه اصلی';
-			var svgSignal = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>';
-			var svgShield = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-2px;margin-left:4px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
-			var html = '<span class="ashna-route-pill is-primary">' + svgSignal + 'اصلی: ' + primaryTitle + '</span>';
+			var activeGw = $gwHiddenInput.val() || 'sandbox';
+			var activeTitle = $('.ashna-gw-select-card.selected').attr('data-gw-title') || activeGw;
+			$('#ashna-topbar-gw-name').text(activeTitle);
+			var sidelinedGw = $tab.attr('data-sidelined-gw') || '';
+			var isSidelined = !!sidelinedGw && sidelinedGw === activeGw;
 
-			var b1 = $('#backup_sms_gateway_1');
-			var b2 = $('#backup_sms_gateway_2');
-			var b3 = $('#backup_sms_gateway_3');
+			if (isSidelined) {
+				setSmsPillTone($pillPrimary, 'is-red');
+				$pillPrimary.text('اصلی: ' + activeTitle + ' (کنار گذاشته شده)');
+			} else if (activeGw === 'sandbox') {
+				setSmsPillTone($pillPrimary, 'is-amber');
+				$pillPrimary.text('اصلی: ' + activeTitle);
+			} else {
+				setSmsPillTone($pillPrimary, 'is-blue');
+				$pillPrimary.text('اصلی: ' + activeTitle);
+			}
 
-			if (b1.length && b1.val() && b1.val() !== 'none') {
-				html += '<span class="ashna-flow-sep">&larr;</span><span class="ashna-route-pill">' + svgShield + 'پشتیبان ۱: ' + b1.find('option:selected').text().trim() + '</span>';
+			var seenBackups = {};
+			seenBackups[activeGw] = true;
+			var backupCount = 0;
+			['#backup_sms_gateway_1', '#backup_sms_gateway_2', '#backup_sms_gateway_3'].forEach(function (sel) {
+				var val = $(sel).val();
+				if (val && val !== 'none' && !seenBackups[val]) {
+					seenBackups[val] = true;
+					backupCount++;
+				}
+			});
+			var $pillBackups = $('#ashna-sms-pill-backups');
+			if (backupCount > 0) {
+				setSmsPillTone($pillBackups, 'is-green');
+				$pillBackups.text('پشتیبان: ' + backupCount + ' درگاه فعال');
+			} else {
+				setSmsPillTone($pillBackups, 'is-muted');
+				$pillBackups.text('بدون پشتیبان');
 			}
-			if (b2.length && b2.val() && b2.val() !== 'none') {
-				html += '<span class="ashna-flow-sep">&larr;</span><span class="ashna-route-pill">' + svgShield + 'پشتیبان ۲: ' + b2.find('option:selected').text().trim() + '</span>';
+
+			var configuredCount = 0;
+			Object.keys(smsCredentialChecks).forEach(function (gid) {
+				if (gid !== 'sandbox' && isSmsGatewayConfigured(gid)) {
+					configuredCount++;
+				}
+			});
+			var primaryReady = isSmsGatewayConfigured(activeGw);
+			var $pillReady = $('#ashna-sms-pill-ready');
+			if (activeGw === 'sandbox') {
+				setSmsPillTone($pillReady, 'is-muted');
+				$pillReady.text(configuredCount > 0 ? 'حالت تست · ' + configuredCount + ' درگاه آماده' : 'حالت تست لوکال');
+			} else if (!primaryReady) {
+				setSmsPillTone($pillReady, 'is-amber');
+				$pillReady.text('درگاه اصلی بدون کلید یا الگو');
+			} else {
+				setSmsPillTone($pillReady, 'is-green');
+				$pillReady.text('آماده ارسال (' + configuredCount + ' درگاه تنظیم‌شده)');
 			}
-			if (b3.length && b3.val() && b3.val() !== 'none') {
-				html += '<span class="ashna-flow-sep">&larr;</span><span class="ashna-route-pill">' + svgShield + 'پشتیبان ۳: ' + b3.find('option:selected').text().trim() + '</span>';
+
+			var chanVal = $('input[name="ashna[mobile_delivery_channel]"]:checked').val() || 'sms_fallback_bale';
+			var smsExcluded = chanVal === 'bale' || chanVal === 'messenger';
+			var rawTimeout = parseFloat($('#gateway_timeout').val());
+			var timeoutSec = isNaN(rawTimeout) || rawTimeout <= 0 ? 5 : Math.max(2, Math.min(15, Math.round(rawTimeout)));
+			var budgetSec = Math.max(8, Math.min(20, Math.round(timeoutSec * 3)));
+			var connectSec = Math.round(Math.min(3, timeoutSec));
+
+			var $pillTimeout = $('#ashna-sms-pill-timeout');
+			if (smsExcluded) {
+				setSmsPillTone($pillTimeout, 'is-amber');
+				$pillTimeout.text('مسیر موبایل: فقط پیام‌رسان');
+			} else {
+				setSmsPillTone($pillTimeout, 'is-purple');
+				$pillTimeout.text('مهلت هر درگاه: ' + timeoutSec + ' ثانیه');
 			}
-			$container.html(html);
+			$('#ashna-sms-channel-notice').prop('hidden', !smsExcluded);
+			$('#ashna-failover-budget-val').text(budgetSec + ' ثانیه');
+			$('#ashna-failover-connect-val').text(connectSec + ' ثانیه');
 		}
 
 		$gwCards.on('click', function () {
@@ -172,57 +363,147 @@
 			var gwId = $card.attr('data-gw-id');
 			var gwTitle = $card.attr('data-gw-title');
 
-			$gwCards.removeClass('selected');
-			$card.addClass('selected');
+			$gwCards.removeClass('selected').attr('aria-pressed', 'false');
+			$card.addClass('selected').attr('aria-pressed', 'true');
 			$gwHiddenInput.val(gwId);
 			$('#ashna-topbar-gw-name').text(gwTitle);
-			showGatewayConfigBox(gwId);
 			refreshFailoverStrip();
+			syncSmsGatewayHeaderPills();
 		});
 
-		$('#backup_sms_gateway_1, #backup_sms_gateway_2, #backup_sms_gateway_3').on('change', refreshFailoverStrip);
+		$('#backup_sms_gateway_1, #backup_sms_gateway_2, #backup_sms_gateway_3').on('change', function () {
+			refreshFailoverStrip();
+			syncSmsGatewayHeaderPills();
+		});
 		refreshFailoverStrip();
 
 		$gwPills.on('click', function () {
 			showGatewayConfigBox($(this).attr('data-gw'));
 		});
 
-		// 4.5. Progressive Disclosure Controls (v2.5.0 Smart Field Visibility)
-		$('input[name="ashna[login_mode]"]').on('change', function () {
-			var isEmailOnly = $(this).val() === 'email_only';
-			$('#ashna-mobile-strategy-card').css('opacity', isEmailOnly ? '0.55' : '1');
+		$(
+			'#smsir_api_key, #smsir_template_id, #kavenegar_api_key, #kavenegar_template, ' +
+			'#melipayamak_api_key, #melipayamak_username, #melipayamak_password, #melipayamak_body_id, ' +
+			'#farazsms_api_key, #farazsms_pattern_code, #ippanel_api_key, #ippanel_pattern_code, ' +
+			'#msgway_api_key, #msgway_sms_template_id, #gateway_timeout'
+		).on('input change', function () {
+			syncSmsGatewayHeaderPills();
+			refreshFailoverStrip();
 		});
 
+		$(document).on('click', '[data-ashna-jump-tab]', function (e) {
+			e.preventDefault();
+			var targetTab = $(this).attr('data-ashna-jump-tab');
+			var targetAnchor = $(this).attr('data-ashna-jump-target');
+			var $navBtn = $('.ashna-nav-item[data-tab="' + targetTab + '"]');
+			if ($navBtn.length) {
+				$navBtn.trigger('click');
+			}
+			if (targetAnchor) {
+				window.setTimeout(function () {
+					var targetEl = document.getElementById(targetAnchor);
+					if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+						targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+					}
+				}, 80);
+			}
+		});
+
+		syncSmsGatewayHeaderPills();
+
+		// 4.5. Progressive Disclosure Controls & Live Auth Flow Header Summary
+		var afLoginLabels = {
+			phone_and_email: 'موبایل یا ایمیل',
+			phone_only: 'فقط موبایل',
+			email_only: 'فقط ایمیل'
+		};
+		var afChannelLabels = {
+			sms_fallback_bale: 'پیامک ← بله',
+			bale_fallback_sms: 'بله ← پیامک',
+			sms: 'فقط پیامک',
+			bale: 'فقط بله',
+			both: 'پیامک + بله همزمان',
+			messenger_fallback_sms: 'پیام‌رسان ← پیامک',
+			messenger: 'فقط پیام‌رسان ایرانی'
+		};
+
+		function syncAuthFlowHeaderPills() {
+			var $pillMode = $('#ashna-af-pill-mode');
+			if (!$pillMode.length) {
+				return;
+			}
+			var modeVal = $('input[name="ashna[login_mode]"]:checked').val() || 'phone_and_email';
+			var chanVal = $('input[name="ashna[mobile_delivery_channel]"]:checked').val() || 'sms_fallback_bale';
+			var otpLen = $('#otp_length').val() || '5';
+			var passkeyOn = $('#enable_passkey').is(':checked');
+			var isEmailOnly = modeVal === 'email_only';
+
+			$pillMode.text('ورودی: ' + (afLoginLabels[modeVal] || modeVal));
+			$('#ashna-af-pill-channel')
+				.toggleClass('is-muted', isEmailOnly)
+				.toggleClass('is-green', !isEmailOnly)
+				.text(isEmailOnly ? 'ارسال موبایل: غیرفعال' : 'ارسال: ' + (afChannelLabels[chanVal] || chanVal));
+			$('#ashna-af-pill-digits').text('کد ' + otpLen + ' رقمی');
+			$('#ashna-af-pill-passkey')
+				.toggleClass('is-green', passkeyOn)
+				.toggleClass('is-muted', !passkeyOn)
+				.text(passkeyOn ? 'Passkey فعال' : 'Passkey خاموش');
+		}
+
+		$('input[name="ashna[login_mode]"]').on('change', function () {
+			var isEmailOnly = $(this).val() === 'email_only';
+			$('#ashna-mobile-strategy-card').toggleClass('is-strategy-disabled', isEmailOnly);
+			syncAuthFlowHeaderPills();
+		});
+
+		$('input[name="ashna[mobile_delivery_channel]"], #otp_length').on('change', function () {
+			syncAuthFlowHeaderPills();
+			syncSmsGatewayHeaderPills();
+		});
+		syncAuthFlowHeaderPills();
+
 		$('#auto_register').on('change', function () {
+			var easeName = $.easing && $.easing.ashna8080 ? 'ashna8080' : 'swing';
 			if ($(this).is(':checked')) {
-				$('#ashna-auto-register-fields').slideDown(180);
+				$('#ashna-auto-register-fields').stop(true, true).slideDown(240, easeName);
 			} else {
-				$('#ashna-auto-register-fields').slideUp(180);
+				$('#ashna-auto-register-fields').stop(true, true).slideUp(240, easeName);
 			}
 		});
 
 		$('#show_terms_checkbox').on('change', function () {
+			var easeName = $.easing && $.easing.ashna8080 ? 'ashna8080' : 'swing';
 			if ($(this).is(':checked')) {
-				$('#ashna-terms-fields-wrap').slideDown(180);
+				$('#ashna-terms-fields-wrap').stop(true, true).slideDown(240, easeName);
 			} else {
-				$('#ashna-terms-fields-wrap').slideUp(180);
+				$('#ashna-terms-fields-wrap').stop(true, true).slideUp(240, easeName);
 			}
 		});
 
 		$('#enable_passkey').on('change', function () {
-			if ($(this).is(':checked')) {
-				$('#ashna-passkey-extra-wrap').slideDown(180);
+			var on = $(this).is(':checked');
+			var easeName = $.easing && $.easing.ashna8080 ? 'ashna8080' : 'swing';
+			$('.ashna-af-passkey-card').toggleClass('is-passkey-on', on);
+			$('#ashna-af-passkey-badge').toggleClass('is-ok', on).toggleClass('is-muted', !on);
+			if (on) {
+				$('#ashna-passkey-extra-wrap').stop(true, true).slideDown(240, easeName);
 			} else {
-				$('#ashna-passkey-extra-wrap').slideUp(180);
+				$('#ashna-passkey-extra-wrap').stop(true, true).slideUp(240, easeName);
 			}
+			syncAuthFlowHeaderPills();
 		});
 
 		$('input[name="ashna[redirect_behavior]"], #redirect_behavior').on('change', function () {
+			var easeName = $.easing && $.easing.ashna8080 ? 'ashna8080' : 'swing';
 			if ($(this).val() === 'custom') {
-				$('#ashna-custom-redirect-wrap').slideDown(180);
+				$('#ashna-custom-redirect-wrap').stop(true, true).slideDown(240, easeName);
 			} else {
-				$('#ashna-custom-redirect-wrap').slideUp(180);
+				$('#ashna-custom-redirect-wrap').stop(true, true).slideUp(240, easeName);
 			}
+		});
+
+		$('input[name="ashna[session_remember]"]').on('change', function () {
+			$('#ashna-session-days-wrap').toggleClass('is-muted-field', !$(this).is(':checked'));
 		});
 
 		// Rahpayam: the provider ID is only needed for "other messenger".
@@ -858,6 +1139,8 @@
 			})
 				.done(function (res) {
 					if (res && res.success) {
+						$('#ashna-tab-sms_gateways').attr('data-sidelined-gw', '');
+						syncSmsGatewayHeaderPills();
 						$('.ashna-gw-health-table tbody tr').each(function () {
 							var $row = $(this);
 							if ($row.attr('data-gw') !== 'sandbox') {

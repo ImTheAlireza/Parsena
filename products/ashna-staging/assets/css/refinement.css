@@ -1594,3 +1594,763 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* ==========================================================================
+   Auth Flow & SMS Gateways Tabs: Compact Header & Live Summary Pills
+   ========================================================================== */
+#ashna-tab-auth_flow {
+	container: ashna-af / inline-size;
+}
+#ashna-tab-sms_gateways {
+	container: ashna-sms / inline-size;
+}
+#ashna-tab-auth_flow .ashna-af-header,
+#ashna-tab-sms_gateways .ashna-sms-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px 16px;
+	padding: 2px 2px 14px;
+	margin-bottom: 16px;
+	border-bottom: 1px solid var(--s-border);
+}
+#ashna-tab-auth_flow .ashna-af-header-copy,
+#ashna-tab-sms_gateways .ashna-sms-header-copy {
+	min-width: 0;
+}
+#ashna-tab-auth_flow .ashna-af-header-copy h2,
+#ashna-tab-sms_gateways .ashna-sms-header-copy h2 {
+	margin: 0;
+	font-size: clamp(18px, 1.8cqi, 21px);
+	font-weight: 850;
+	line-height: 1.45;
+	letter-spacing: -0.02em;
+	color: var(--s-text);
+}
+#ashna-tab-auth_flow .ashna-af-subtitle,
+#ashna-tab-sms_gateways .ashna-sms-subtitle {
+	margin: 3px 0 0;
+	font-size: 12.2px;
+	line-height: 1.7;
+	color: var(--s-text-muted);
+}
+#ashna-tab-auth_flow .ashna-af-summary-pills,
+#ashna-tab-sms_gateways .ashna-sms-summary-pills {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 7px;
+}
+#ashna-tab-auth_flow .ashna-af-pill,
+#ashna-tab-sms_gateways .ashna-sms-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 5px 11px;
+	border-radius: 999px;
+	font-size: 11.3px;
+	font-weight: 700;
+	line-height: 1.5;
+	border: 1px solid transparent;
+	white-space: nowrap;
+	transition: background 0.25s var(--ashna-ease-80), color 0.25s var(--ashna-ease-80), border-color 0.25s var(--ashna-ease-80);
+}
+#ashna-tab-auth_flow .ashna-af-pill.is-blue,
+#ashna-tab-sms_gateways .ashna-sms-pill.is-blue {
+	color: #1d4ed8;
+	background: rgba(37, 99, 235, 0.09);
+	border-color: rgba(37, 99, 235, 0.22);
+}
+#ashna-tab-auth_flow .ashna-af-pill.is-green,
+#ashna-tab-sms_gateways .ashna-sms-pill.is-green {
+	color: #047857;
+	background: rgba(16, 185, 129, 0.1);
+	border-color: rgba(16, 185, 129, 0.24);
+}
+#ashna-tab-auth_flow .ashna-af-pill.is-purple,
+#ashna-tab-sms_gateways .ashna-sms-pill.is-purple {
+	color: #6d28d9;
+	background: rgba(139, 92, 246, 0.1);
+	border-color: rgba(139, 92, 246, 0.24);
+}
+#ashna-tab-sms_gateways .ashna-sms-pill.is-amber {
+	color: #b45309;
+	background: rgba(245, 158, 11, 0.11);
+	border-color: rgba(245, 158, 11, 0.26);
+}
+#ashna-tab-sms_gateways .ashna-sms-pill.is-red {
+	color: #b91c1c;
+	background: rgba(239, 68, 68, 0.1);
+	border-color: rgba(239, 68, 68, 0.26);
+}
+#ashna-tab-auth_flow .ashna-af-pill.is-muted,
+#ashna-tab-sms_gateways .ashna-sms-pill.is-muted {
+	color: var(--s-text-muted);
+	background: var(--s-bg-subtle);
+	border-color: var(--s-border);
+}
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-af-pill.is-blue,
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-blue { color: #60a5fa; }
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-af-pill.is-green,
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-green { color: #34d399; }
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-af-pill.is-purple,
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-purple { color: #a78bfa; }
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-amber { color: #fbbf24; }
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-red { color: #f87171; }
+
+@container ashna-af (max-width: 680px) {
+	#ashna-tab-auth_flow .ashna-af-header {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+@container ashna-sms (max-width: 680px) {
+	#ashna-tab-sms_gateways .ashna-sms-header {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+
+/* Section 1: 3-column horizontal login mode strip */
+#ashna-tab-auth_flow .ashna-af-login-mode-card .ashna-choice-grid.ashna-cols-3 {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+#ashna-tab-auth_flow .ashna-af-login-mode-card .ashna-choice-card {
+	justify-content: flex-start;
+	gap: 10px;
+	padding: 14px 16px;
+}
+#ashna-tab-auth_flow .ashna-af-login-mode-card .ashna-choice-body {
+	flex: 1;
+}
+@container ashna-af (max-width: 720px) {
+	#ashna-tab-auth_flow .ashna-af-login-mode-card .ashna-choice-grid.ashna-cols-3 {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Section 2: Mobile Delivery Strategy (4 Hybrid + 3 Single + Email-only state) */
+#ashna-tab-auth_flow .ashna-af-strategy-card .ashna-af-strategy-notice {
+	display: none;
+}
+#ashna-tab-auth_flow .ashna-af-strategy-card.is-strategy-disabled .ashna-af-strategy-notice {
+	display: inline-flex;
+	align-items: center;
+}
+#ashna-tab-auth_flow .ashna-af-strategy-groups {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	transition: opacity 0.28s var(--ashna-ease-80), filter 0.28s var(--ashna-ease-80);
+}
+#ashna-tab-auth_flow .ashna-af-strategy-card.is-strategy-disabled .ashna-af-strategy-groups {
+	opacity: 0.45;
+	filter: grayscale(0.35);
+	pointer-events: none;
+	user-select: none;
+}
+#ashna-tab-auth_flow .ashna-af-subgroup-label {
+	margin-bottom: 9px;
+	font-size: 11.5px;
+	font-weight: 750;
+	color: var(--s-text-muted);
+}
+#ashna-tab-auth_flow .ashna-af-strategy-card .ashna-choice-grid.ashna-cols-4 {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+}
+#ashna-tab-auth_flow .ashna-af-strategy-card .ashna-choice-grid.ashna-cols-3 {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+#ashna-tab-auth_flow .ashna-af-strategy-card .ashna-choice-card {
+	justify-content: flex-start;
+	gap: 10px;
+	padding: 14px 15px;
+}
+@container ashna-af (max-width: 1080px) {
+	#ashna-tab-auth_flow .ashna-af-strategy-card .ashna-choice-grid.ashna-cols-4 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container ashna-af (max-width: 720px) {
+	#ashna-tab-auth_flow .ashna-af-strategy-card .ashna-choice-grid.ashna-cols-4,
+	#ashna-tab-auth_flow .ashna-af-strategy-card .ashna-choice-grid.ashna-cols-3 {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Section 3: Passkey master toggle in header + clean collapsed state */
+#ashna-tab-auth_flow .ashna-af-passkey-card:not(.is-passkey-on) .ashna-card-head {
+	margin-bottom: 0;
+	padding-bottom: 0;
+	border-bottom-color: transparent;
+}
+#ashna-tab-auth_flow .ashna-af-passkey-head-end {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-shrink: 0;
+}
+#ashna-tab-auth_flow .ashna-af-copy-group {
+	display: flex;
+	align-items: stretch;
+	gap: 8px;
+}
+#ashna-tab-auth_flow .ashna-af-copy-group input {
+	flex: 1;
+	min-width: 0;
+}
+#ashna-tab-auth_flow .ashna-af-copy-group .ashna-copy-btn {
+	flex-shrink: 0;
+	white-space: nowrap;
+}
+@container ashna-af (max-width: 760px) {
+	#ashna-tab-auth_flow .ashna-af-passkey-body .ashna-fields-grid.ashna-cols-2 {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Section 5 & 6: Compact balanced Row 4 & sleek single-row Session/Compatibility card */
+#ashna-tab-auth_flow .ashna-af-redirect-grid .ashna-choice-card {
+	padding: 11px 13px;
+	gap: 8px;
+}
+#ashna-tab-auth_flow .ashna-af-form-helpers {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid var(--s-border);
+}
+#ashna-tab-auth_flow .ashna-af-form-helpers .ashna-switch-row {
+	padding: 11px 13px;
+	gap: 10px;
+}
+#ashna-tab-auth_flow .ashna-af-session-card {
+	padding: 15px 18px !important;
+}
+#ashna-tab-auth_flow .ashna-af-session-card .ashna-card-head {
+	margin-bottom: 12px;
+	padding-bottom: 10px;
+}
+#ashna-tab-auth_flow .ashna-af-session-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+	align-items: stretch;
+}
+#ashna-tab-auth_flow .ashna-af-session-col {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 12px 14px;
+	border-radius: 13px;
+	background: var(--s-bg-surface);
+	border: 1px solid var(--s-border);
+	transition: border-color 0.2s var(--ashna-ease-80), background 0.2s var(--ashna-ease-80);
+}
+#ashna-tab-auth_flow .ashna-af-session-col:hover {
+	background: var(--s-bg-subtle);
+	border-color: rgba(37, 99, 235, 0.28);
+}
+#ashna-tab-auth_flow .ashna-af-session-top {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+}
+#ashna-tab-auth_flow .ashna-af-session-top strong {
+	display: block;
+	margin-bottom: 2px;
+	font-size: 12.6px;
+	font-weight: 700;
+	line-height: 1.65;
+	color: var(--s-text);
+}
+#ashna-tab-auth_flow .ashna-af-session-top p {
+	margin: 0;
+	font-size: 11.2px;
+	line-height: 1.65;
+	color: var(--s-text-muted);
+}
+#ashna-tab-auth_flow .ashna-af-session-days {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding-top: 8px;
+	border-top: 1px dashed var(--s-border);
+	transition: opacity 0.25s var(--ashna-ease-80);
+}
+#ashna-tab-auth_flow .ashna-af-session-days label {
+	margin: 0;
+	font-size: 11.6px;
+	font-weight: 700;
+	color: var(--s-text-secondary);
+	white-space: nowrap;
+}
+#ashna-tab-auth_flow .ashna-af-days-input {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+#ashna-tab-auth_flow .ashna-af-days-input input {
+	width: 64px !important;
+	min-height: 32px !important;
+	height: 32px !important;
+	padding: 4px 8px !important;
+	text-align: center !important;
+	border-radius: 9px !important;
+	font-size: 12.5px !important;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+#ashna-tab-auth_flow .ashna-af-days-input span {
+	font-size: 11.5px;
+	font-weight: 700;
+	color: var(--s-text-muted);
+}
+#ashna-tab-auth_flow .ashna-af-session-days.is-muted-field {
+	opacity: 0.45;
+}
+#ashna-tab-auth_flow .ashna-af-session-grid > .ashna-switch-row {
+	align-items: flex-start;
+	padding: 12px 14px;
+	border-radius: 13px;
+}
+#ashna-tab-auth_flow .ashna-af-session-grid > .ashna-switch-row strong {
+	font-size: 12.6px;
+	margin-bottom: 2px;
+}
+#ashna-tab-auth_flow .ashna-af-session-grid > .ashna-switch-row p {
+	font-size: 11.2px;
+	line-height: 1.65;
+}
+@container ashna-af (max-width: 1020px) {
+	#ashna-tab-auth_flow > .ashna-bento-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-auth_flow > .ashna-bento-row > .ashna-col-6 {
+		grid-column: 1 / -1;
+	}
+	#ashna-tab-auth_flow .ashna-af-session-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container ashna-af (max-width: 640px) {
+	#ashna-tab-auth_flow .ashna-af-form-helpers {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#ashna-tab-auth_flow .ashna-af-strategy-groups,
+	#ashna-tab-auth_flow .ashna-af-session-col,
+	#ashna-tab-auth_flow .ashna-af-session-days {
+		transition: none;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#ashna-tab-auth_flow .ashna-af-pill,
+	#ashna-tab-sms_gateways .ashna-sms-pill {
+		transition: none;
+	}
+}
+
+/* ==========================================================================
+   SMS Gateways Tab (#ashna-tab-sms_gateways): Notices & Visible Helper Copy
+   ========================================================================== */
+#ashna-tab-sms_gateways .ashna-sms-channel-notice[hidden] {
+	display: none;
+}
+#ashna-tab-sms_gateways .ashna-sms-channel-notice {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 14px;
+	padding: 11px 15px;
+	margin-bottom: 16px;
+	border-radius: 13px;
+	background: rgba(245, 158, 11, 0.09);
+	border: 1px solid rgba(245, 158, 11, 0.28);
+	color: var(--s-text);
+	font-size: 12.2px;
+	line-height: 1.7;
+}
+#ashna-tab-sms_gateways .ashna-sms-channel-notice-copy {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	flex: 1 1 280px;
+	min-width: 0;
+}
+#ashna-tab-sms_gateways .ashna-sms-channel-notice-copy svg {
+	flex-shrink: 0;
+	color: #d97706;
+}
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-channel-notice-copy svg {
+	color: #fbbf24;
+}
+#ashna-tab-sms_gateways .ashna-gw-box-head h3 {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+#ashna-tab-sms_gateways .ashna-gw-box-desc {
+	margin: 0 0 12px;
+	font-size: 12.2px;
+	line-height: 1.8;
+	color: var(--s-text-muted);
+}
+
+/* Task 2: Gateway selector grid, official brand logos & readiness indicators */
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-selector-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 11px;
+}
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-select-card {
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: space-between;
+	gap: 10px;
+	min-height: 82px;
+	padding: 13px 14px;
+	border-radius: 14px;
+	border: 1.5px solid var(--s-border);
+	background: var(--s-bg-surface);
+	text-align: right;
+	/* Theme colors update immediately; keep the hover lift smooth. */
+	transition: transform 0.22s var(--ashna-ease-80), box-shadow 0.22s var(--ashna-ease-80);
+}
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-select-card:hover {
+	transform: translateY(-2px);
+	border-color: rgba(37, 99, 235, 0.42);
+	background: var(--s-bg-subtle);
+	box-shadow: 0 12px 24px -20px rgba(37, 99, 235, 0.45);
+}
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-select-card:focus-visible {
+	outline: 2.5px solid var(--s-primary) !important;
+	outline-offset: 2px;
+}
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-select-card.selected {
+	border-color: var(--s-primary);
+	background: linear-gradient(155deg, rgba(37, 99, 235, 0.09), rgba(59, 130, 246, 0.03));
+	box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35), 0 14px 28px -22px rgba(37, 99, 235, 0.52);
+}
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-select-card.is-sandbox-card.selected {
+	border-color: #d97706;
+	background: linear-gradient(155deg, rgba(245, 158, 11, 0.11), rgba(245, 158, 11, 0.03));
+	box-shadow: 0 0 0 1px rgba(217, 119, 6, 0.32), 0 14px 28px -22px rgba(245, 158, 11, 0.45);
+}
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-gw-select-card.selected {
+	background: linear-gradient(155deg, rgba(59, 130, 246, 0.16), rgba(37, 99, 235, 0.05));
+}
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-gw-select-card.is-sandbox-card.selected {
+	border-color: #f59e0b;
+	background: linear-gradient(155deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.04));
+}
+
+#ashna-tab-sms_gateways .ashna-gw-card-top {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px;
+}
+#ashna-tab-sms_gateways .ashna-gw-card-badges {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 5px;
+}
+#ashna-tab-sms_gateways .ashna-gw-check-badge {
+	margin-right: 0;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 10.5px;
+	font-weight: 800;
+	line-height: 1.5;
+}
+#ashna-tab-sms_gateways .ashna-gw-select-card.is-sandbox-card.selected .ashna-gw-check-badge {
+	background: #d97706;
+	box-shadow: none;
+}
+#ashna-tab-sms_gateways .ashna-gw-ready-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 10.3px;
+	font-weight: 700;
+	line-height: 1.55;
+	border: 1px solid transparent;
+	white-space: nowrap;
+}
+#ashna-tab-sms_gateways .ashna-gw-ready-chip i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+#ashna-tab-sms_gateways .ashna-gw-ready-chip.is-ready {
+	color: #047857;
+	background: rgba(16, 185, 129, 0.1);
+	border-color: rgba(16, 185, 129, 0.24);
+}
+#ashna-tab-sms_gateways .ashna-gw-ready-chip.is-ready i {
+	background: #10b981;
+}
+#ashna-tab-sms_gateways .ashna-gw-ready-chip.is-missing {
+	color: var(--s-text-muted);
+	background: var(--s-bg-subtle);
+	border-color: var(--s-border);
+}
+#ashna-tab-sms_gateways .ashna-gw-ready-chip.is-missing i {
+	background: #94a3b8;
+}
+#ashna-tab-sms_gateways .ashna-gw-ready-chip.is-test {
+	color: #b45309;
+	background: rgba(245, 158, 11, 0.1);
+	border-color: rgba(245, 158, 11, 0.26);
+}
+#ashna-tab-sms_gateways .ashna-gw-ready-chip.is-test i {
+	background: #f59e0b;
+}
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-gw-ready-chip.is-ready {
+	color: #34d399;
+}
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-gw-ready-chip.is-test {
+	color: #fbbf24;
+}
+
+#ashna-tab-sms_gateways .ashna-gw-card-meta {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+#ashna-tab-sms_gateways .ashna-gw-card-title {
+	font-size: 12.6px;
+	font-weight: 800;
+	line-height: 1.5;
+	color: var(--s-text);
+}
+
+/* Official Gateway Brand Logo Containers (cards + tab pills) */
+#ashna-tab-sms_gateways .ashna-gw-logo {
+	width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	overflow: hidden;
+	box-sizing: border-box;
+	flex-shrink: 0;
+}
+#ashna-tab-sms_gateways .ashna-gw-logo.is-brand-img.is-contained {
+	background: #ffffff;
+	border: 1px solid rgba(15, 23, 42, 0.09);
+	padding: 5px;
+	box-shadow: 0 2px 6px -3px rgba(15, 23, 42, 0.18);
+}
+#ashna-tab-sms_gateways .ashna-gw-logo.is-brand-img.is-fullbleed {
+	background: transparent;
+	border: 1px solid rgba(255, 190, 0, 0.35);
+	padding: 0;
+}
+#ashna-tab-sms_gateways .ashna-gw-logo-img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+#ashna-tab-sms_gateways .ashna-gw-logo.is-fullbleed .ashna-gw-logo-img {
+	object-fit: cover;
+}
+#ashna-tab-sms_gateways .ashna-gw-pill .ashna-gw-logo {
+	width: 24px;
+	height: 24px;
+	border-radius: 7px;
+}
+#ashna-tab-sms_gateways .ashna-gw-pill .ashna-gw-logo.is-brand-img.is-contained {
+	padding: 3px;
+}
+#ashna-tab-sms_gateways .ashna-gw-pill.active .ashna-gw-logo.is-brand-img.is-contained {
+	background: rgba(255, 255, 255, 0.96);
+	border-color: rgba(255, 255, 255, 0.9);
+}
+
+@container ashna-sms (max-width: 960px) {
+	#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-selector-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+@container ashna-sms (max-width: 680px) {
+	#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-selector-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container ashna-sms (max-width: 440px) {
+	#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-selector-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-select-card {
+		transition: none;
+	}
+	#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-select-card:hover {
+		transform: none;
+	}
+}
+
+/* SMS failover and health: adapt to the available panel, not the viewport. */
+#ashna-tab-sms_gateways .ashna-failover-warning {
+	margin: 12px 0 0;
+	padding: 10px 14px;
+	border: 1px solid #d99c25;
+	border-radius: 10px;
+	color: var(--s-text);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-sms_gateways .ashna-failover-warning[hidden] { display: none; }
+#ashna-tab-sms_gateways .ashna-backup-readiness,
+#ashna-tab-sms_gateways .ashna-route-empty { color: var(--s-text-muted); font-size: 12px; }
+#ashna-tab-sms_gateways .ashna-flow-sep { color: var(--s-primary); font-weight: 800; }
+#ashna-tab-sms_gateways .ashna-failover-switches {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin-top: 16px;
+}
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch-row { margin: 0; min-width: 0; }
+@container ashna-sms (max-width: 700px) {
+	#ashna-tab-sms_gateways .ashna-failover-pipeline,
+	#ashna-tab-sms_gateways .ashna-failover-switches { grid-template-columns: 1fr; }
+}
+#ashna-tab-sms_gateways .ashna-gw-health-scroll { container: ashna-health / inline-size; }
+#ashna-tab-sms_gateways .ashna-gw-health-table { font-variant-numeric: tabular-nums; }
+#ashna-tab-sms_gateways .ashna-gw-health-error { overflow-wrap: anywhere; }
+@container ashna-health (max-width: 640px) {
+	#ashna-tab-sms_gateways .ashna-gw-health-table,
+	#ashna-tab-sms_gateways .ashna-gw-health-table tbody,
+	#ashna-tab-sms_gateways .ashna-gw-health-table tr,
+	#ashna-tab-sms_gateways .ashna-gw-health-table th[scope="row"],
+	#ashna-tab-sms_gateways .ashna-gw-health-table td { display: block; width: auto; min-width: 0; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table { min-width: 0; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table tr { padding: 12px; border-bottom: 1px solid var(--s-border-input); }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td,
+	#ashna-tab-sms_gateways .ashna-gw-health-table th[scope="row"] { border: 0; padding: 6px 0; white-space: normal; text-align: start; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td::before { display: block; color: var(--s-text-muted); font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(2)::before { content: 'نقش'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(3)::before { content: 'وضعیت'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(4)::before { content: 'آخرین زمان پاسخ'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(5)::before { content: 'میانگین موفق'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(6)::before { content: 'مهلت سوییچ'; }
+	#ashna-tab-sms_gateways .ashna-gw-health-table td:nth-child(7)::before { content: 'آخرین خطا'; }
+}
+
+/* Gateway cards: selection and configuration are separate actions. */
+#ashna-tab-sms_gateways .ashna-gw-card-wrap { display: flex; flex-direction: column; min-width: 0; }
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-gw-card-wrap .ashna-gw-select-card { width: 100%; flex: 1; }
+#ashna-tab-sms_gateways .ashna-gw-config-button {
+	margin: 6px 2px 0; padding: 7px 10px; border: 0; border-radius: 8px;
+	background: transparent; color: var(--s-primary); font: inherit; font-size: 12px;
+	font-weight: 700; cursor: pointer; text-align: start;
+}
+#ashna-tab-sms_gateways .ashna-gw-config-button:hover { background: var(--s-primary-soft); }
+#ashna-tab-sms_gateways .ashna-gw-config-button:focus-visible,
+#ashna-tab-sms_gateways .ashna-gw-dialog-close:focus-visible { outline: 2px solid var(--s-primary); outline-offset: 2px; }
+#ashna-tab-sms_gateways .ashna-gw-dialog {
+	box-sizing: border-box; width: min(720px, calc(100% - 32px)); max-width: 720px;
+	max-height: min(85vh, 800px); padding: 24px; margin: auto; overflow: auto;
+	border: 1px solid var(--s-border-input); border-radius: 18px;
+	background: var(--s-bg-surface); color: var(--s-text); box-shadow: 0 24px 80px rgba(0, 0, 0, .35);
+}
+#ashna-tab-sms_gateways .ashna-gw-dialog::backdrop { background: rgba(5, 12, 28, .7); }
+#ashna-tab-sms_gateways .ashna-gw-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+#ashna-tab-sms_gateways .ashna-gw-dialog-head h2 { margin: 0; color: var(--s-text); font-size: 18px; }
+#ashna-tab-sms_gateways .ashna-gw-dialog-head p { margin: 8px 0 0; color: var(--s-text-muted); font-size: 12px; line-height: 1.8; }
+#ashna-tab-sms_gateways .ashna-gw-dialog-close { flex: none; width: 36px; height: 36px; border: 1px solid var(--s-border-input); border-radius: 10px; background: var(--s-bg-subtle); color: var(--s-text); font-size: 24px; cursor: pointer; }
+#ashna-tab-sms_gateways .ashna-gw-dialog .ashna-gateway-box { margin-top: 20px; }
+#ashna-tab-sms_gateways .ashna-gw-dialog-footer { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+/* Distinct groups and quieter backup cards improve the failover hierarchy. */
+#ashna-tab-sms_gateways .ashna-failover-section-heading { margin: 26px 0 14px; }
+#ashna-tab-sms_gateways .ashna-failover-section-heading h3 { color: var(--s-text); font-size: 14px; margin: 0 0 5px; }
+#ashna-tab-sms_gateways .ashna-failover-section-heading p { color: var(--s-text-muted); font-size: 12px; line-height: 1.8; margin: 0; }
+#ashna-tab-sms_gateways .ashna-failover-settings-heading { border-top: 1px solid var(--s-border-input); padding-top: 22px; margin-top: 26px; }
+#ashna-tab-sms_gateways .ashna-failover-pipeline { gap: 12px; margin-top: 0; }
+#ashna-tab-sms_gateways .ashna-pipeline-step { padding: 14px; gap: 9px; }
+#ashna-tab-sms_gateways .ashna-pipeline-step select { width: 100%; }
+#ashna-tab-sms_gateways .ashna-pipeline-step > small { color: var(--s-text-muted); line-height: 1.7; }
+#ashna-tab-sms_gateways .ashna-live-route-strip { justify-content: flex-start; gap: 8px 14px; padding: 11px 14px; }
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch-row { align-items: flex-start; }
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch { flex: none; }
+@container ashna-sms (max-width: 700px) {
+	#ashna-tab-sms_gateways .ashna-failover-card .ashna-fields-grid { grid-template-columns: 1fr; }
+	#ashna-tab-sms_gateways .ashna-gw-dialog .ashna-fields-grid { grid-template-columns: 1fr; }
+}
+
+/* Match the subtle motion used by the existing centered preview modal. */
+@keyframes ashnaGatewayDialogIn {
+	from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.98); }
+	to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes ashnaGatewayDialogOut {
+	from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+	to { opacity: 0; transform: translate3d(0, 6px, 0) scale(.985); }
+}
+@keyframes ashnaGatewayBackdropIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ashnaGatewayBackdropOut { from { opacity: 1; } to { opacity: 0; } }
+#ashna-tab-sms_gateways .ashna-gw-dialog[open] {
+	animation: ashnaGatewayDialogIn 240ms var(--ashna-ease-80, cubic-bezier(.8, 0, .2, 1)) both;
+}
+#ashna-tab-sms_gateways .ashna-gw-dialog[open]::backdrop { animation: ashnaGatewayBackdropIn 240ms ease both; }
+#ashna-tab-sms_gateways .ashna-gw-dialog[open].is-closing {
+	animation: ashnaGatewayDialogOut 180ms var(--ashna-ease-80, cubic-bezier(.8, 0, .2, 1)) both;
+}
+#ashna-tab-sms_gateways .ashna-gw-dialog[open].is-closing::backdrop { animation: ashnaGatewayBackdropOut 180ms ease both; }
+@media (prefers-reduced-motion: reduce) {
+	#ashna-tab-sms_gateways .ashna-gw-dialog[open],
+	#ashna-tab-sms_gateways .ashna-gw-dialog[open]::backdrop { animation: none; }
+}
+
+/* Compact timing controls without affecting other settings panels. */
+#ashna-tab-sms_gateways .ashna-failover-settings-heading { margin-bottom: 12px; padding-top: 18px; }
+#ashna-tab-sms_gateways .ashna-failover-timing { gap: 10px; }
+#ashna-tab-sms_gateways .ashna-failover-timing .ashna-field {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 90px;
+	grid-template-areas: 'label input' 'help input';
+	align-items: center;
+	gap: 3px 12px;
+	padding: 11px 14px;
+	border: 1px solid var(--s-border);
+	border-radius: 12px;
+	background: var(--s-bg-subtle);
+	min-width: 0;
+}
+#ashna-tab-sms_gateways .ashna-failover-timing label { grid-area: label; margin: 0; }
+#ashna-tab-sms_gateways .ashna-failover-timing small { grid-area: help; margin: 0; line-height: 1.6; }
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-failover-timing input[type="number"] {
+	grid-area: input; width: 100%; min-width: 0; min-height: 40px; padding: 7px 10px !important;
+}
+#ashna-tab-sms_gateways .ashna-failover-switches { margin-top: 10px; gap: 10px; }
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch-row { padding: 11px 14px; gap: 12px; align-items: center; }
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch-text { min-width: 0; }
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch-text strong { margin-bottom: 2px; line-height: 1.55; }
+#ashna-tab-sms_gateways .ashna-failover-switches .ashna-switch-text p { margin: 0; line-height: 1.65; }
+#ashna-app-shell #ashna-tab-sms_gateways .ashna-failover-note { margin-top: 10px; padding: 9px 14px; line-height: 1.7; }
+@container ashna-sms (max-width: 420px) {
+	#ashna-tab-sms_gateways .ashna-failover-timing .ashna-field { grid-template-columns: minmax(0, 1fr) 72px; padding: 10px 12px; }
+}

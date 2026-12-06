@@ -1,5 +1,41 @@
 <?php
 /**
+ * Template used at build time for a licensed, protectable PHP file.
+ * The marker is replaced BEFORE encoding; never edit an encoded file.
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// --------------------------------------------------------------------------------------------------- Start RTL License
+
+$rtlLicenseClassName = 'RTL_License_c1595a7238d64f3a';
+
+if (
+	class_exists($rtlLicenseClassName, false)
+	&& method_exists($rtlLicenseClassName, 'isActive')
+) {
+	try {
+		$rtlLicenseReflection = new \ReflectionClass($rtlLicenseClassName);
+		$rtlLicenseFilePath   = $rtlLicenseReflection->getFileName();
+
+		if (is_string($rtlLicenseFilePath) && is_file($rtlLicenseFilePath)) {
+			$rtlLicenseFileHash = @sha1_file($rtlLicenseFilePath);
+
+			if (
+				is_string($rtlLicenseFileHash)
+				&& hash_equals('9552b673b2377c68fa3025e19b17993b38b66d1e', $rtlLicenseFileHash)
+			) {
+				$rtlLicenseClass = new $rtlLicenseClassName();
+
+				if ($rtlLicenseClass->{'isActive'}() === true) {
+					// لایسنس فعال است؛ کد امکانات لایسنس‌دار را اینجا قرار دهید.
+
+// ---- Source: includes/integrations/elementor/class-ashna-elementor-login-widget.php ----
+/**
  * Elementor Widget: Ashna Login & Registration Card
  *
  * @package Ashna
@@ -455,3 +491,14 @@ class Ashna_Elementor_Login_Widget extends \Elementor\Widget_Base {
 		echo $form_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside templates/login-form.php.
 	}
 }
+
+
+				}
+			}
+		}
+	} catch (\ReflectionException $e) {
+		// بررسی لایسنس ناموفق بود.
+	}
+}
+
+// ----------------------------------------------------------------------------------------------------- End RTL License
