@@ -47,12 +47,36 @@ $export_csv_url = wp_nonce_url(
 <symbol fill="none" id="ashna-i-logs" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M5 3h14v18H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path></symbol>
 </defs></svg>
 <div class="ashna-app-shell ashna-logs-shell" id="ashna-app-shell" dir="rtl">
+	<script>
+	(function () {
+		var shell = document.getElementById('ashna-app-shell');
+		if (!shell) { return; }
+		document.documentElement.classList.add('ashna-admin-page');
+		try {
+			if (localStorage.getItem('ashna_admin_dark_mode') === '1') {
+				shell.classList.add('is-dark');
+				document.documentElement.classList.add('ashna-admin-dark');
+			}
+			if (localStorage.getItem('ashna_admin_seasonal_snow') !== '0') {
+				shell.classList.add('is-seasonal');
+				document.documentElement.classList.add('ashna-admin-seasonal');
+			}
+			if (localStorage.getItem('ashna_admin_seasonal_seen') !== '1') {
+				shell.classList.add('ashna-seasonal-unseen');
+			}
+		} catch (e) {}
+	})();
+	</script>
 	<style>
 		#ashna-app-shell .ashna-theme-linear-icon { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; line-height: 0 !important; }
 		#ashna-app-shell .ashna-icon-moon { display: block !important; width: 20px !important; height: 20px !important; flex-shrink: 0 !important; }
 		#ashna-app-shell .ashna-icon-sun { display: none !important; width: 20px !important; height: 20px !important; flex-shrink: 0 !important; }
 		#ashna-app-shell.is-dark .ashna-icon-moon { display: none !important; }
 		#ashna-app-shell.is-dark .ashna-icon-sun { display: block !important; }
+		#ashna-app-shell .ashna-seasonal-icon-wrap { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; line-height: 0 !important; }
+		#ashna-app-shell .ashna-icon-snowflake { display: block !important; width: 20px !important; height: 20px !important; flex-shrink: 0 !important; }
+		#ashna-app-shell .ashna-seasonal-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 2px var(--s-bg-surface, #ffffff); opacity: 0; transform: scale(0.5); transition: opacity 0.18s ease, transform 0.18s ease; pointer-events: none; }
+		#ashna-app-shell.is-seasonal .ashna-seasonal-dot { opacity: 1; transform: scale(1); }
 	</style>
 	<?php
 	// Refreshed UI layers: printed right after this page's own styles so their
@@ -81,6 +105,13 @@ $export_csv_url = wp_nonce_url(
 					<svg class="ashna-icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
 					<svg class="ashna-icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
 				</span>
+			</button>
+
+			<button type="button" id="ashna-seasonal-toggle" class="ashna-icon-btn ashna-seasonal-toggle-btn" aria-label="حالت زمستانی و بارش برف" title="حالت زمستانی و بارش برف (روشن/خاموش)" aria-pressed="true" style="padding:0 !important;width:40px !important;height:40px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;position:relative;">
+				<span class="ashna-seasonal-icon-wrap" aria-hidden="true">
+					<svg class="ashna-icon-snowflake" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 15h.01"/><path d="M8 19h.01"/><path d="M12 17h.01"/><path d="M12 21h.01"/><path d="M16 15h.01"/><path d="M16 19h.01"/></svg>
+				</span>
+				<span class="ashna-seasonal-dot" aria-hidden="true"></span>
 			</button>
 
 			<a href="<?php echo esc_url( $export_csv_url ); ?>" class="ashna-btn-secondary">

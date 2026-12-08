@@ -13,11 +13,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 $form_layout    = isset( $settings['form_layout'] ) ? $settings['form_layout'] : 'card';
 $card_position  = isset( $settings['card_position'] ) ? $settings['card_position'] : 'center';
 $modal_style    = isset( $settings['modal_style'] ) ? $settings['modal_style'] : 'center';
-$canvas_bg      = isset( $settings['canvas_bg_style'] ) ? $settings['canvas_bg_style'] : 'mesh_light';
+$canvas_bg      = isset( $settings['canvas_bg_style'] ) ? $settings['canvas_bg_style'] : 'mesh_dark';
 $button_bg_mode = isset( $settings['button_bg_mode'] ) ? $settings['button_bg_mode'] : 'solid';
-$card_shadow    = isset( $settings['card_shadow'] ) ? $settings['card_shadow'] : 'medium';
-$card_border    = isset( $settings['card_border_style'] ) ? $settings['card_border_style'] : 'subtle';
-$bg_pattern     = isset( $settings['bg_pattern'] ) ? $settings['bg_pattern'] : 'none';
+$card_shadow     = isset( $settings['card_shadow'] ) ? $settings['card_shadow'] : 'medium';
+$card_border     = isset( $settings['card_border_style'] ) ? $settings['card_border_style'] : 'subtle';
+$card_glow_color = isset( $settings['card_glow_color'] ) ? $settings['card_glow_color'] : ( isset( $settings['primary_color'] ) ? $settings['primary_color'] : '#2563eb' );
 $font_family    = isset( $settings['font_family'] ) ? $settings['font_family'] : 'vazirmatn';
 $input_style    = isset( $settings['input_style'] ) ? $settings['input_style'] : 'filled';
 $input_addon    = isset( $settings['input_addon_style'] ) ? $settings['input_addon_style'] : 'icon';
@@ -27,9 +27,33 @@ $svg_check_mark = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" s
 
 $split_features_raw  = isset( $settings['split_features'] ) ? $settings['split_features'] : '';
 $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) $split_features_raw ) ) );
+$ashna_layout_labels = array(
+	'card'        => 'چیدمان: کارت تکی',
+	'split_right' => 'چیدمان: دوتایی (فرم راست)',
+	'split_left'  => 'چیدمان: دوتایی (فرم چپ)',
+);
+$ashna_modal_labels = array(
+	'center'       => 'پاپ‌آپ: وسط صفحه',
+	'drawer_left'  => 'پاپ‌آپ: کشویی چپ',
+	'drawer_right' => 'پاپ‌آپ: کشویی راست',
+	'bottom_sheet' => 'پاپ‌آپ: شیت پایین',
+);
+$ashna_pill_layout_text = isset( $ashna_layout_labels[ $form_layout ] ) ? $ashna_layout_labels[ $form_layout ] : 'چیدمان: کارت تکی';
+$ashna_pill_modal_text  = isset( $ashna_modal_labels[ $modal_style ] ) ? $ashna_modal_labels[ $modal_style ] : 'پاپ‌آپ: وسط صفحه';
+$ashna_glass_on         = ! empty( $settings['glassmorphism'] );
 ?>
 				<section class="ashna-panel" id="ashna-tab-appearance_studio">
-<section class="ashna-page-hero" data-page-hero="appearance_studio" aria-label="فرم ورود را شبیه سایت خودتان کنید"><div class="ashna-page-hero-copy"><span class="ashna-page-eyebrow">استودیوی ظاهر فرم</span><div class="ashna-title-with-help"><h2>فرم ورود را شبیه سایت خودتان کنید</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: فرم ورود را شبیه سایت خودتان کنید"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">چیدمان، رنگ، متن و جزئیات را تنظیم کنید و نتیجه را پیش از ذخیره در پیش‌نمایش زنده ببینید.</span></button></div><p class="ashna-help-source" data-help-source="true">چیدمان، رنگ، متن و جزئیات را تنظیم کنید و نتیجه را پیش از ذخیره در پیش‌نمایش زنده ببینید.</p></div><div class="ashna-page-hero-side"><span class="ashna-page-hero-badge">پیش‌نمایش زنده تغییرات</span></div><span aria-hidden="true" class="ashna-page-hero-orb is-one"></span><span aria-hidden="true" class="ashna-page-hero-orb is-two"></span></section>
+					<header class="ashna-studio-header" data-page-hero="appearance_studio" aria-label="طراحی ظاهر فرم">
+						<div class="ashna-studio-header-copy">
+							<h2>طراحی ظاهر فرم</h2>
+							<p class="ashna-studio-subtitle">چیدمان، رنگ، تایپوگرافی و افکت‌های فرم ورود را تنظیم کنید و نتیجه را زنده ببینید.</p>
+						</div>
+						<div class="ashna-studio-summary-pills" aria-live="polite">
+							<span class="ashna-studio-pill is-blue" id="ashna-studio-pill-layout"><?php echo esc_html( $ashna_pill_layout_text ); ?></span>
+							<span class="ashna-studio-pill is-purple" id="ashna-studio-pill-modal"><?php echo esc_html( $ashna_pill_modal_text ); ?></span>
+							<span class="ashna-studio-pill <?php echo $ashna_glass_on ? 'is-green' : 'is-muted'; ?>" id="ashna-studio-pill-fx"><?php echo esc_html( $ashna_glass_on ? 'افکت شیشه‌ای: فعال' : 'افکت شیشه‌ای: خاموش' ); ?></span>
+						</div>
+					</header>
 					<div class="ashna-studio-layout">
 						<!-- Studio Controls (Right Column) -->
 						<div class="ashna-studio-controls">
@@ -42,8 +66,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
 										</span>
 										<div>
-											<div class="ashna-title-with-help"><h2>۱. چیدمان و اسکلت صفحه ورود (Layout &amp; Alignment)</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: ۱. چیدمان و اسکلت صفحه ورود (Layout &amp; Alignment)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">انتخاب حالت کارت تکی یا لی‌اوت دوتایی (Split-Screen) به همراه موقعیت قرارگیری در صفحه</span></button></div>
-											<p class="ashna-help-source" data-help-source="true">انتخاب حالت کارت تکی یا لی‌اوت دوتایی (Split-Screen) به همراه موقعیت قرارگیری در صفحه</p>
+											<h2>۱. چیدمان و اسکلت صفحه ورود (Layout &amp; Alignment)</h2>
+											<p>انتخاب حالت کارت تکی یا لی‌اوت دوتایی (Split-Screen) به همراه موقعیت قرارگیری در صفحه</p>
 										</div>
 									</div>
 									<div style="display:flex;align-items:center;gap:10px;">
@@ -218,15 +242,15 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							</div>
 
 							<!-- CARD 2: Slide-Over Drawer Modal & Standalone Full-Page Canvas -->
-							<div class="ashna-card ashna-accordion-card" style="margin-bottom:16px;">
+							<div class="ashna-card ashna-accordion-card" id="ashna-studio-modal-page-card" style="margin-bottom:16px;">
 								<div class="ashna-card-head ashna-accordion-trigger">
 									<div class="ashna-card-head-title">
 										<span class="ashna-card-icon is-green">
 											<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
 										</span>
 										<div>
-											<div class="ashna-title-with-help"><h2>۲. استایل پاپ‌آپ (Drawer / Modal) و قالب تمام‌صفحه اختصاصی</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: ۲. استایل پاپ‌آپ (Drawer / Modal) و قالب تمام‌صفحه اختصاصی"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">تنظیم نحوه باز شدن مودال ورود (با کلیک روی هر گزینه، انیمیشن آن در پیش‌نمایش زنده اجرا می‌شود)</span></button></div>
-											<p class="ashna-help-source" data-help-source="true">تنظیم نحوه باز شدن مودال ورود (با کلیک روی هر گزینه، انیمیشن آن در پیش‌نمایش زنده اجرا می‌شود)</p>
+											<h2>۲. استایل پاپ‌آپ (Drawer / Modal) و قالب تمام‌صفحه اختصاصی</h2>
+											<p>تنظیم نحوه باز شدن مودال/دراور ورود و انتخاب «برگه ورود تمام‌صفحه اختصاصی»</p>
 										</div>
 									</div>
 									<div style="display:flex;align-items:center;gap:10px;">
@@ -309,8 +333,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 								<div class="ashna-switch-row" style="margin-top:14px;">
 									<div class="ashna-switch-text">
-										<strong>حالت شیت کشویی پایین (Bottom Sheet) خودکار در موبایل<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: حالت شیت کشویی پایین (Bottom Sheet) خودکار در موبایل"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">در صفحه‌نمایش موبایل، پاپ‌آپ همیشه از پایین صفحه باز شود تا تایپ کد با یک دست راحت باشد.</span></button></strong>
-										<p class="ashna-help-source" data-help-source="true">در صفحه‌نمایش موبایل، پاپ‌آپ همیشه از پایین صفحه باز شود تا تایپ کد با یک دست راحت باشد.</p>
+										<strong>حالت شیت کشویی پایین (Bottom Sheet) خودکار در موبایل</strong>
+										<p>در صفحه‌نمایش موبایل، پاپ‌آپ همیشه از پایین صفحه باز شود تا تایپ کد با یک دست راحت باشد.</p>
 									</div>
 									<label class="ashna-switch">
 										<input type="checkbox" name="ashna[modal_mobile_sheet]" value="1" <?php checked( ! empty( $settings['modal_mobile_sheet'] ), true ); ?> />
@@ -322,8 +346,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 								<div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--s-border);">
 									<label class="ashna-section-label">ب) قالب تمام‌صفحه اختصاصی بدون هدر و فوتر قالب (Standalone Full-Page Canvas)</label>
 									<div class="ashna-fields-grid ashna-cols-2">
-										<div class="ashna-field">
-											<label for="standalone_page_id">برگه ورود تمام‌صفحه (حذف خودکار هدر و فوتر قالب)<span class="ashna-help-tip" data-help-tip="true" role="button" tabindex="0" aria-expanded="false" aria-label="راهنما: برگه ورود تمام‌صفحه (حذف خودکار هدر و فوتر قالب)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">برگه انتخابی بدون منو، هدر و فوتر قالب به صورت صفحه ورود تمام‌صفحه نمایش داده می‌شود.</span></span></label>
+										<div class="ashna-field" id="ashna-standalone-page-field">
+											<label for="standalone_page_id">برگه ورود تمام‌صفحه (حذف خودکار هدر و فوتر قالب)</label>
 											<select name="ashna[standalone_page_id]" id="standalone_page_id">
 												<option value="0" <?php selected( (int) $settings['standalone_page_id'], 0 ); ?>>غیرفعال (فقط روی wp-login.php اعمال شود)</option>
 												<?php if ( ! empty( $wp_pages ) ) : ?>
@@ -334,7 +358,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 													<?php endforeach; ?>
 												<?php endif; ?>
 											</select>
-											<small class="ashna-help-source" data-help-source="true">برگه انتخابی بدون منو، هدر و فوتر قالب به صورت صفحه ورود تمام‌صفحه نمایش داده می‌شود.</small>
+											<small>برگه انتخابی بدون منو، هدر و فوتر قالب به صورت صفحه ورود تمام‌صفحه نمایش داده می‌شود.</small>
 										</div>
 
 										<div class="ashna-field">
@@ -369,8 +393,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 									<div class="ashna-switch-row" style="margin-top:12px;">
 										<div class="ashna-switch-text">
-											<strong>نمایش دکمه شناور «بازگشت به صفحه اصلی سایت»<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: نمایش دکمه شناور «بازگشت به صفحه اصلی سایت»"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">در صفحه ورود تمام‌صفحه، لینک بازگشت سریع به صفحه اول سایت نمایش داده شود.</span></button></strong>
-											<p class="ashna-help-source" data-help-source="true">در صفحه ورود تمام‌صفحه، لینک بازگشت سریع به صفحه اول سایت نمایش داده شود.</p>
+											<strong>نمایش دکمه شناور «بازگشت به صفحه اصلی سایت»</strong>
+											<p>در صفحه ورود تمام‌صفحه، لینک بازگشت سریع به صفحه اول سایت نمایش داده شود.</p>
 										</div>
 										<label class="ashna-switch">
 											<input type="checkbox" name="ashna[canvas_show_back_link]" value="1" <?php checked( ! empty( $settings['canvas_show_back_link'] ), true ); ?> />
@@ -389,8 +413,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
 										</span>
 										<div>
-											<div class="ashna-title-with-help"><h2>۳. استایل کارت، افکت شیشه‌ای (Glassmorphism) و سایه‌ها</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: ۳. استایل کارت، افکت شیشه‌ای (Glassmorphism) و سایه‌ها"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">شخصی‌سازی افکت شیشه‌ای مات، عمق سایه، کادر دور کارت، گرادینت دکمه و پترن گرافیکی پس‌زمینه</span></button></div>
-											<p class="ashna-help-source" data-help-source="true">شخصی‌سازی افکت شیشه‌ای مات، عمق سایه، کادر دور کارت، گرادینت دکمه و پترن گرافیکی پس‌زمینه</p>
+											<h2>۳. استایل کارت، افکت شیشه‌ای (Glassmorphism) و سایه‌ها</h2>
+											<p>شخصی‌سازی افکت شیشه‌ای مات، عمق سایه، کادر دور کارت، گرادینت دکمه و پترن گرافیکی پس‌زمینه</p>
 										</div>
 									</div>
 									<div style="display:flex;align-items:center;gap:10px;">
@@ -403,8 +427,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 								<!-- 1. Glassmorphism Switch & Sliders -->
 								<div class="ashna-switch-row">
 									<div class="ashna-switch-text">
-										<strong>افکت شیشه‌ای مات (Glassmorphism / Frosted Glass)<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: افکت شیشه‌ای مات (Glassmorphism / Frosted Glass)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">شفاف شدن پس‌زمینه کارت به همراه تار شدن نوری تصویر یا گرادینت پشت کارت (Backdrop Blur).</span></button></strong>
-										<p class="ashna-help-source" data-help-source="true">شفاف شدن پس‌زمینه کارت به همراه تار شدن نوری تصویر یا گرادینت پشت کارت (Backdrop Blur).</p>
+										<strong>افکت شیشه‌ای مات (Glassmorphism / Frosted Glass)</strong>
+										<p>شفاف شدن پس‌زمینه کارت به همراه تار شدن نوری تصویر یا گرادینت پشت کارت (Backdrop Blur).</p>
 									</div>
 									<label class="ashna-switch">
 										<input type="checkbox" name="ashna[glassmorphism]" id="glassmorphism" value="1" <?php checked( ! empty( $settings['glassmorphism'] ), true ); ?> />
@@ -434,7 +458,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											<option value="soft" <?php selected( $card_shadow, 'soft' ); ?>>سایه ملایم و ظریف (Soft)</option>
 											<option value="medium" <?php selected( $card_shadow, 'medium' ); ?>>سایه استاندارد مدرن (Medium)</option>
 											<option value="deep" <?php selected( $card_shadow, 'deep' ); ?>>سایه عمیق و معلق (Deep 3D)</option>
-											<option value="glow" <?php selected( $card_shadow, 'glow' ); ?>>هاله نوری همرنگ برند (Brand Glow)</option>
+											<option value="glow" <?php selected( $card_shadow, 'glow' ); ?>>هاله نوری رنگی (Glow)</option>
 										</select>
 									</div>
 
@@ -444,13 +468,24 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											<option value="subtle" <?php selected( $card_border, 'subtle' ); ?>>کادر ظریف استاندارد (1px)</option>
 											<option value="none" <?php selected( $card_border, 'none' ); ?>>بدون کادر (Borderless)</option>
 											<option value="top_accent" <?php selected( $card_border, 'top_accent' ); ?>>نوار رنگی برجسته بالای کارت (Top Bar)</option>
-											<option value="glow" <?php selected( $card_border, 'glow' ); ?>>کادر درخشان همرنگ برند (Glowing)</option>
+											<option value="glow" <?php selected( $card_border, 'glow' ); ?>>کادر درخشان رنگی (Glowing)</option>
 										</select>
 									</div>
 
 									<div class="ashna-field">
 										<label for="card_padding">فاصله داخلی کارت (Padding): <strong id="padding_val_label"><?php echo esc_html( (string) $settings['card_padding'] ); ?>px</strong></label>
 										<input type="range" name="ashna[card_padding]" id="card_padding" min="20" max="48" value="<?php echo esc_attr( (string) $settings['card_padding'] ); ?>" />
+									</div>
+								</div>
+
+								<!-- Progressive Disclosure: Custom Glow Color Picker (shown when card shadow or border uses Glow) -->
+								<div id="ashna-card-glow-color-wrap" style="margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--s-bg-subtle);border:1px solid var(--s-border-input);<?php echo ( 'glow' === $card_shadow || 'glow' === $card_border ) ? '' : 'display:none;'; ?>">
+									<div class="ashna-field" style="max-width:320px;">
+										<label for="card_glow_color">رنگ هاله و کادر درخشان (Glow Color)</label>
+										<div class="ashna-color-input-wrap">
+											<input type="color" name="ashna[card_glow_color]" id="card_glow_color" value="<?php echo esc_attr( $card_glow_color ); ?>" />
+											<span id="card_glow_color_hex"><?php echo esc_html( $card_glow_color ); ?></span>
+										</div>
 									</div>
 								</div>
 
@@ -473,61 +508,6 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												<span id="secondary_color_hex"><?php echo esc_html( $settings['secondary_color'] ); ?></span>
 											</div>
 										</div>
-									</div>
-								</div>
-
-								<!-- 4. SVG Background Patterns -->
-								<div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--s-border);">
-									<label class="ashna-section-label">پترن و بافت گرافیکی پس‌زمینه (SVG Background Pattern)</label>
-									<div class="ashna-choice-grid ashna-cols-3">
-										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'none' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="none" <?php checked( $bg_pattern, 'none' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:radial-gradient(circle at top right, #1e293b, #0f172a);">
-											</div>
-											<div class="ashna-choice-body">
-												<strong>ساده (بدون پترن)</strong>
-											</div>
-										</label>
-
-										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'dots' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="dots" <?php checked( $bg_pattern, 'dots' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:radial-gradient(rgba(96,165,250,0.45) 1.5px, transparent 1.5px), #0f172a;background-size:12px 12px, auto;">
-											</div>
-											<div class="ashna-choice-body">
-												<strong>ماتریس نقطه‌ای (Dots)</strong>
-												<small>نقطه‌های ظریف و منظم به سبک پنل‌های SaaS</small>
-											</div>
-										</label>
-
-										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'grid' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="grid" <?php checked( $bg_pattern, 'grid' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:linear-gradient(to right, rgba(148,163,184,0.25) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.25) 1px, transparent 1px), #0f172a;background-size:14px 14px, 14px 14px, auto;">
-											</div>
-											<div class="ashna-choice-body">
-												<strong>شبکه‌ای مهندسی (Micro-Grid)</strong>
-												<small>خطوط شطرنجی بسیار ظریف و مدرن</small>
-											</div>
-										</label>
-
-										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'waves' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="waves" <?php checked( $bg_pattern, 'waves' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:repeating-radial-gradient(circle at 0 0, transparent 0, rgba(96,165,250,0.18) 10px, transparent 20px), #0f172a;">
-											</div>
-											<div class="ashna-choice-body">
-												<strong>موج‌های موازی (Waves)</strong>
-												<small>بافت خطوط منحنی و موجی در پس‌زمینه</small>
-											</div>
-										</label>
-
-										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'geometric' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="geometric" <?php checked( $bg_pattern, 'geometric' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:linear-gradient(30deg, rgba(96,165,250,0.22) 12%, transparent 12.5%, transparent 87%, rgba(96,165,250,0.22) 87.5%), #0f172a;background-size:20px 34px, auto;">
-											</div>
-											<div class="ashna-choice-body">
-												<strong>هندسی الماسی (Geometric)</strong>
-												<small>الگوی چندضلعی ظریف روی محیط پس‌زمینه</small>
-											</div>
-										</label>
 									</div>
 								</div>
 								</div>
@@ -693,8 +673,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="5" height="12" rx="1.5"/><rect x="9.5" y="6" width="5" height="12" rx="1.5"/><rect x="17" y="6" width="5" height="12" rx="1.5"/></svg>
 										</span>
 										<div>
-											<div class="ashna-title-with-help"><h2>۵. باکس‌های کد تایید (OTP)، تایمر شمارش معکوس و انیمیشن‌ها</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: ۵. باکس‌های کد تایید (OTP)، تایمر شمارش معکوس و انیمیشن‌ها"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">طراحی خانه‌های ورود کد یکبارمصرف، استایل گرافیکی تایمر ارسال مجدد و انیمیشن‌های تعاملی فرم</span></button></div>
-											<p class="ashna-help-source" data-help-source="true">طراحی خانه‌های ورود کد یکبارمصرف، استایل گرافیکی تایمر ارسال مجدد و انیمیشن‌های تعاملی فرم</p>
+											<h2>۵. باکس‌های کد تایید (OTP)، تایمر شمارش معکوس و انیمیشن‌ها</h2>
+											<p>طراحی خانه‌های ورود کد یکبارمصرف، استایل گرافیکی تایمر ارسال مجدد و انیمیشن‌های تعاملی فرم</p>
 										</div>
 									</div>
 									<div style="display:flex;align-items:center;gap:10px;">
@@ -941,8 +921,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 										<div class="ashna-switch-row" style="margin-bottom:10px;">
 											<div class="ashna-switch-text">
-												<strong>ارسال خودکار به محض تکمیل آخرین رقم کد (Auto-Submit OTP)<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: ارسال خودکار به محض تکمیل آخرین رقم کد (Auto-Submit OTP)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">به محض وارد کردن آخرین رقم کد تایید (یا خواندن خودکار پیامک توسط مرورگر)، فرم بدون نیاز به کلیک روی دکمه بررسی می‌شود.</span></button></strong>
-												<p class="ashna-help-source" data-help-source="true">به محض وارد کردن آخرین رقم کد تایید (یا خواندن خودکار پیامک توسط مرورگر)، فرم بدون نیاز به کلیک روی دکمه بررسی می‌شود.</p>
+												<strong>ارسال خودکار به محض تکمیل آخرین رقم کد (Auto-Submit OTP)</strong>
+												<p>به محض وارد کردن آخرین رقم کد تایید (یا خواندن خودکار پیامک توسط مرورگر)، فرم بدون نیاز به کلیک روی دکمه بررسی می‌شود.</p>
 											</div>
 											<label class="ashna-switch">
 												<input type="checkbox" name="ashna[otp_auto_submit]" id="otp_auto_submit" value="1" <?php checked( $otp_auto_submit, true ); ?> />
@@ -963,8 +943,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 											<div class="ashna-switch-text" style="flex:1;">
-												<strong>افکت لرزش الاستیک و نئون قرمز هنگام کد اشتباه (Error Shake &amp; Crimson Glow)<button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: افکت لرزش الاستیک و نئون قرمز هنگام کد اشتباه (Error Shake &amp; Crimson Glow)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">در صورت وارد کردن کد نادرست، خانه‌های کد با انیمیشن لرزش فنری، موج نوری قرمز و بنر هشدار متحرک به کاربر بازخورد بصری می‌دهند.</span></button></strong>
-												<p class="ashna-help-source" data-help-source="true">در صورت وارد کردن کد نادرست، خانه‌های کد با انیمیشن لرزش فنری، موج نوری قرمز و بنر هشدار متحرک به کاربر بازخورد بصری می‌دهند.</p>
+												<strong>افکت لرزش الاستیک و نئون قرمز هنگام کد اشتباه (Error Shake &amp; Crimson Glow)</strong>
+												<p>در صورت وارد کردن کد نادرست، خانه‌های کد با انیمیشن لرزش فنری، موج نوری قرمز و بنر هشدار متحرک به کاربر بازخورد بصری می‌دهند.</p>
 											</div>
 											<label class="ashna-switch">
 												<input type="checkbox" name="ashna[error_shake_effect]" id="error_shake_effect" value="1" <?php checked( $error_shake_effect, true ); ?> />
@@ -977,15 +957,15 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							</div>
 
 							<!-- CARD 3: Color Presets, Card Colors & Dimensions -->
-							<div class="ashna-card ashna-accordion-card" style="margin-bottom:16px;">
+							<div class="ashna-card ashna-accordion-card" id="ashna-studio-colors-card" style="margin-bottom:16px;">
 								<div class="ashna-card-head ashna-accordion-trigger">
 									<div class="ashna-card-head-title">
 										<span class="ashna-card-icon is-purple">
 											<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
 										</span>
 										<div>
-											<div class="ashna-title-with-help"><h2>۶. پالت‌های رنگی و تم‌های آماده (Presets)</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: ۶. پالت‌های رنگی و تم‌های آماده (Presets)"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">با یک کلیک استایل کلی فرم را تغییر دهید یا رنگ‌ها را سفارشی کنید (با تشخیص خودکار کنتراست تیره/روشن)</span></button></div>
-											<p class="ashna-help-source" data-help-source="true">با یک کلیک استایل کلی فرم را تغییر دهید یا رنگ‌ها را سفارشی کنید (با تشخیص خودکار کنتراست تیره/روشن)</p>
+											<h2>۶. پالت‌های رنگی و تم‌های آماده (Presets)</h2>
+											<p>با یک کلیک استایل کلی فرم را تغییر دهید یا رنگ‌ها را سفارشی کنید (با تشخیص خودکار کنتراست تیره/روشن)</p>
 										</div>
 									</div>
 									<div style="display:flex;align-items:center;gap:10px;">
@@ -1281,6 +1261,41 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							}
 						});
 
+						var studioLayoutLabels = {
+							card: 'چیدمان: کارت تکی',
+							split_right: 'چیدمان: دوتایی (فرم راست)',
+							split_left: 'چیدمان: دوتایی (فرم چپ)'
+						};
+						var studioModalLabels = {
+							center: 'پاپ‌آپ: وسط صفحه',
+							drawer_left: 'پاپ‌آپ: کشویی چپ',
+							drawer_right: 'پاپ‌آپ: کشویی راست',
+							bottom_sheet: 'پاپ‌آپ: شیت پایین'
+						};
+						function safeCssUrl(rawUrl) {
+							var clean = String(rawUrl || '').trim();
+							if (!clean || /^(?:javascript|data|vbscript):/i.test(clean)) {
+								return '';
+							}
+							return clean.replace(/["'()\r\n\\]/g, '');
+						}
+						function syncStudioHeaderAndPresets(formLayout, modalStyle, isGlass, primary, bg, radius) {
+							$('#ashna-studio-pill-layout').text(studioLayoutLabels[formLayout] || studioLayoutLabels.card);
+							$('#ashna-studio-pill-modal').text(studioModalLabels[modalStyle] || studioModalLabels.center);
+							$('#ashna-studio-pill-fx')
+								.toggleClass('is-green', !!isGlass)
+								.toggleClass('is-muted', !isGlass)
+								.text(isGlass ? 'افکت شیشه‌ای: فعال' : 'افکت شیشه‌ای: خاموش');
+							$('.ashna-preset-btn').each(function () {
+								var $p = $(this);
+								var isMatch =
+									($p.attr('data-primary') || '').toLowerCase() === String(primary || '').toLowerCase() &&
+									($p.attr('data-bg') || '').toLowerCase() === String(bg || '').toLowerCase() &&
+									String($p.attr('data-radius') || '') === String(Math.round(radius));
+								$p.toggleClass('is-active', isMatch).attr('aria-pressed', isMatch ? 'true' : 'false');
+							});
+						}
+
 						function parseHexRgb(hex){
 							var c = String(hex || '#ffffff').replace('#','').trim();
 							if(c.length === 3){ c = c[0]+c[0]+c[1]+c[1]+c[2]+c[2]; }
@@ -1432,13 +1447,13 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							var blurPx = parseFloat($('#backdrop_blur').val() || 16);
 							var cardShadow = $('#card_shadow').val() || 'medium';
 							var cardBorder = $('#card_border_style').val() || 'subtle';
+							var cardGlowColor = $('#card_glow_color').val() || primary;
 							var cardPadding = parseFloat($('#card_padding').val() || 32);
-							var bgPattern = $('input[name="ashna[bg_pattern]"]:checked').val() || 'none';
-							var canvasBgStyle = $('#canvas_bg_style').val() || 'mesh_light';
-							var canvasBgColor = $('#canvas_bg_color').val() || '#f1f5f9';
-							var canvasBgImg = ($('#canvas_bg_image').val() || '').trim();
+							var canvasBgStyle = $('#canvas_bg_style').val() || 'mesh_dark';
+							var canvasBgColor = $('#canvas_bg_color').val() || '#0f172a';
+							var canvasBgImg = safeCssUrl($('#canvas_bg_image').val());
 							var splitBgColor = $('#split_bg_color').val() || '#1e3a8a';
-							var splitImgUrl = ($('#split_image_url').val() || '').trim();
+							var splitImgUrl = safeCssUrl($('#split_image_url').val());
 							var splitBadge = $('#split_badge_text').val() || '';
 							var splitTitle = $('#split_title').val() || '';
 							var splitSub = $('#split_subtitle').val() || '';
@@ -1487,7 +1502,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 							// 4. Smart Automatic Dark/Light Theme & Image Contrast Detection
 							var cardLum = hexLuminance(bg);
-							var canvasLum = 0.14;
+							var canvasLum = 0.08;
 							if (canvasBgStyle === 'mesh_dark') {
 								canvasLum = 0.08;
 							} else if (canvasBgStyle === 'solid') {
@@ -1500,10 +1515,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 									sampleImageLuminance(canvasBgImg, function(){ syncStudioCat2(); });
 								}
 							} else if (canvasBgStyle === 'brand_gradient') {
-								canvasLum = 0.22;
+								canvasLum = 0.85;
 							} else {
-								// Default rich dark slate studio backdrop in Page mode too (as requested)
-								canvasLum = 0.14;
+								canvasLum = (hexLuminance(canvasBgColor) * 0.65) + 0.30;
 							}
 
 							var alpha = isGlass ? Math.max(0.15, Math.min(1, cardOpacity / 100)) : 1;
@@ -1512,26 +1526,23 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							// Card surface is dark when card_bg_color itself is dark (cardLum < 0.48) OR when glass opacity is low enough that effectiveFormLum < 0.48
 							var isDarkFormSurface = (cardLum < 0.48) || (isGlass && effectiveFormLum < 0.48);
 
-							// Automatically transition text color between white (#f8fafc) and dark (#111827) unless user is manually dragging #text_color right now
+							// Compute adaptive text/input colors for Live Preview surface without overwriting saved light/dark form pickers
+							var savedText = text;
+							var savedInputBg = inputBg;
+							var savedInputBorder = inputBorder;
 							if (triggeredById !== 'text_color') {
 								var targetTextColor = isDarkFormSurface ? '#f8fafc' : '#111827';
-								if (text.toLowerCase() !== targetTextColor) {
+								var curTextLum = hexLuminance(text);
+								if ((isDarkFormSurface && curTextLum < 0.5) || (!isDarkFormSurface && curTextLum > 0.72)) {
 									text = targetTextColor;
-									$('#text_color').val(targetTextColor);
-									$('#text_color_hex').text(targetTextColor);
 								}
-								// Also adapt input background/border for dark vs light surface if not manually editing input colors right now
 								if (triggeredById !== 'input_bg_color' && triggeredById !== 'input_border_color') {
-									if (isDarkFormSurface && hexLuminance(inputBg) > 0.7) {
+									if (isDarkFormSurface && hexLuminance(inputBg) > 0.5) {
 										inputBg = '#1e293b';
 										inputBorder = '#475569';
-										$('#input_bg_color').val(inputBg);
-										$('#input_border_color').val(inputBorder);
-									} else if (!isDarkFormSurface && inputBg.toLowerCase() === '#1e293b') {
+									} else if (!isDarkFormSurface && hexLuminance(inputBg) < 0.45) {
 										inputBg = '#f8fafc';
 										inputBorder = '#d1d5db';
-										$('#input_bg_color').val(inputBg);
-										$('#input_border_color').val(inputBorder);
 									}
 								}
 							}
@@ -1563,7 +1574,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							$('#primary_color_hex').text(primary);
 							$('#secondary_color_hex').text(secondary);
 							$('#card_bg_color_hex').text(bg);
-							$('#text_color_hex').text(text);
+							$('#card_glow_color_hex').text(cardGlowColor);
+							$('#text_color_hex').text(savedText);
 							$('#split_bg_color_hex').text(splitBgColor);
 							$('#canvas_bg_color_hex').text(canvasBgColor);
 							$('#radius_val_label').text(radius + 'px');
@@ -1574,8 +1586,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							$('#subtitle_size_val_label').text(subSize + 'px');
 							$('#btn_size_val_label').text(btnSize + 'px');
 							$('#input_height_val_label').text(inputHeight + 'px');
-							$('#input_bg_color_hex').text(inputBg);
-							$('#input_border_color_hex').text(inputBorder);
+							$('#input_bg_color_hex').text(savedInputBg);
+							$('#input_border_color_hex').text(savedInputBorder);
 							$('#digit_size_val_label').text(digitSize + 'px');
 							$('#digit_gap_val_label').text(digitGap + 'px');
 
@@ -1599,7 +1611,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 									display: 'flex',
 									backgroundColor: splitBgColor,
 									backgroundImage: splitImgUrl
-										? 'linear-gradient(135deg, rgba(15,23,42,0.72), rgba(30,58,138,0.78)), url(' + splitImgUrl + ')'
+										? 'linear-gradient(135deg, rgba(15,23,42,0.72), rgba(30,58,138,0.78)), url("' + splitImgUrl + '")'
 										: 'radial-gradient(circle at top left, rgba(255,255,255,0.16), transparent 65%)'
 								});
 								$('#ashna-prev-split-badge').text(splitBadge).toggle(!!splitBadge);
@@ -1618,6 +1630,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							}
 
 							if (isGlass) { $('#ashna-glassmorphism-controls').stop(true, true).slideDown(240, ease80); } else { $('#ashna-glassmorphism-controls').stop(true, true).slideUp(240, ease80); }
+							if (cardShadow === 'glow' || cardBorder === 'glow') { $('#ashna-card-glow-color-wrap').stop(true, true).slideDown(200, ease80); } else { $('#ashna-card-glow-color-wrap').stop(true, true).slideUp(200, ease80); }
 							$('#ashna-secondary-color-wrap').css('opacity', btnBgMode === 'gradient' ? '1' : '0.65');
 
 							// Show vibrant ambient orbs behind card so Glassmorphism backdrop-filter blur is unmistakably visible
@@ -1625,31 +1638,20 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							$('#ashna-prev-glass-orbs .orb-1').css('background', primary);
 							$('#ashna-prev-glass-orbs .orb-2').css('background', secondary);
 
-							// Rich Dark Slate Backdrop in both Page View (نمای صفحه ورود) and Modal View so frosted/light cards pop with high contrast
+							syncStudioHeaderAndPresets(formLayout, modalStyle, isGlass, primary, bg, radius);
+
+							// Backdrop matched 1:1 with Ashna_Frontend::render_standalone_canvas()
 							var canvasBgCss = '';
 							if (canvasBgStyle === 'mesh_dark') {
-								canvasBgCss = 'radial-gradient(circle at top right, #1e1b4b 0%, #0f172a 60%, #020617 100%)';
+								canvasBgCss = 'radial-gradient(circle at top right, #1e1b4b 0%, #0f172a 58%, #020617 100%)';
 							} else if (canvasBgStyle === 'brand_gradient') {
-								canvasBgCss = 'linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #090d16 100%)';
+								canvasBgCss = 'radial-gradient(circle at top right, ' + primary + '28 0%, #f8fafc 58%, ' + secondary + '1a 100%)';
 							} else if (canvasBgStyle === 'custom_image' && canvasBgImg) {
-								canvasBgCss = 'linear-gradient(rgba(15,23,42,0.58), rgba(15,23,42,0.68)), url(' + canvasBgImg + ') center/cover no-repeat';
+								canvasBgCss = 'linear-gradient(rgba(15,23,42,0.45), rgba(15,23,42,0.45)), url("' + canvasBgImg + '") center/cover no-repeat';
 							} else if (canvasBgStyle === 'solid') {
-								canvasBgCss = (canvasBgColor.toLowerCase() === '#f1f5f9') ? '#1e293b' : canvasBgColor;
+								canvasBgCss = canvasBgColor;
 							} else {
-								canvasBgCss = 'radial-gradient(circle at top right, #334155 0%, #1e293b 52%, #0f172a 100%)';
-							}
-							var patternLayer = 'radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px), ', patternSize = '18px 18px, auto';
-							if (bgPattern === 'dots') {
-								patternLayer = 'radial-gradient(rgba(129, 140, 248, 0.32) 1.35px, transparent 1.35px), ';
-								patternSize = '18px 18px, auto';
-							} else if (bgPattern === 'grid') {
-								patternLayer = 'linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px), ';
-								patternSize = '22px 22px, 22px 22px, auto';
-							} else if (bgPattern === 'waves') {
-								patternLayer = 'repeating-radial-gradient(circle at 0 0, transparent 0, rgba(99, 102, 241, 0.12) 12px, transparent 24px), ';
-							} else if (bgPattern === 'geometric') {
-								patternLayer = 'linear-gradient(30deg, rgba(99, 102, 241, 0.12) 12%, transparent 12.5%, transparent 87%, rgba(99, 102, 241, 0.12) 87.5%), ';
-								patternSize = '28px 48px, auto';
+								canvasBgCss = 'radial-gradient(circle at top right, #e0e7ff 0%, #f8fafc 55%, ' + canvasBgColor + ' 100%)';
 							}
 
 							var alignFlex = cardPosition === 'right' ? 'flex-start' : cardPosition === 'left' ? 'flex-end' : 'center';
@@ -1663,8 +1665,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 							$canvas.css({
 								alignItems: alignFlex,
-								background: patternLayer + canvasBgCss,
-								backgroundSize: patternSize
+								background: canvasBgCss,
+								backgroundSize: 'auto'
 							});
 
 							$viewport.toggleClass('is-scaled-split', showSplitBanner);
@@ -1674,11 +1676,11 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							if (cardShadow === 'none') shadowCss = 'none';
 							else if (cardShadow === 'soft') shadowCss = '0 8px 24px -4px rgba(2, 6, 23, 0.25)';
 							else if (cardShadow === 'deep') shadowCss = '0 28px 64px -10px rgba(2, 6, 23, 0.65), 0 12px 28px -6px rgba(2, 6, 23, 0.35)';
-							else if (cardShadow === 'glow') shadowCss = '0 0 38px -2px ' + hexRgba(primary, 55) + ', 0 16px 36px -6px rgba(2, 6, 23, 0.45)';
+							else if (cardShadow === 'glow') shadowCss = '0 0 38px -2px ' + hexRgba(cardGlowColor, 55) + ', 0 16px 36px -6px rgba(2, 6, 23, 0.45)';
 
 							var borderCss = '1px solid rgba(148, 163, 184, 0.28)', borderTopCss = borderCss;
 							if (cardBorder === 'none') { borderCss = 'none'; borderTopCss = 'none'; }
-							else if (cardBorder === 'glow') { borderCss = '1.5px solid ' + hexRgba(primary, 70); borderTopCss = borderCss; }
+							else if (cardBorder === 'glow') { borderCss = '1.5px solid ' + hexRgba(cardGlowColor, 70); borderTopCss = borderCss; }
 							else if (cardBorder === 'top_accent') { borderTopCss = '4px solid ' + primary; }
 
 							// Compute exact corner border-radius & hardware clip-path so backdrop-filter blur NEVER bleeds into 90-degree corners
@@ -1745,7 +1747,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							}
 
 							// 3. Apply Glassmorphism Backdrop Blur directly via native setProperty + clip-path to eliminate corner bleed
-							var effectiveGlassOpacity = isGlass ? Math.min(cardOpacity, 88) : 100;
+							var effectiveGlassOpacity = isGlass ? cardOpacity : 100;
 							var cardBgValue = isGlass ? hexRgba(bg, effectiveGlassOpacity) : bg;
 							var blurValue = isGlass ? ('blur(' + blurPx + 'px) saturate(160%)') : 'none';
 							var previewScaleFactor = isWidePreview ? (showSplitBanner ? 0.88 : 1.0) : (showSplitBanner ? 0.62 : 0.85);
@@ -2119,7 +2121,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 						});
 
 						// Auto-switch Live Preview to Page mode when user changes Form Layout or Card Position
-						$('input[name="ashna[form_layout]"], input[name="ashna[card_position]"], #canvas_bg_style, input[name="ashna[bg_pattern]"]').on('change', function(){
+						$('input[name="ashna[form_layout]"], input[name="ashna[card_position]"], #canvas_bg_style').on('change', function(){
 							currentPreviewMode = 'page';
 							$('.ashna-prev-mode-btn').removeClass('active');
 							$('.ashna-prev-mode-btn[data-mode="page"]').addClass('active');
@@ -2156,14 +2158,14 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							}
 						});
 
-						// When user adjusts Glassmorphism blur or opacity slider, auto-Lower opacity slightly if it was 100% so blur is immediately visible
+						// When user enables or adjusts Glassmorphism blur while opacity is 100%, lower opacity slightly so blur is visible
 						$('#backdrop_blur').on('input change', function(){
 							if (!$('#glassmorphism').is(':checked')) {
 								$('#glassmorphism').prop('checked', true);
 							}
 							var curOp = parseFloat($('#card_bg_opacity').val() || 85);
-							if (curOp > 82) {
-								$('#card_bg_opacity').val(68);
+							if (curOp >= 100) {
+								$('#card_bg_opacity').val(85);
 							}
 							syncStudioCat2();
 						});
@@ -2180,19 +2182,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							});
 						});
 
-						// Preset Theme Buttons Sync
-						$('.ashna-preset-btn').off('click.ashnaPreset').on('click.ashnaPreset', function(){
-							var $btn = $(this);
-							$('#primary_color').val($btn.attr('data-primary'));
-							$('#card_bg_color').val($btn.attr('data-bg'));
-							$('#text_color').val($btn.attr('data-text'));
-							$('#border_radius').val($btn.attr('data-radius'));
-							syncStudioCat2();
-						});
-
 						$('#ashna-tab-appearance_studio').on(
 							'input change',
-							'input:not([name="ashna[modal_style]"]):not([name="ashna[form_layout]"]):not([name="ashna[card_position]"]):not([name="ashna[bg_pattern]"]), select:not(#canvas_bg_style), textarea',
+							'input:not([name="ashna[modal_style]"]):not([name="ashna[form_layout]"]):not([name="ashna[card_position]"]), select:not(#canvas_bg_style), textarea',
 							syncStudioCat2
 						);
 						syncStudioCat2();

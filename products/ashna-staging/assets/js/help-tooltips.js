@@ -42,7 +42,9 @@
     var margin = 12;
     var gap = 8;
     var trigger = btn.getBoundingClientRect();
-    var width = Math.max(180, Math.min(330, window.innerWidth - margin * 2));
+    var textLen = (bubble.textContent || '').trim().length;
+    var targetWidth = textLen > 150 ? 390 : 320;
+    var width = Math.max(200, Math.min(targetWidth, window.innerWidth - margin * 2));
     bubble.style.width = width + 'px';
     bubble.style.setProperty('--ashna-tip-width', width + 'px');
 

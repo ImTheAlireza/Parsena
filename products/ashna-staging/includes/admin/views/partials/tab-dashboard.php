@@ -29,15 +29,24 @@ $strategy_labels = array(
 	'bale_fallback_sms' => 'اول بله ← سپس پیامک',
 	'sms_fallback_bale' => 'اول پیامک ← سپس بله',
 	'bale'              => 'فقط پیام‌رسان بله',
-	'both'              => 'ارسال همزمان (پیامک + بله)',
-	'messenger'         => 'فقط پیام‌رسان‌های ایرانی (راه‌پیام)',
-	'messenger_fallback_sms' => 'اول پیام‌رسان‌های ایرانی ← سپس پیامک',
+	'both'                   => 'ارسال همزمان (پیامک + بله)',
+	'messenger'              => 'فقط زنجیره پیام‌رسان‌ها',
+	'messenger_fallback_sms' => 'اول زنجیره پیام‌رسان‌ها ← سپس پیامک',
+	'intl'                   => 'فقط تلگرام و واتساپ',
+	'intl_fallback_sms'      => 'اول تلگرام/واتساپ ← سپس پیامک',
 );
 $active_strategy_label = isset( $strategy_labels[ $settings['mobile_delivery_channel'] ] )
 	? $strategy_labels[ $settings['mobile_delivery_channel'] ]
 	: $settings['mobile_delivery_channel'];
 
-$step1_done = ( 'sandbox' !== $settings['active_sms_gateway'] ) || ! empty( $settings['bale_api_key'] ) || ! empty( $settings['bale_bot_token'] ) || ! empty( $settings['msgway_api_key'] );
+$step1_done = ( 'sandbox' !== $settings['active_sms_gateway'] )
+	|| ! empty( $settings['bale_api_key'] )
+	|| ! empty( $settings['bale_bot_token'] )
+	|| ! empty( $settings['msgway_api_key'] )
+	|| ! empty( $settings['telegram_enabled'] )
+	|| ! empty( $settings['whatsapp_enabled'] )
+	|| ! empty( $settings['eitaa_enabled'] )
+	|| ! empty( $settings['rubika_enabled'] );
 $step2_done = ! empty( $settings['mobile_delivery_channel'] );
 $step3_done = ! empty( $settings['enable_passkey'] );
 $step4_done = 'none' !== $settings['captcha_type'];
@@ -45,53 +54,58 @@ $step5_done = ! empty( $settings['wc_replace_myaccount'] ) || ! empty( $settings
 
 $checklist_steps = array(
 	array(
-		'done'        => $step1_done,
-		'title'       => '۱. اتصال درگاه پیامک یا پیام‌رسان بله',
-		'desc'        => $step1_done
+		'done'          => $step1_done,
+		'title'         => '۱. اتصال درگاه پیامک یا پیام‌رسان بله',
+		'desc'          => $step1_done
 			? sprintf( 'درگاه «%s» متصل و آماده ارسال کد به کاربران است.', $active_gw_title )
 			: 'درگاه فعلی روی حالت آزمایشی (Sandbox) است؛ کلید API اپراتور پیامک یا سفیر بله را وارد کنید.',
-		'status_text' => $step1_done ? 'متصل و فعال' : 'در انتظار اتصال',
-		'btn_text'    => 'تنظیم درگاه پیامک',
-		'target_tab'  => 'sms_gateways',
-		'tip'         => true,
+		'status_text'   => $step1_done ? 'متصل و فعال' : 'در انتظار اتصال',
+		'btn_text'      => 'تنظیم درگاه پیامک',
+		'target_tab'    => 'sms_gateways',
+		'target_anchor' => 'ashna-tab-sms_gateways',
+		'tip'           => true,
 	),
 	array(
-		'done'        => $step2_done,
-		'title'       => '۲. انتخاب مسیر ارسال کد و عضویت خودکار',
-		'desc'        => sprintf( 'استراتژی فعلی: «%s» با کد %d رقمی.', $active_strategy_label, (int) $settings['otp_length'] ),
-		'status_text' => 'پیکربندی شده',
-		'btn_text'    => 'سناریوی ورود',
-		'target_tab'  => 'auth_flow',
+		'done'          => $step2_done,
+		'title'         => '۲. انتخاب مسیر ارسال کد و عضویت خودکار',
+		'desc'          => sprintf( 'استراتژی فعلی: «%s» با کد %d رقمی.', $active_strategy_label, (int) $settings['otp_length'] ),
+		'status_text'   => 'پیکربندی شده',
+		'btn_text'      => 'سناریوی ورود',
+		'target_tab'    => 'auth_flow',
+		'target_anchor' => 'ashna-mobile-strategy-card',
 	),
 	array(
-		'done'        => $step3_done,
-		'title'       => '۳. فعال‌سازی ورود بیومتریک بدون رمز (Passkey)',
-		'desc'        => $step3_done
+		'done'          => $step3_done,
+		'title'         => '۳. فعال‌سازی ورود بیومتریک بدون رمز (Passkey)',
+		'desc'          => $step3_done
 			? 'ورود سریع با اثر انگشت و تشخیص چهره (FaceID / TouchID) برای مشتریان فعال است.'
 			: 'با فعال‌سازی Passkey، کاربران در مراجعات بعدی بدون نیاز به پیامک با اثر انگشت وارد می‌شوند.',
-		'status_text' => $step3_done ? 'فعال شده' : 'پیشنهادی',
-		'btn_text'    => 'تنظیم Passkey',
-		'target_tab'  => 'auth_flow',
+		'status_text'   => $step3_done ? 'فعال شده' : 'پیشنهادی',
+		'btn_text'      => 'تنظیم Passkey',
+		'target_tab'    => 'auth_flow',
+		'target_anchor' => 'ashna-passkey-card',
 	),
 	array(
-		'done'        => $step4_done,
-		'title'       => '۴. ایمن‌سازی فرم در برابر ربات‌ها (کپچا و فایروال)',
-		'desc'        => $step4_done
+		'done'          => $step4_done,
+		'title'         => '۴. ایمن‌سازی فرم در برابر ربات‌ها (کپچا و فایروال)',
+		'desc'          => $step4_done
 			? sprintf( 'سپر امنیتی «%s» به همراه محدودیت %d درخواست در ساعت فعال است.', $active_captcha_label, (int) $settings['max_requests_per_hour'] )
 			: 'برای جلوگیری از ارسال پیامک‌های جعلی، آرکپچا یا کپچای ریاضی را فعال نمایید.',
-		'status_text' => $step4_done ? 'محافظت فعال' : 'پیشنهاد امنیتی',
-		'btn_text'    => 'امنیت و فایروال',
-		'target_tab'  => 'security_firewall',
+		'status_text'   => $step4_done ? 'محافظت فعال' : 'پیشنهاد امنیتی',
+		'btn_text'      => 'امنیت و فایروال',
+		'target_tab'    => 'security_firewall',
+		'target_anchor' => ( 'none' === $settings['captcha_type'] ) ? 'ashna-captcha-card' : 'ashna-rate-limit-card',
 	),
 	array(
-		'done'        => $step5_done,
-		'title'       => '۵. نمایش فرم ورود در سایت (ووکامرس / المنتور / شورت‌کد)',
-		'desc'        => 'جایگزینی خودکار فرم حساب کاربری ووکامرس، ویجت اختصاصی المنتور یا شورت‌کد [ashna_otp_login].',
-		'status_text' => $step5_done ? 'متصل به سایت' : 'آماده جایگذاری',
-		'btn_text'    => 'ووکامرس و المنتور',
-		'target_tab'  => 'woocommerce',
-		'shortcode'   => '[ashna_otp_login]',
-		'tip'         => true,
+		'done'          => $step5_done,
+		'title'         => '۵. نمایش فرم ورود در سایت (ووکامرس / المنتور / شورت‌کد)',
+		'desc'          => 'جایگزینی خودکار فرم حساب کاربری ووکامرس، ویجت اختصاصی المنتور یا شورت‌کد [ashna_otp_login].',
+		'status_text'   => $step5_done ? 'متصل به سایت' : 'آماده جایگذاری',
+		'btn_text'      => 'ووکامرس و المنتور',
+		'target_tab'    => 'woocommerce',
+		'target_anchor' => 'ashna-wc-core-card',
+		'shortcode'     => '[ashna_otp_login]',
+		'tip'           => true,
 	),
 );
 
@@ -116,6 +130,10 @@ foreach ( $checklist_steps as $c_step ) {
 }
 $checklist_total   = count( $checklist_steps );
 $checklist_percent = (int) round( ( $checklist_completed / $checklist_total ) * 100 );
+
+$ashna_migration_callout = class_exists( 'Ashna_Migrator' )
+	? Ashna_Migrator::get_dashboard_callout_context()
+	: array( 'show' => false );
 ?>
 				<section class="ashna-panel active" id="ashna-tab-dashboard">
 					<!-- Compact SaaS Page Header -->
@@ -141,12 +159,42 @@ $checklist_percent = (int) round( ( $checklist_completed / $checklist_total ) * 
 									<span><?php echo esc_html( sprintf( 'تکمیل راه‌اندازی: %d از %d', $checklist_completed, $checklist_total ) ); ?></span>
 								<?php endif; ?>
 							</span>
-							<button type="button" class="ashna-jump-tab ashna-dash-quick-btn" data-target-tab="tools_backup">
+							<button type="button" class="ashna-jump-tab ashna-dash-quick-btn" data-target-tab="tools_backup" data-ashna-jump-target="ashna_test_recipient">
 								<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
 								<span>تست ارسال</span>
 							</button>
 						</div>
 					</header>
+
+					<?php if ( ! empty( $ashna_migration_callout['show'] ) ) : ?>
+						<div class="ashna-dash-migration-callout <?php echo ! empty( $ashna_migration_callout['has_legacy'] ) ? 'is-legacy-found' : ''; ?>" id="ashna-dash-migration-callout" role="region" aria-label="ویزارد مهاجرت کاربران قدیمی">
+							<div class="ashna-dash-migration-main">
+								<span class="ashna-dash-migration-icon" aria-hidden="true">
+									<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="m22 11-3 3-3-3"/></svg>
+								</span>
+								<div class="ashna-dash-migration-copy">
+									<div class="ashna-dash-migration-title-row">
+										<strong><?php echo esc_html( $ashna_migration_callout['headline'] ); ?></strong>
+										<?php if ( ! empty( $ashna_migration_callout['has_legacy'] ) ) : ?>
+											<span class="ashna-pill is-ok">شناسایی خودکار</span>
+										<?php else : ?>
+											<span class="ashna-pill is-info">مهاجرت یک‌کلیکی</span>
+										<?php endif; ?>
+									</div>
+									<p><?php echo esc_html( $ashna_migration_callout['description'] ); ?></p>
+								</div>
+							</div>
+							<div class="ashna-dash-migration-actions">
+								<button type="button" class="ashna-btn-save ashna-dash-migration-go" data-ashna-jump-tab="tools_backup" data-ashna-jump-target="ashna-tools-migration-card">
+									<span>شروع ویزارد مهاجرت</span>
+									<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+								</button>
+								<button type="button" class="ashna-btn-secondary ashna-dash-migration-dismiss" id="ashna-dash-migration-dismiss">
+									دیگر نشان نده
+								</button>
+							</div>
+						</div>
+					<?php endif; ?>
 
 					<!-- Row 1: Performance KPIs (Primary Above-the-Fold Row) -->
 					<div class="ashna-dc">
@@ -465,7 +513,7 @@ $checklist_percent = (int) round( ( $checklist_completed / $checklist_total ) * 
 											<span class="ashna-pill <?php echo ! empty( $c_step['done'] ) ? 'is-ok' : 'is-warn'; ?>">
 												<?php echo esc_html( $c_step['status_text'] ); ?>
 											</span>
-											<button type="button" class="ashna-checklist-jump ashna-jump-tab" data-target-tab="<?php echo esc_attr( $c_step['target_tab'] ); ?>">
+											<button type="button" class="ashna-checklist-jump ashna-jump-tab" data-target-tab="<?php echo esc_attr( $c_step['target_tab'] ); ?>"<?php echo ! empty( $c_step['target_anchor'] ) ? ' data-ashna-jump-target="' . esc_attr( $c_step['target_anchor'] ) . '"' : ''; ?>>
 												<span><?php echo esc_html( $c_step['btn_text'] ); ?></span>
 												<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
 											</button>

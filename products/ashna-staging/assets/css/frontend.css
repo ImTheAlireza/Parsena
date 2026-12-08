@@ -74,42 +74,26 @@
 }
 
 /* Category 2: Card Elevation (Shadows), Borders, Padding & Glassmorphism */
+.ashna-otp-stage {
+	width: 100%;
+	padding: clamp(24px, 4.5vw, 52px) 18px;
+	border-radius: var(--ashna-stage-radius, 22px);
+	box-sizing: border-box;
+	overflow: hidden;
+	margin: 16px auto;
+	direction: rtl;
+}
+
+.ashna-otp-stage > .ashna-otp-wrapper {
+	margin-top: 0 !important;
+	margin-bottom: 0 !important;
+}
+
 .ashna-otp-wrapper {
 	position: relative;
 }
 
-.ashna-frontend-glass-orbs {
-	position: absolute;
-	inset: -18px;
-	pointer-events: none;
-	z-index: 0;
-	overflow: visible;
-}
-
-.ashna-fe-orb {
-	position: absolute;
-	border-radius: 50%;
-	filter: blur(8px);
-	opacity: 0.72;
-}
-
-.ashna-fe-orb.is-1 {
-	width: 140px;
-	height: 140px;
-	background: var(--ashna-primary);
-	top: -12px;
-	right: -12px;
-}
-
-.ashna-fe-orb.is-2 {
-	width: 125px;
-	height: 125px;
-	background: var(--ashna-secondary);
-	bottom: -12px;
-	left: -12px;
-}
-
-.ashna-otp-card {
+.ashna-otp-wrapper .ashna-otp-card {
 	position: relative;
 	z-index: 1;
 	background: var(--ashna-bg);
@@ -170,19 +154,19 @@
 .ashna-otp-wrapper.ashna-border-none .ashna-otp-card,
 .ashna-otp-wrapper.ashna-layout-split_right.ashna-border-none,
 .ashna-otp-wrapper.ashna-layout-split_left.ashna-border-none {
-	border: none;
+	border: none !important;
 }
 
 .ashna-otp-wrapper.ashna-border-top_accent .ashna-otp-card,
 .ashna-otp-wrapper.ashna-layout-split_right.ashna-border-top_accent,
 .ashna-otp-wrapper.ashna-layout-split_left.ashna-border-top_accent {
-	border-top: 4px solid var(--ashna-primary);
+	border-top: 4px solid var(--ashna-primary) !important;
 }
 
 .ashna-otp-wrapper.ashna-border-glow .ashna-otp-card,
 .ashna-otp-wrapper.ashna-layout-split_right.ashna-border-glow,
 .ashna-otp-wrapper.ashna-layout-split_left.ashna-border-glow {
-	border: 1.5px solid var(--ashna-glow-border);
+	border: 1.5px solid var(--ashna-glow-border) !important;
 }
 
 .ashna-otp-side-banner {
@@ -359,6 +343,24 @@
 	color: #1e40af;
 }
 
+.ashna-otp-alert.is-warning {
+	background-color: #fffbeb;
+	border: 1px solid #fcd34d;
+	color: #92400e;
+}
+
+.ashna-theme-dark .ashna-otp-alert.is-warning {
+	background-color: rgba(245, 158, 11, 0.14);
+	border-color: rgba(251, 191, 36, 0.42);
+	color: #fde68a;
+}
+
+.ashna-theme-dark .ashna-otp-alert.is-info {
+	background-color: rgba(59, 130, 246, 0.16);
+	border-color: rgba(96, 165, 250, 0.36);
+	color: #bfdbfe;
+}
+
 .ashna-field-group {
 	margin-bottom: 18px;
 }
@@ -388,6 +390,98 @@
 	border-radius: 6px;
 	background: rgba(148, 163, 184, 0.14);
 	color: var(--ashna-text);
+	transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.ashna-input-addon.is-flag.is-intl {
+	background: rgba(59, 130, 246, 0.14);
+	color: #1d4ed8;
+}
+
+.ashna-theme-dark .ashna-input-addon.is-flag.is-intl {
+	background: rgba(56, 189, 248, 0.18);
+	color: #bae6fd;
+}
+
+.ashna-smart-route-banner {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	margin: -8px 0 16px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	font-size: 12.5px;
+	line-height: 1.65;
+	border: 1px solid rgba(59, 130, 246, 0.26);
+	background: rgba(59, 130, 246, 0.08);
+	color: #1e40af;
+}
+
+.ashna-smart-route-banner[hidden],
+.ashna-smart-revert-btn[hidden],
+.ashna-alt-delivery-row[hidden],
+.ashna-alt-delivery-btn[hidden] {
+	display: none !important;
+}
+
+.ashna-smart-route-banner.is-warn {
+	border-color: rgba(245, 158, 11, 0.42);
+	background: rgba(245, 158, 11, 0.1);
+	color: #92400e;
+}
+
+.ashna-theme-dark .ashna-smart-route-banner {
+	border-color: rgba(96, 165, 250, 0.34);
+	background: rgba(30, 58, 138, 0.3);
+	color: #bfdbfe;
+}
+
+.ashna-theme-dark .ashna-smart-route-banner.is-warn {
+	border-color: rgba(251, 191, 36, 0.42);
+	background: rgba(245, 158, 11, 0.14);
+	color: #fde68a;
+}
+
+.ashna-smart-route-icon {
+	flex: 0 0 auto;
+	margin-top: 2px;
+	display: inline-flex;
+}
+
+.ashna-smart-route-body {
+	flex: 1 1 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.ashna-smart-revert-btn {
+	align-self: flex-start;
+	font-size: 12px !important;
+}
+
+.ashna-alt-delivery-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px 12px;
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px dashed rgba(148, 163, 184, 0.3);
+	font-size: 12.5px;
+	color: var(--ashna-muted, #64748b);
+}
+
+.ashna-alt-delivery-actions {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.ashna-alt-delivery-btn {
+	font-size: 12.5px !important;
 }
 
 .ashna-label {
@@ -407,7 +501,9 @@
 	font-weight: 400;
 }
 
-.ashna-otp-wrapper input.ashna-input {
+.ashna-otp-wrapper input.ashna-input,
+.ashna-otp-wrapper select.ashna-input,
+.ashna-otp-wrapper textarea.ashna-input {
 	width: 100% !important;
 	height: var(--ashna-input-h, 48px) !important;
 	padding: 0 16px !important;
@@ -421,8 +517,23 @@
 	color: #0f172a !important;
 	transition: all 0.2s ease;
 	outline: none !important;
+	outline-offset: 0 !important;
 	text-align: right !important;
-	box-shadow: none;
+	box-shadow: none !important;
+}
+
+.ashna-otp-wrapper input.ashna-input,
+.ashna-otp-wrapper textarea.ashna-input {
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.ashna-otp-wrapper textarea.ashna-input {
+	height: auto !important;
+	min-height: 92px !important;
+	padding: 12px 16px !important;
+	line-height: 1.7 !important;
+	resize: vertical;
 }
 
 .ashna-otp-wrapper.ashna-addon-icon input.ashna-identifier-input {
@@ -434,12 +545,16 @@
 }
 
 /* Category 3: Input Field Styles (outlined, underlined, soft_pill) */
-.ashna-otp-wrapper.ashna-input-style-outlined input.ashna-input {
+.ashna-otp-wrapper.ashna-input-style-outlined input.ashna-input,
+.ashna-otp-wrapper.ashna-input-style-outlined select.ashna-input,
+.ashna-otp-wrapper.ashna-input-style-outlined textarea.ashna-input {
 	background-color: transparent !important;
 	color: var(--ashna-text) !important;
 }
 
-.ashna-otp-wrapper.ashna-input-style-underlined input.ashna-input {
+.ashna-otp-wrapper.ashna-input-style-underlined input.ashna-input,
+.ashna-otp-wrapper.ashna-input-style-underlined select.ashna-input,
+.ashna-otp-wrapper.ashna-input-style-underlined textarea.ashna-input {
 	background-color: transparent !important;
 	border: none !important;
 	border-bottom: 2.5px solid var(--ashna-border) !important;
@@ -448,24 +563,29 @@
 	color: var(--ashna-text) !important;
 }
 
-.ashna-otp-wrapper.ashna-input-style-underlined input.ashna-input:focus {
+.ashna-otp-wrapper.ashna-input-style-underlined input.ashna-input:focus,
+.ashna-otp-wrapper.ashna-input-style-underlined select.ashna-input:focus,
+.ashna-otp-wrapper.ashna-input-style-underlined textarea.ashna-input:focus {
 	background-color: transparent !important;
 	border-bottom-color: var(--ashna-primary) !important;
 	box-shadow: none !important;
 }
 
 .ashna-otp-wrapper.ashna-input-style-soft_pill input.ashna-input,
+.ashna-otp-wrapper.ashna-input-style-soft_pill select.ashna-input,
 .ashna-otp-wrapper.ashna-input-style-soft_pill .ashna-btn {
 	border-radius: 99px !important;
 }
 
 /* Right-aligned RTL placeholders so Persian text & punctuation render properly on the right */
-.ashna-otp-wrapper input.ashna-input:placeholder-shown {
+.ashna-otp-wrapper input.ashna-input:placeholder-shown,
+.ashna-otp-wrapper textarea.ashna-input:placeholder-shown {
 	direction: rtl !important;
 	text-align: right !important;
 }
 
-.ashna-otp-wrapper input.ashna-input::placeholder {
+.ashna-otp-wrapper input.ashna-input::placeholder,
+.ashna-otp-wrapper textarea.ashna-input::placeholder {
 	font-family: var(--ashna-font) !important;
 	font-size: 13.5px !important;
 	color: #94a3b8 !important;
@@ -474,10 +594,32 @@
 	opacity: 1;
 }
 
-.ashna-otp-wrapper input.ashna-input:focus {
+.ashna-otp-wrapper.ashna-theme-dark input.ashna-input,
+.ashna-otp-wrapper.ashna-theme-dark select.ashna-input,
+.ashna-otp-wrapper.ashna-theme-dark textarea.ashna-input {
+	color: var(--ashna-text, #f8fafc) !important;
+}
+
+.ashna-otp-wrapper.ashna-theme-dark select.ashna-input option {
+	background-color: #0f172a;
+	color: #f8fafc;
+}
+
+.ashna-otp-wrapper input.ashna-input:focus,
+.ashna-otp-wrapper select.ashna-input:focus,
+.ashna-otp-wrapper textarea.ashna-input:focus {
 	background-color: #ffffff !important;
 	border-color: var(--ashna-primary) !important;
 	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+}
+
+.ashna-otp-wrapper.ashna-theme-dark input.ashna-input:focus,
+.ashna-otp-wrapper.ashna-theme-dark select.ashna-input:focus,
+.ashna-otp-wrapper.ashna-theme-dark textarea.ashna-input:focus {
+	background-color: var(--ashna-input-bg, rgba(15, 23, 42, 0.82)) !important;
+	color: var(--ashna-text, #f8fafc) !important;
+	border-color: var(--ashna-primary) !important;
+	box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.24) !important;
 }
 
 .ashna-terms-row {
@@ -493,52 +635,73 @@
 	text-decoration: underline;
 }
 
-.ashna-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-	width: 100%;
-	height: var(--ashna-input-h, 48px);
-	padding: 0 20px;
+.ashna-otp-wrapper .ashna-btn,
+.ashna-otp-wrapper button.ashna-btn,
+.ashna-wc-checkout-banner button.ashna-btn {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	gap: 8px !important;
+	width: 100% !important;
+	height: var(--ashna-input-h, 48px) !important;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 0 20px !important;
 	font-family: var(--ashna-font) !important;
-	font-size: var(--ashna-btn-size, 15px);
-	font-weight: 700;
-	border-radius: calc(var(--ashna-radius) * 0.68);
-	border: none;
-	cursor: pointer;
-	transition: opacity 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
-	text-decoration: none;
+	font-size: var(--ashna-btn-size, 15px) !important;
+	font-weight: 700 !important;
+	line-height: 1.2 !important;
+	border-radius: calc(var(--ashna-radius) * 0.68) !important;
+	border: none !important;
+	cursor: pointer !important;
+	transition: opacity 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease !important;
+	text-decoration: none !important;
+	box-sizing: border-box !important;
 }
 
-.ashna-btn-primary {
-	background: var(--ashna-btn-bg, var(--ashna-primary));
+.ashna-otp-wrapper .ashna-btn-primary,
+.ashna-otp-wrapper button.ashna-btn-primary,
+.ashna-otp-wrapper button.ashna-btn-primary[type="submit"],
+.ashna-otp-wrapper button.ashna-btn-primary:hover,
+.ashna-otp-wrapper button.ashna-btn-primary:focus {
+	background: var(--ashna-btn-bg, var(--ashna-primary)) !important;
+	background-color: var(--ashna-primary) !important;
 	color: #ffffff !important;
-	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+	border: none !important;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14) !important;
 }
 
-.ashna-btn-primary:hover {
-	opacity: 0.93;
+.ashna-otp-wrapper .ashna-btn-primary:hover,
+.ashna-otp-wrapper button.ashna-btn-primary:hover {
+	opacity: 0.93 !important;
 }
 
-.ashna-btn-primary:disabled {
-	opacity: 0.65;
-	cursor: not-allowed;
+.ashna-otp-wrapper .ashna-btn-primary:disabled,
+.ashna-otp-wrapper button.ashna-btn-primary:disabled {
+	opacity: 0.65 !important;
+	cursor: not-allowed !important;
 }
 
-.ashna-btn-outline {
-	background: transparent;
-	border: 1.5px solid var(--ashna-border);
-	color: var(--ashna-text);
+.ashna-otp-wrapper .ashna-btn-outline,
+.ashna-otp-wrapper button.ashna-btn-outline {
+	background: transparent !important;
+	border: 1.5px solid var(--ashna-border) !important;
+	color: var(--ashna-text) !important;
 }
 
+.ashna-wc-checkout-banner .ashna-btn-sm,
+.ashna-wc-checkout-banner button.ashna-btn-sm,
+.ashna-wc-checkout-banner button.ashna-btn-sm:hover,
+.ashna-wc-checkout-banner button.ashna-btn-sm:focus,
 .ashna-btn-sm {
-	width: auto;
-	height: 38px;
-	font-size: 13px;
-	padding: 0 14px;
-	background: var(--ashna-btn-bg, var(--ashna-primary));
-	color: #ffffff;
+	width: auto !important;
+	height: 38px !important;
+	font-size: 13px !important;
+	padding: 0 14px !important;
+	background: var(--ashna-btn-bg, #2563eb) !important;
+	color: #ffffff !important;
+	border: none !important;
+	border-radius: 9px !important;
 }
 
 .ashna-alt-action {
@@ -547,108 +710,135 @@
 }
 
 /* Recipient display bar in Step 2 */
-.ashna-recipient-bar {
+.ashna-otp-wrapper .ashna-recipient-bar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	background-color: #f8fafc;
-	border: 1px solid #e2e8f0;
-	padding: 10px 14px;
-	border-radius: 12px;
-	margin-bottom: 18px;
+	gap: 10px;
+	background: rgba(148, 163, 184, 0.14);
+	border: 1px solid rgba(148, 163, 184, 0.22);
+	padding: 9px 14px;
+	border-radius: calc(var(--ashna-radius) * 0.56);
+	margin-bottom: 16px;
 	font-size: 13px;
+	color: var(--ashna-text);
 }
 
-.ashna-recipient-meta {
+.ashna-otp-wrapper .ashna-recipient-meta {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	min-width: 0;
 }
 
-.ashna-channel-pill {
+.ashna-otp-wrapper .ashna-channel-pill {
 	font-size: 12px;
-	color: #64748b;
+	color: var(--ashna-text);
+	opacity: 0.72;
 	font-weight: 500;
 }
 
-.ashna-recipient-display {
+.ashna-otp-wrapper .ashna-recipient-display {
 	font-weight: 800;
-	color: #0f172a;
-	background: #ffffff;
-	padding: 2px 8px;
-	border-radius: 6px;
-	border: 1px solid #e2e8f0;
+	color: var(--ashna-text);
+	letter-spacing: 0.02em;
 }
 
-.ashna-btn-link {
-	background: none;
-	border: none;
-	padding: 0;
-	color: var(--ashna-primary);
-	font-family: 'Vazirmatn', Tahoma, sans-serif !important;
-	font-size: 13.5px;
-	font-weight: 700;
-	cursor: pointer;
-	text-decoration: none;
+.ashna-otp-wrapper .ashna-btn-link,
+.ashna-otp-wrapper button.ashna-btn-link,
+.ashna-otp-wrapper button.ashna-btn-link[type="button"],
+.ashna-otp-wrapper button.ashna-btn-link:hover,
+.ashna-otp-wrapper button.ashna-btn-link:focus,
+.ashna-sso-phone button.ashna-btn-link {
+	background: transparent !important;
+	background-color: transparent !important;
+	border: none !important;
+	box-shadow: none !important;
+	width: auto !important;
+	padding: 0 !important;
+	color: var(--ashna-primary) !important;
+	font-family: var(--ashna-font, 'Vazirmatn', Tahoma, sans-serif) !important;
+	font-size: 13.5px !important;
+	font-weight: 700 !important;
+	cursor: pointer !important;
+	text-decoration: none !important;
 }
 
-.ashna-btn-link:hover {
-	text-decoration: underline;
+.ashna-otp-wrapper.ashna-theme-dark button.ashna-btn-link {
+	color: #93c5fd !important;
 }
 
-/* Segmented OTP Digit Boxes (Category 4) */
-.ashna-otp-digits {
+.ashna-otp-wrapper .ashna-btn-link:hover,
+.ashna-otp-wrapper button.ashna-btn-link:hover {
+	text-decoration: underline !important;
+}
+
+/* Segmented OTP Digit Boxes (Category 4) — protected with .ashna-otp-wrapper + !important so themes cannot square/override */
+.ashna-otp-wrapper .ashna-otp-digits {
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	gap: var(--ashna-digit-gap, 8px);
 	direction: ltr;
+	width: 100%;
+	max-width: 100%;
 }
 
-.ashna-digit-box {
-	width: var(--ashna-digit-size, 48px);
-	height: calc(var(--ashna-digit-size, 48px) * 1.1);
+.ashna-otp-wrapper input.ashna-digit-box {
+	flex: 0 1 var(--ashna-digit-size, 48px) !important;
+	width: var(--ashna-digit-size, 48px) !important;
+	min-width: 0 !important;
+	height: calc(var(--ashna-digit-size, 48px) * 1.1) !important;
+	min-height: 0 !important;
+	margin: 0 !important;
 	text-align: center !important;
 	font-family: var(--ashna-font) !important;
-	font-size: calc(var(--ashna-digit-size, 48px) * 0.42);
-	font-weight: 700;
-	border: 1.5px solid var(--ashna-border);
-	border-radius: calc(var(--ashna-radius) * 0.65);
-	background-color: var(--ashna-input-bg, #f9fafb);
-	color: var(--ashna-text, #111827);
-	transition: all 0.18s ease;
-	outline: none;
-	padding: 0;
+	font-size: calc(var(--ashna-digit-size, 48px) * 0.42) !important;
+	font-weight: 700 !important;
+	line-height: 1 !important;
+	border: 1.5px solid var(--ashna-border) !important;
+	border-radius: calc(var(--ashna-radius) * 0.52) !important;
+	background: var(--ashna-input-bg, #f9fafb) !important;
+	background-color: var(--ashna-input-bg, #f9fafb) !important;
+	color: var(--ashna-text, #111827) !important;
+	box-shadow: none !important;
+	transition: all 0.18s ease !important;
+	outline: none !important;
+	outline-offset: 0 !important;
+	padding: 0 !important;
+	box-sizing: border-box !important;
+	-webkit-appearance: none !important;
+	appearance: none !important;
 }
 
-.ashna-digit-style-underline .ashna-digit-box {
-	border: none;
-	border-bottom: 2.5px solid var(--ashna-border);
-	border-radius: 0;
-	background: transparent;
-	color: var(--ashna-text);
+.ashna-otp-wrapper.ashna-digit-style-underline input.ashna-digit-box {
+	border: none !important;
+	border-bottom: 2.5px solid var(--ashna-border) !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	color: var(--ashna-text) !important;
 }
 
-.ashna-digit-style-pill .ashna-digit-box {
-	border-radius: 99px;
+.ashna-otp-wrapper.ashna-digit-style-pill input.ashna-digit-box {
+	border-radius: 99px !important;
 }
 
-.ashna-digit-style-separated_glow .ashna-digit-box {
-	border: 1.5px solid var(--ashna-primary);
-	box-shadow: 0 0 12px var(--ashna-glow-shadow, rgba(37, 99, 235, 0.28));
+.ashna-otp-wrapper.ashna-digit-style-separated_glow input.ashna-digit-box {
+	border: 1.5px solid var(--ashna-primary) !important;
+	box-shadow: 0 0 12px color-mix(in srgb, var(--ashna-primary) 28%, transparent) !important;
 }
 
-.ashna-digit-style-connected .ashna-otp-digits {
+.ashna-otp-wrapper.ashna-digit-style-connected .ashna-otp-digits {
 	gap: 0 !important;
-	border: 1.5px solid var(--ashna-border);
-	border-radius: calc(var(--ashna-radius) * 0.65);
-	overflow: hidden;
-	background-color: var(--ashna-input-bg, #f8fafc);
+	border: 1.5px solid var(--ashna-border) !important;
+	border-radius: calc(var(--ashna-radius) * 0.52) !important;
+	overflow: hidden !important;
+	background-color: var(--ashna-input-bg, #f8fafc) !important;
 }
 
-.ashna-digit-style-connected .ashna-digit-box {
-	flex: 1 1 0%;
-	width: auto;
+.ashna-otp-wrapper.ashna-digit-style-connected input.ashna-digit-box {
+	flex: 1 1 0% !important;
+	width: auto !important;
 	border: none !important;
 	border-right: 1px solid var(--ashna-border) !important;
 	border-radius: 0 !important;
@@ -656,29 +846,31 @@
 	box-shadow: none !important;
 }
 
-.ashna-digit-style-connected .ashna-digit-box:last-child {
+.ashna-otp-wrapper.ashna-digit-style-connected input.ashna-digit-box:last-child {
 	border-right: none !important;
 }
 
-.ashna-digit-style-connected .ashna-digit-box:focus {
+.ashna-otp-wrapper.ashna-digit-style-connected input.ashna-digit-box:focus {
 	background-color: rgba(37, 99, 235, 0.1) !important;
 	transform: none !important;
+	box-shadow: none !important;
 }
 
-.ashna-digit-box:focus {
-	background-color: #ffffff;
-	border-color: var(--ashna-primary);
-	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+.ashna-otp-wrapper input.ashna-digit-box:focus {
+	background-color: #ffffff !important;
+	border-color: var(--ashna-primary) !important;
+	box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--ashna-primary) 20%, transparent) !important;
 	transform: translateY(-1px);
+	outline: none !important;
 }
 
-.ashna-theme-dark .ashna-digit-box:focus {
-	background-color: rgba(30, 41, 59, 0.95);
-	color: #f8fafc;
+.ashna-otp-wrapper.ashna-theme-dark input.ashna-digit-box:focus {
+	background-color: rgba(30, 41, 59, 0.95) !important;
+	color: #f8fafc !important;
 }
 
-.ashna-digit-box.is-filled {
-	border-color: var(--ashna-primary);
+.ashna-otp-wrapper input.ashna-digit-box.is-filled {
+	border-color: var(--ashna-primary) !important;
 }
 
 .ashna-otp-digits.ashna-shake {
@@ -717,15 +909,15 @@
 	100% { transform: scale(1); }
 }
 
-.ashna-digit-style-underline .ashna-digit-box:focus {
-	background: transparent;
-	box-shadow: none;
-	border-bottom-color: var(--ashna-primary);
+.ashna-otp-wrapper.ashna-digit-style-underline input.ashna-digit-box:focus {
+	background: transparent !important;
+	box-shadow: none !important;
+	border-bottom-color: var(--ashna-primary) !important;
 }
 
-/* Resend & Countdown Timer Styles (Category 4) */
-.ashna-resend-row {
-	margin-top: 18px;
+/* Resend & Countdown Timer Styles (Category 4 — positioned above submit button like Preview) */
+.ashna-otp-wrapper .ashna-resend-row {
+	margin: 14px 0 16px;
 	text-align: center;
 	font-size: 13px;
 	color: var(--ashna-muted);
@@ -780,12 +972,12 @@
 	transition: stroke-dashoffset 1s linear;
 }
 
-.ashna-timer-minimal_badge .ashna-timer-head,
-.ashna-timer-circular_ring .ashna-timer-head {
+.ashna-otp-wrapper.ashna-timer-minimal_badge .ashna-timer-head,
+.ashna-otp-wrapper.ashna-timer-circular_ring .ashna-timer-head {
 	padding: 6px 14px;
 	border-radius: 99px;
-	background: rgba(37, 99, 235, 0.1);
-	border: 1px solid rgba(37, 99, 235, 0.22);
+	background: color-mix(in srgb, var(--ashna-primary) 11%, transparent);
+	border: 1px solid color-mix(in srgb, var(--ashna-primary) 26%, transparent);
 	color: var(--ashna-text);
 	font-weight: 600;
 }
@@ -1048,6 +1240,144 @@
 	font-size: 14px;
 }
 
+.ashna-wc-checkout-verified-bar[hidden],
+.ashna-wc-inline-gate-modal[hidden] {
+	display: none !important;
+}
+
+.ashna-wc-checkout-verified-bar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 14px;
+	border-radius: 10px;
+	border: 1px solid #a7f3d0;
+	background: #ecfdf5;
+	color: #065f46;
+	font-size: 13.5px;
+	font-weight: 700;
+}
+
+.ashna-wc-verified-pill {
+	width: 22px;
+	height: 22px;
+	border-radius: 999px;
+	background: #10b981;
+	color: #ffffff;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+	font-weight: 800;
+	flex-shrink: 0;
+}
+
+.ashna-wc-phone-verified-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 6px;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: #ecfdf5;
+	border: 1px solid #a7f3d0;
+	color: #047857;
+	font-size: 11.5px;
+	font-weight: 700;
+}
+
+.ashna-wc-inline-gate-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 99999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	font-family: 'Vazirmatn', Tahoma, sans-serif;
+}
+
+.ashna-wc-inline-gate-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(15, 23, 42, 0.62);
+	backdrop-filter: blur(4px);
+}
+
+.ashna-wc-inline-gate-dialog {
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	max-width: 450px;
+	max-height: calc(100vh - 32px);
+	overflow-y: auto;
+	background: #ffffff;
+	border-radius: 16px;
+	border: 1px solid #e2e8f0;
+	box-shadow: 0 24px 60px -18px rgba(15, 23, 42, 0.45);
+	padding: 18px 20px;
+}
+
+.ashna-wc-inline-gate-head {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 14px;
+}
+
+.ashna-wc-inline-gate-head strong {
+	display: block;
+	font-size: 15px;
+	font-weight: 800;
+	color: #0f172a;
+	margin-bottom: 3px;
+}
+
+.ashna-wc-inline-gate-head p {
+	margin: 0;
+	font-size: 12.2px;
+	line-height: 1.6;
+	color: #64748b;
+}
+
+#ashna-wc-inline-gate-modal button.ashna-wc-inline-gate-close {
+	width: 30px !important;
+	height: 30px !important;
+	padding: 0 !important;
+	border-radius: 8px !important;
+	border: 1px solid #e2e8f0 !important;
+	background: #f8fafc !important;
+	color: #475569 !important;
+	font-size: 18px !important;
+	line-height: 1 !important;
+	cursor: pointer !important;
+	flex-shrink: 0;
+}
+
+#ashna-wc-inline-gate-modal button.ashna-wc-inline-gate-close:hover {
+	background: #f1f5f9 !important;
+	color: #0f172a !important;
+}
+
+.ashna-wc-inline-gate-body .ashna-otp-wrapper {
+	margin: 0 !important;
+	max-width: 100% !important;
+	box-shadow: none !important;
+}
+
+@media (max-width: 560px) {
+	.ashna-wc-inline-gate-modal {
+		align-items: flex-end;
+		padding: 0;
+	}
+	.ashna-wc-inline-gate-dialog {
+		border-radius: 18px 18px 0 0;
+		max-width: 100%;
+		padding: 18px 16px 24px;
+	}
+}
+
 .ashna-logged-actions {
 	display: flex;
 	gap: 10px;
@@ -1174,24 +1504,49 @@
 	color: #64748b;
 }
 
-.ashna-btn-register-passkey {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	padding: 9px 16px;
-	border-radius: 10px;
-	background: #047857; /* white text 5.5:1 (WCAG AA); #10b981 was 2.5:1 */
+.ashna-passkey-account-card button.ashna-btn-register-passkey,
+.ashna-passkey-account-card button.ashna-btn-register-passkey:focus,
+.ashna-passkey-account-card button.ashna-btn-register-passkey:active {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	gap: 7px !important;
+	width: auto !important;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 9px 18px !important;
+	border-radius: 10px !important;
+	background: #047857 !important; /* white text 5.5:1 (WCAG AA); #10b981 was 2.5:1 */
+	background-color: #047857 !important;
 	color: #ffffff !important;
-	border: none;
+	border: none !important;
+	box-shadow: 0 4px 12px rgba(4, 120, 87, 0.22) !important;
+	outline: none !important;
+	text-decoration: none !important;
 	font-family: 'Vazirmatn', Tahoma, sans-serif !important;
-	font-size: 13px;
-	font-weight: 700;
-	cursor: pointer;
-	transition: background 0.18s ease;
+	font-size: 13px !important;
+	font-weight: 700 !important;
+	line-height: 1.4 !important;
+	white-space: nowrap !important;
+	cursor: pointer !important;
+	transition: background 0.18s ease, box-shadow 0.18s ease !important;
 }
 
-.ashna-btn-register-passkey:hover {
-	background: #065f46;
+.ashna-passkey-account-card button.ashna-btn-register-passkey svg {
+	flex-shrink: 0 !important;
+	display: block !important;
+}
+
+.ashna-passkey-account-card button.ashna-btn-register-passkey:hover {
+	background: #065f46 !important;
+	background-color: #065f46 !important;
+	color: #ffffff !important;
+	border: none !important;
+}
+
+.ashna-passkey-account-card button.ashna-btn-register-passkey:focus-visible {
+	outline: 2px solid #047857 !important;
+	outline-offset: 2px !important;
 }
 
 .ashna-pk-list {
@@ -1224,16 +1579,23 @@
 	color: #64748b;
 }
 
-.ashna-pk-delete-btn {
-	background: rgba(239, 68, 68, 0.1);
-	color: #ef4444;
-	border: 1px solid rgba(239, 68, 68, 0.25);
-	padding: 4px 12px;
-	border-radius: 7px;
+.ashna-passkey-account-card button.ashna-pk-delete-btn,
+.ashna-passkey-account-card button.ashna-pk-delete-btn:hover,
+.ashna-passkey-account-card button.ashna-pk-delete-btn:focus {
+	width: auto !important;
+	background: rgba(239, 68, 68, 0.1) !important;
+	background-color: rgba(239, 68, 68, 0.1) !important;
+	color: #ef4444 !important;
+	border: 1px solid rgba(239, 68, 68, 0.28) !important;
+	box-shadow: none !important;
+	outline: none !important;
+	padding: 5px 12px !important;
+	border-radius: 7px !important;
 	font-family: 'Vazirmatn', Tahoma, sans-serif !important;
-	font-size: 12px;
-	font-weight: 700;
-	cursor: pointer;
+	font-size: 12px !important;
+	font-weight: 700 !important;
+	line-height: 1.4 !important;
+	cursor: pointer !important;
 }
 
 .ashna-pk-empty {
@@ -1243,13 +1605,18 @@
 }
 
 @media (max-width: 480px) {
-	.ashna-otp-card {
+	.ashna-otp-wrapper .ashna-otp-card {
 		padding: 24px 18px;
 	}
-	.ashna-digit-box {
-		width: 42px;
-		height: 48px;
-		font-size: 18px;
+	.ashna-otp-wrapper input.ashna-digit-box {
+		flex: 0 1 42px !important;
+		width: 42px !important;
+		height: 46px !important;
+		font-size: 18px !important;
+	}
+	.ashna-otp-wrapper.ashna-digit-style-connected input.ashna-digit-box {
+		flex: 1 1 0% !important;
+		width: auto !important;
 	}
 }
 
@@ -1348,6 +1715,8 @@
 
 .ashna-form-notice { margin-top: 12px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.8; }
 .ashna-form-notice-error { background: rgba(220, 38, 38, .08); border: 1px solid rgba(220, 38, 38, .25); color: #b91c1c; }
+.ashna-form-notice-info { margin: 0 0 12px; background: rgba(37, 99, 235, .08); border: 1px solid rgba(37, 99, 235, .24); color: #1d4ed8; }
+.ashna-theme-dark .ashna-form-notice-info { background: rgba(56, 189, 248, .14); border-color: rgba(56, 189, 248, .32); color: #bae6fd; }
 
 /* -------------------------------------------------------------------------
  * "Add your phone" card (post-SSO), deliberately small and dismissible.
@@ -1371,3 +1740,580 @@
 .ashna-sso-phone-msg.is-error { color: #b91c1c; }
 .ashna-sso-phone-msg.is-ok { color: #047857; }
 @media (max-width: 520px) { .ashna-sso-phone { inset-inline: 12px; inset-block-end: 12px; width: auto; } }
+
+/* -------------------------------------------------------------------------
+ * WebOTP Auto-Read Mobile Status Indicator
+ * ---------------------------------------------------------------------- */
+.ashna-otp-wrapper .ashna-webotp-status {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	width: 100%;
+	margin-top: 10px;
+	padding: 6px 12px;
+	border-radius: 999px;
+	border: 1px solid rgba(59, 130, 246, 0.24);
+	background: rgba(59, 130, 246, 0.08);
+	color: var(--ashna-text, #1e293b);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.5;
+	text-align: center;
+}
+.ashna-otp-wrapper .ashna-webotp-status[hidden] {
+	display: none !important;
+}
+.ashna-otp-wrapper .ashna-webotp-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: #3b82f6;
+	flex: 0 0 auto;
+	animation: ashnaWebOtpPulse 1.4s ease-in-out infinite;
+}
+.ashna-otp-wrapper .ashna-webotp-status.is-filled {
+	border-color: rgba(16, 185, 129, 0.36);
+	background: rgba(16, 185, 129, 0.12);
+	color: #047857;
+	font-weight: 600;
+}
+.ashna-otp-wrapper .ashna-webotp-status.is-filled .ashna-webotp-dot {
+	background: #10b981;
+	animation: none;
+}
+.ashna-otp-wrapper.ashna-theme-dark .ashna-webotp-status {
+	border-color: rgba(96, 165, 250, 0.34);
+	background: rgba(30, 58, 138, 0.32);
+	color: #e2e8f0;
+}
+.ashna-otp-wrapper.ashna-theme-dark .ashna-webotp-status.is-filled {
+	border-color: rgba(52, 211, 153, 0.42);
+	background: rgba(6, 78, 59, 0.44);
+	color: #6ee7b7;
+}
+@keyframes ashnaWebOtpPulse {
+	0%, 100% { opacity: 1; transform: scale(1); }
+	50% { opacity: 0.4; transform: scale(0.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.ashna-otp-wrapper .ashna-webotp-dot {
+		animation: none;
+	}
+}
+
+/* -------------------------------------------------------------------------
+ * Step 3: Post-OTP Custom Registration Fields Grid & Controls
+ * ---------------------------------------------------------------------- */
+.ashna-otp-wrapper .ashna-reg-fields-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0 12px;
+}
+.ashna-otp-wrapper .ashna-reg-field.is-width-full {
+	grid-column: 1 / -1;
+}
+.ashna-otp-wrapper .ashna-reg-field.is-width-half {
+	grid-column: span 1;
+}
+.ashna-otp-wrapper .ashna-jalali-picker,
+.ashna-wc-reg-fields .ashna-jalali-picker {
+	position: relative;
+	width: 100%;
+}
+.ashna-otp-wrapper button.ashna-jalali-trigger,
+.ashna-wc-reg-fields button.ashna-jalali-trigger {
+	display: flex !important;
+	align-items: center !important;
+	justify-content: space-between !important;
+	gap: 8px !important;
+	width: 100% !important;
+	height: var(--ashna-input-h, 48px) !important;
+	min-height: 44px !important;
+	padding: 0 14px !important;
+	margin: 0 !important;
+	font-family: var(--ashna-font, 'Vazirmatn', Tahoma, sans-serif) !important;
+	font-size: 13.8px !important;
+	font-weight: 500 !important;
+	line-height: 1.2 !important;
+	text-align: right !important;
+	border: 1.5px solid var(--ashna-border, #d1d5db) !important;
+	border-radius: calc(var(--ashna-radius, 16px) * 0.68) !important;
+	background: var(--ashna-input-bg, #f8fafc) !important;
+	background-color: var(--ashna-input-bg, #f8fafc) !important;
+	color: #94a3b8 !important;
+	cursor: pointer !important;
+	box-shadow: none !important;
+	box-sizing: border-box !important;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, color 0.2s ease !important;
+}
+.ashna-otp-wrapper button.ashna-jalali-trigger.is-has-value,
+.ashna-wc-reg-fields button.ashna-jalali-trigger.is-has-value {
+	color: var(--ashna-text, #0f172a) !important;
+	font-weight: 600 !important;
+}
+.ashna-otp-wrapper.ashna-theme-dark button.ashna-jalali-trigger.is-has-value {
+	color: var(--ashna-text, #f8fafc) !important;
+}
+.ashna-otp-wrapper.ashna-input-style-outlined button.ashna-jalali-trigger {
+	background: transparent !important;
+	background-color: transparent !important;
+}
+.ashna-otp-wrapper.ashna-input-style-underlined button.ashna-jalali-trigger {
+	background: transparent !important;
+	background-color: transparent !important;
+	border: none !important;
+	border-bottom: 2.5px solid var(--ashna-border, #d1d5db) !important;
+	border-radius: 0 !important;
+	padding-right: 4px !important;
+}
+.ashna-otp-wrapper.ashna-input-style-soft_pill button.ashna-jalali-trigger {
+	border-radius: 99px !important;
+}
+.ashna-otp-wrapper button.ashna-jalali-trigger:hover,
+.ashna-otp-wrapper button.ashna-jalali-trigger.is-open,
+.ashna-wc-reg-fields button.ashna-jalali-trigger:hover,
+.ashna-wc-reg-fields button.ashna-jalali-trigger.is-open {
+	border-color: var(--ashna-primary, #2563eb) !important;
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+}
+.ashna-otp-wrapper button.ashna-jalali-trigger:disabled,
+.ashna-wc-reg-fields button.ashna-jalali-trigger:disabled {
+	opacity: 0.68 !important;
+	cursor: not-allowed !important;
+	box-shadow: none !important;
+}
+.ashna-jalali-trigger-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	min-width: 0;
+}
+.ashna-jalali-trigger-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	opacity: 0.72;
+	color: var(--ashna-primary, #2563eb);
+}
+
+/* Floating Ashna Jalali Date Picker Popover Modal */
+.ashna-jalali-popover {
+	position: fixed;
+	z-index: 9999999;
+	box-sizing: border-box;
+	padding: 14px;
+	border-radius: min(18px, calc(var(--ashna-radius, 16px) + 2px));
+	background: #ffffff;
+	color: #0f172a;
+	border: 1px solid rgba(148, 163, 184, 0.28);
+	box-shadow: 0 24px 56px -14px rgba(15, 23, 42, 0.26), 0 8px 20px -6px rgba(15, 23, 42, 0.1);
+	font-family: var(--ashna-font, 'Vazirmatn', Tahoma, sans-serif);
+	direction: rtl;
+	opacity: 0;
+	transform: translateY(6px) scale(0.96);
+	transition: opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+	user-select: none;
+}
+.ashna-jalali-popover.is-visible {
+	opacity: 1;
+	transform: translateY(0) scale(1);
+}
+.ashna-jalali-popover.ashna-jdp-dark {
+	background: #0f172a;
+	color: #f8fafc;
+	border-color: rgba(148, 163, 184, 0.24);
+	box-shadow: 0 26px 60px -12px rgba(2, 6, 23, 0.72);
+}
+.ashna-jdp-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	margin-bottom: 12px;
+}
+.ashna-jdp-title-pills {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.ashna-jalali-popover button.ashna-jdp-nav,
+.ashna-jalali-popover button.ashna-jdp-pill {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	min-height: 32px !important;
+	height: 32px !important;
+	margin: 0 !important;
+	border-radius: 10px !important;
+	border: 1px solid rgba(148, 163, 184, 0.25) !important;
+	background: rgba(148, 163, 184, 0.1) !important;
+	color: inherit !important;
+	font-family: inherit !important;
+	font-size: 13px !important;
+	font-weight: 700 !important;
+	line-height: 1 !important;
+	cursor: pointer !important;
+	box-shadow: none !important;
+	transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+}
+.ashna-jalali-popover button.ashna-jdp-nav {
+	width: 32px !important;
+	padding: 0 !important;
+}
+.ashna-jalali-popover button.ashna-jdp-pill {
+	padding: 0 11px !important;
+}
+.ashna-jalali-popover button.ashna-jdp-nav:hover,
+.ashna-jalali-popover button.ashna-jdp-pill:hover,
+.ashna-jalali-popover button.ashna-jdp-pill.is-active {
+	background: color-mix(in srgb, var(--ashna-primary, #2563eb) 14%, transparent) !important;
+	border-color: var(--ashna-primary, #2563eb) !important;
+	color: var(--ashna-primary, #2563eb) !important;
+}
+.ashna-jdp-weekdays {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 4px;
+	margin-bottom: 6px;
+	text-align: center;
+	font-size: 11.5px;
+	font-weight: 700;
+	color: #64748b;
+}
+.ashna-jalali-popover.ashna-jdp-dark .ashna-jdp-weekdays {
+	color: #94a3b8;
+}
+.ashna-jdp-days-grid {
+	display: grid;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 4px;
+}
+.ashna-jdp-empty {
+	height: 34px;
+}
+.ashna-jalali-popover button.ashna-jdp-day {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	width: 100% !important;
+	height: 34px !important;
+	min-height: 0 !important;
+	padding: 0 !important;
+	margin: 0 !important;
+	border: 1px solid transparent !important;
+	border-radius: 10px !important;
+	background: transparent !important;
+	color: inherit !important;
+	font-family: inherit !important;
+	font-size: 13px !important;
+	font-weight: 600 !important;
+	line-height: 1 !important;
+	cursor: pointer !important;
+	box-shadow: none !important;
+	transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease !important;
+}
+.ashna-jalali-popover button.ashna-jdp-day:hover {
+	background: color-mix(in srgb, var(--ashna-primary, #2563eb) 13%, transparent) !important;
+	color: var(--ashna-primary, #2563eb) !important;
+}
+.ashna-jalali-popover button.ashna-jdp-day.is-today {
+	border-color: var(--ashna-primary, #2563eb) !important;
+	color: var(--ashna-primary, #2563eb) !important;
+	font-weight: 800 !important;
+}
+.ashna-jalali-popover button.ashna-jdp-day.is-selected,
+.ashna-jalali-popover button.ashna-jdp-cell-btn.is-selected {
+	background: var(--ashna-btn-bg, var(--ashna-primary, #2563eb)) !important;
+	border-color: transparent !important;
+	color: #ffffff !important;
+	font-weight: 800 !important;
+	box-shadow: 0 6px 14px -4px color-mix(in srgb, var(--ashna-primary, #2563eb) 55%, transparent) !important;
+}
+.ashna-jdp-months-grid,
+.ashna-jdp-years-grid {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 7px;
+	padding: 4px 0;
+}
+.ashna-jalali-popover button.ashna-jdp-cell-btn {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	height: 38px !important;
+	min-height: 0 !important;
+	padding: 0 6px !important;
+	margin: 0 !important;
+	border: 1px solid rgba(148, 163, 184, 0.22) !important;
+	border-radius: 10px !important;
+	background: rgba(148, 163, 184, 0.08) !important;
+	color: inherit !important;
+	font-family: inherit !important;
+	font-size: 12.8px !important;
+	font-weight: 600 !important;
+	line-height: 1 !important;
+	cursor: pointer !important;
+	box-shadow: none !important;
+	transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
+}
+.ashna-jalali-popover button.ashna-jdp-cell-btn:hover {
+	border-color: var(--ashna-primary, #2563eb) !important;
+	color: var(--ashna-primary, #2563eb) !important;
+}
+.ashna-jdp-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	margin-top: 12px;
+	padding-top: 10px;
+	border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+.ashna-jalali-popover button.ashna-jdp-foot-btn {
+	display: inline-flex !important;
+	align-items: center !important;
+	justify-content: center !important;
+	height: 28px !important;
+	min-height: 0 !important;
+	padding: 0 10px !important;
+	margin: 0 !important;
+	border-radius: 8px !important;
+	border: none !important;
+	background: rgba(148, 163, 184, 0.14) !important;
+	color: inherit !important;
+	font-family: inherit !important;
+	font-size: 12px !important;
+	font-weight: 700 !important;
+	line-height: 1 !important;
+	cursor: pointer !important;
+	box-shadow: none !important;
+}
+.ashna-jalali-popover button.ashna-jdp-foot-btn.is-today-btn {
+	background: color-mix(in srgb, var(--ashna-primary, #2563eb) 14%, transparent) !important;
+	color: var(--ashna-primary, #2563eb) !important;
+}
+.ashna-jalali-popover button.ashna-jdp-foot-btn.is-clear-btn {
+	background: rgba(239, 68, 68, 0.12) !important;
+	color: #dc2626 !important;
+}
+.ashna-jalali-popover.ashna-jdp-dark button.ashna-jdp-foot-btn.is-clear-btn {
+	color: #f87171 !important;
+}
+.ashna-otp-wrapper .ashna-reg-radio-group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.ashna-otp-wrapper .ashna-reg-radio-item {
+	flex: 1 1 auto;
+	min-width: 110px;
+	min-height: var(--ashna-input-h, 48px);
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 14px;
+	border: 1.5px solid var(--ashna-border);
+	border-radius: calc(var(--ashna-radius) * 0.68);
+	background: var(--ashna-input-bg, #f8fafc);
+	color: var(--ashna-text);
+	font-size: 13.5px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: border-color 0.2s ease, background-color 0.2s ease, border-radius 0.2s ease;
+}
+.ashna-otp-wrapper.ashna-theme-dark .ashna-reg-radio-item {
+	background: rgba(15, 23, 42, 0.55);
+}
+.ashna-otp-wrapper .ashna-reg-radio-item:has(input:checked) {
+	border-color: var(--ashna-primary);
+	background: rgba(37, 99, 235, 0.08);
+}
+.ashna-otp-wrapper .ashna-reg-radio-item input[type="radio"],
+.ashna-otp-wrapper .ashna-reg-checkbox input[type="checkbox"] {
+	accent-color: var(--ashna-primary);
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	flex-shrink: 0;
+}
+.ashna-otp-wrapper .ashna-reg-checkbox {
+	display: flex;
+	align-items: center;
+	min-height: var(--ashna-input-h, 48px);
+	box-sizing: border-box;
+	gap: 9px;
+	padding: 10px 14px;
+	border: 1.5px solid var(--ashna-border);
+	border-radius: calc(var(--ashna-radius) * 0.68);
+	background: var(--ashna-input-bg, #f8fafc);
+	color: var(--ashna-text);
+	font-size: 13.5px;
+	font-weight: 600;
+	line-height: 1.65;
+	cursor: pointer;
+}
+.ashna-otp-wrapper.ashna-theme-dark .ashna-reg-checkbox {
+	background: rgba(15, 23, 42, 0.55);
+}
+.ashna-otp-wrapper.ashna-input-style-outlined .ashna-reg-radio-item,
+.ashna-otp-wrapper.ashna-input-style-outlined .ashna-reg-checkbox {
+	background: transparent !important;
+}
+.ashna-otp-wrapper.ashna-input-style-soft_pill .ashna-reg-radio-item,
+.ashna-otp-wrapper.ashna-input-style-soft_pill .ashna-reg-checkbox {
+	border-radius: 99px !important;
+	padding-inline: 16px !important;
+}
+.ashna-otp-wrapper .ashna-field-desc {
+	display: block;
+	margin-top: 6px;
+	font-size: 11.8px;
+	line-height: 1.6;
+	color: var(--ashna-muted, #64748b);
+}
+.ashna-otp-wrapper .ashna-reg-field.has-error .ashna-input,
+.ashna-otp-wrapper .ashna-reg-field.has-error .ashna-reg-radio-item,
+.ashna-otp-wrapper .ashna-reg-field.has-error .ashna-reg-checkbox {
+	border-color: #ef4444 !important;
+	box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14) !important;
+}
+@media (max-width: 480px) {
+	.ashna-otp-wrapper .ashna-reg-fields-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ashna-otp-wrapper .ashna-reg-field.is-width-half {
+		grid-column: 1 / -1;
+	}
+}
+
+/* WooCommerce My Account -> Edit Account custom registration fields */
+.ashna-wc-reg-fields {
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+	margin: 22px 0;
+	padding: 18px 20px;
+	border: 1px solid rgba(148, 163, 184, 0.35);
+	border-radius: 12px;
+}
+.ashna-wc-reg-fields legend {
+	padding: 0 8px;
+	font-weight: 700;
+	font-size: 14.5px;
+}
+.ashna-wc-reg-fields .ashna-wc-reg-row {
+	display: block;
+	float: none !important;
+	width: 100% !important;
+	margin: 0 0 16px 0;
+	box-sizing: border-box;
+}
+.ashna-wc-reg-fields .ashna-wc-reg-row:last-child {
+	margin-bottom: 0;
+}
+.ashna-wc-reg-fields input.woocommerce-Input,
+.ashna-wc-reg-fields select.woocommerce-Input,
+.ashna-wc-reg-fields textarea.woocommerce-Input {
+	width: 100% !important;
+	max-width: 100% !important;
+	box-sizing: border-box !important;
+	min-height: 44px;
+	padding: 8px 14px;
+	border: 1px solid #d1d5db;
+	border-radius: 10px;
+	background-color: #f3f4f6;
+	color: #0f172a;
+	font-family: inherit;
+	font-size: 14px;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+.ashna-wc-reg-fields input.woocommerce-Input:focus,
+.ashna-wc-reg-fields select.woocommerce-Input:focus,
+.ashna-wc-reg-fields textarea.woocommerce-Input:focus {
+	outline: none;
+	border-color: #2563eb;
+	background-color: #ffffff;
+	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+.ashna-wc-reg-fields textarea.woocommerce-Input {
+	min-height: 92px;
+	line-height: 1.7;
+}
+.ashna-wc-reg-fields .ashna-reg-radio-group {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 6px;
+}
+.ashna-wc-reg-fields .ashna-reg-radio-item,
+.ashna-wc-reg-fields .ashna-reg-checkbox {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	cursor: pointer;
+}
+.ashna-wc-reg-fields .description {
+	display: block;
+	margin-top: 6px;
+	font-size: 12px;
+	opacity: 0.8;
+}
+.ashna-captcha-box .ashna-captcha-visual {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin: 6px 0 8px;
+	padding: 6px 8px;
+	border-radius: 12px;
+	border: 1px solid rgba(148, 163, 184, 0.35);
+	background: rgba(248, 250, 252, 0.9);
+}
+.ashna-theme-dark .ashna-captcha-box .ashna-captcha-visual {
+	background: rgba(15, 23, 42, 0.55);
+	border-color: rgba(148, 163, 184, 0.25);
+}
+.ashna-captcha-box .ashna-captcha-img {
+	display: block;
+	max-width: 188px;
+	height: 52px;
+	width: auto;
+	border-radius: 8px;
+}
+.ashna-captcha-box .ashna-captcha-refresh {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 38px;
+	height: 38px;
+	padding: 0;
+	border-radius: 10px;
+	border: 1px solid rgba(148, 163, 184, 0.35);
+	background: #ffffff;
+	color: #334155;
+	cursor: pointer;
+	flex-shrink: 0;
+	transition: background-color 0.16s ease, color 0.16s ease, transform 0.25s ease;
+}
+.ashna-theme-dark .ashna-captcha-box .ashna-captcha-refresh {
+	background: rgba(30, 41, 59, 0.9);
+	color: #e2e8f0;
+	border-color: rgba(148, 163, 184, 0.28);
+}
+.ashna-captcha-box .ashna-captcha-refresh:hover {
+	color: var(--ashna-primary, #2563eb);
+	border-color: var(--ashna-primary, #2563eb);
+}
+.ashna-captcha-box .ashna-captcha-refresh.is-spinning svg {
+	transform: rotate(180deg);
+	transition: transform 0.35s ease;
+}
+.ashna-captcha-box.is-text .ashna-captcha-answer {
+	text-align: center;
+	font-weight: 700;
+	letter-spacing: 0.28em;
+	text-transform: uppercase;
+}

@@ -41,6 +41,45 @@ $partials_dir     = ASHNA_OTP_PATH . 'includes/admin/views/partials/';
 <symbol fill="none" id="ashna-i-logs" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M5 3h14v18H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path></symbol>
 </defs></svg>
 <div class="ashna-app-shell" id="ashna-app-shell" dir="rtl">
+	<script>
+	(function () {
+		var shell = document.getElementById('ashna-app-shell');
+		if (!shell) { return; }
+		document.documentElement.classList.add('ashna-admin-page');
+		try {
+			if (localStorage.getItem('ashna_admin_dark_mode') === '1') {
+				shell.classList.add('is-dark');
+				document.documentElement.classList.add('ashna-admin-dark');
+			}
+			if (localStorage.getItem('ashna_admin_seasonal_snow') !== '0') {
+				shell.classList.add('is-seasonal');
+				document.documentElement.classList.add('ashna-admin-seasonal');
+			}
+			if (localStorage.getItem('ashna_admin_seasonal_seen') !== '1') {
+				shell.classList.add('ashna-seasonal-unseen');
+			}
+			if (window.matchMedia && window.matchMedia('(min-width: 1025px)').matches && localStorage.getItem('ashna_v2_sidebar_collapsed') === '1') {
+				shell.classList.add('is-sidebar-collapsed');
+			}
+			var validTabs = { dashboard: 1, auth_flow: 1, sms_gateways: 1, bale_email: 1, appearance_studio: 1, social: 1, woocommerce: 1, security_firewall: 1, tools_backup: 1 };
+			var hashTab = '';
+			if (window.location.hash && window.location.hash.length > 1) {
+				hashTab = window.location.hash.slice(1).split('/')[0].replace(/[^a-z0-9_]/gi, '');
+			}
+			var savedTab = sessionStorage.getItem('ashna_v2_active_tab');
+			var preTab = (hashTab && validTabs[hashTab]) ? hashTab : ((savedTab && validTabs[savedTab] && savedTab !== 'dashboard') ? savedTab : '');
+			if (preTab) {
+				shell.setAttribute('data-ashna-pretab', preTab);
+				var st = document.createElement('style');
+				st.id = 'ashna-pretab-style';
+				st.textContent =
+					'#ashna-app-shell[data-ashna-pretab] .ashna-panel.active{display:none!important;}' +
+					'#ashna-app-shell[data-ashna-pretab] #ashna-tab-' + preTab + '{display:block!important;}';
+				shell.appendChild(st);
+			}
+		} catch (e) {}
+	})();
+	</script>
 	<!-- Floating Toast Notification -->
 	<div id="ashna-toast" class="ashna-toast" style="display:none;">
 		<span class="ashna-toast-icon"></span>
@@ -53,6 +92,10 @@ $partials_dir     = ASHNA_OTP_PATH . 'includes/admin/views/partials/';
 		#ashna-app-shell .ashna-icon-sun { display: none !important; width: 20px !important; height: 20px !important; flex-shrink: 0 !important; }
 		#ashna-app-shell.is-dark .ashna-icon-moon { display: none !important; }
 		#ashna-app-shell.is-dark .ashna-icon-sun { display: block !important; }
+		#ashna-app-shell .ashna-seasonal-icon-wrap { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; line-height: 0 !important; }
+		#ashna-app-shell .ashna-icon-snowflake { display: block !important; width: 20px !important; height: 20px !important; flex-shrink: 0 !important; }
+		#ashna-app-shell .ashna-seasonal-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 2px var(--s-bg-surface, #ffffff); opacity: 0; transform: scale(0.5); transition: opacity 0.18s ease, transform 0.18s ease; pointer-events: none; }
+		#ashna-app-shell.is-seasonal .ashna-seasonal-dot { opacity: 1; transform: scale(1); }
 
 		/* Cache-Proof Dynamic Proportional Live Preview & Mini-Video Previews (v3.1.4 smooth 80/80 ease) */
 		#ashna-app-shell { --ashna-ease-80: cubic-bezier(0.8, 0, 0.2, 1); --ashna-zoom-dur: 0.42s; }
@@ -331,6 +374,13 @@ $partials_dir     = ASHNA_OTP_PATH . 'includes/admin/views/partials/';
 					</span>
 				</button>
 
+				<button type="button" id="ashna-seasonal-toggle" class="ashna-icon-btn ashna-seasonal-toggle-btn" aria-label="حالت زمستانی و بارش برف" title="حالت زمستانی و بارش برف (روشن/خاموش)" aria-pressed="true" style="padding:0 !important;width:40px !important;height:40px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;position:relative;">
+					<span class="ashna-seasonal-icon-wrap" aria-hidden="true">
+						<svg class="ashna-icon-snowflake" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 15h.01"/><path d="M8 19h.01"/><path d="M12 17h.01"/><path d="M12 21h.01"/><path d="M16 15h.01"/><path d="M16 19h.01"/></svg>
+					</span>
+					<span class="ashna-seasonal-dot" aria-hidden="true"></span>
+				</button>
+
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=ashna-otp-logs' ) ); ?>" class="ashna-btn-secondary">
 					<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px;flex-shrink:0;display:block;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg>
 					<span>گزارش کدها (<?php echo esc_html( number_format_i18n( $stats['total'] ) ); ?>)</span>
@@ -408,10 +458,27 @@ $partials_dir     = ASHNA_OTP_PATH . 'includes/admin/views/partials/';
 				</button>
 
 				<div class="ashna-sidebar-footer">
-					<p>آشنا v<?php echo esc_html( ASHNA_OTP_VERSION ); ?></p>
+					<p><span class="ashna-sf-brand">آشنا </span><span class="ashna-sf-ver">v<?php echo esc_html( ASHNA_OTP_VERSION ); ?></span></p>
 					<small class="ashna-credit">محصولی از <a href="https://parsena.ir" target="_blank" rel="noopener">پارسنا<span class="screen-reader-text"> (در زبانه‌ی جدید باز می‌شود)</span></a></small>
 				</div>
 			</aside>
+			<script>
+			(function () {
+				var shell = document.getElementById('ashna-app-shell');
+				var preTab = shell && shell.getAttribute('data-ashna-pretab');
+				if (!preTab) { return; }
+				var items = shell.querySelectorAll('.ashna-nav-item');
+				var hasTarget = false;
+				for (var i = 0; i < items.length; i++) {
+					if (items[i].getAttribute('data-tab') === preTab) { hasTarget = true; break; }
+				}
+				if (hasTarget) {
+					for (var j = 0; j < items.length; j++) {
+						items[j].classList.toggle('active', items[j].getAttribute('data-tab') === preTab);
+					}
+				}
+			})();
+			</script>
 
 			<!-- MAIN CONTENT PANELS (Modular Partials) -->
 			<main class="ashna-main">
@@ -427,19 +494,23 @@ $partials_dir     = ASHNA_OTP_PATH . 'includes/admin/views/partials/';
 				require $partials_dir . 'tab-security.php';
 				require $partials_dir . 'tab-tools.php';
 				?>
-
-				<!-- Bottom Action Footer Bar -->
-				<div class="ashna-bottom-save-bar" style="margin-top:22px;padding:16px 22px;border-radius:14px;background:var(--s-bg-surface);border:1px solid var(--s-border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-					<div style="display:flex;align-items:center;gap:10px;color:var(--s-text-muted);font-size:13px;">
-						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.8;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-						<span>پس از تغییر هر بخش، دکمه تایید و ذخیره تنظیمات را بزنید.</span>
-					</div>
-					<button type="button" id="ashna-ajax-save-btn-bottom" class="ashna-btn-save ashna-save-trigger-btn ashna-save-stateful" onclick="return window.ashnaSaveSettingsNow ? window.ashnaSaveSettingsNow(event, this) : true;">
-						<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px;flex-shrink:0;display:block;"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-						<span class="ashna-save-label">تایید و ذخیره تنظیمات</span>
-					</button>
-				</div>
 			</main>
+			<script>
+			(function () {
+				var shell = document.getElementById('ashna-app-shell');
+				if (!shell) { return; }
+				var preTab = shell.getAttribute('data-ashna-pretab');
+				if (preTab && document.getElementById('ashna-tab-' + preTab)) {
+					var panels = shell.querySelectorAll('.ashna-panel');
+					for (var i = 0; i < panels.length; i++) {
+						panels[i].classList.toggle('active', panels[i].id === 'ashna-tab-' + preTab);
+					}
+				}
+				shell.removeAttribute('data-ashna-pretab');
+				var st = document.getElementById('ashna-pretab-style');
+				if (st && st.parentNode) { st.parentNode.removeChild(st); }
+			})();
+			</script>
 		</div>
 	</form>
 	<!-- SSO setup guide (opened from the "آموزش اتصال" button of each provider card) -->
@@ -458,73 +529,179 @@ $partials_dir     = ASHNA_OTP_PATH . 'includes/admin/views/partials/';
 			</header>
 			<div class="ashna-sso-edu-body">
 				<section class="ashna-sso-edu-section" data-provider="google">
-					<h3 class="ashna-sso-col-title"><span class="ashna-sso-col-badge">۱</span>در Google Cloud Console</h3>
+					<h3 class="ashna-sso-col-title">مراحل در Google Cloud Console / Auth Platform</h3>
 					<ol class="ashna-sso-steps">
 						<li class="ashna-sso-step">
 							<span class="ashna-sso-step-num">۱</span>
 							<div class="ashna-sso-step-body">
 								<strong>پروژه و صفحهٔ رضایت</strong>
-								<p>در همان پروژه‌ای که می‌خواهید استفاده کنید (یا پروژهٔ جدیدی بسازید)، به <code>APIs &amp; Services → OAuth consent screen</code> بروید و <code>Get started</code> را بزنید. نوع کاربر را <strong>External</strong> بگذارید؛ نام اپ و ایمیل پشتیبانی را پر کنید.</p>
+								<p>در پروژهٔ مورد نظر (یا پروژهٔ جدید)، به <code>APIs &amp; Services → OAuth consent screen</code> (یا <code>Google Auth Platform</code>) بروید و <code>Get started</code> را بزنید. نوع کاربر را <strong>External</strong> بگذارید؛ نام اپ و ایمیل پشتیبانی را پر کنید.</p>
 							</div>
 						</li>
 						<li class="ashna-sso-step">
 							<span class="ashna-sso-step-num">۲</span>
 							<div class="ashna-sso-step-body">
-								<strong>دسترسی‌ها و کاربران آزمایشی</strong>
-								<p>در <code>Data access</code> سه اسکوپ <code>openid</code>، <code>.../auth/userinfo.email</code> و <code>.../auth/userinfo.profile</code> را اضافه کنید. تا وقتی وضعیت <strong>Testing</strong> است فقط <code>Test users</code> می‌توانند وارد شوند؛ یا از <code>Audience</code> گزینهٔ <strong>Publish app</strong> را بزنید (این سه اسکوپ حساس نیستند و تأیید Google لازم ندارند).</p>
+								<strong>دسترسی‌ها و انتشار</strong>
+								<p>در <code>Data access</code> سه اسکوپ <code>openid</code>، <code>.../auth/userinfo.email</code> و <code>.../auth/userinfo.profile</code> را اضافه کنید. تا وقتی وضعیت <strong>Testing</strong> است فقط <code>Test users</code> وارد می‌شوند؛ یا از <code>Audience</code> گزینهٔ <strong>Publish app</strong> را بزنید (این سه اسکوپ حساس نیستند و تأیید Google لازم ندارند).</p>
 							</div>
 						</li>
 						<li class="ashna-sso-step">
 							<span class="ashna-sso-step-num">۳</span>
 							<div class="ashna-sso-step-body">
-								<strong>ساخت Client</strong>
-								<p>در <code>Clients</code> گزینهٔ <code>Create client</code> را بزنید، نوع <strong>Web application</strong> را انتخاب کنید و آدرس بازگشتی کپی‌شده را در <code>Authorized redirect URIs</code> دقیقاً بچسبانید. سپس <code>Create</code>.</p>
+								<strong>ساخت Client و Redirect URI</strong>
+								<p>در <code>Clients</code> گزینهٔ <code>Create client</code> را بزنید، نوع <strong>Web application</strong> را انتخاب کنید و آدرس بازگشتی کپی‌شده از آشنا را در <code>Authorized redirect URIs</code> دقیقاً بچسبانید. سپس <code>Create</code> را بزنید.</p>
 							</div>
 						</li>
 						<li class="ashna-sso-step">
 							<span class="ashna-sso-step-num">۴</span>
 							<div class="ashna-sso-step-body">
 								<strong>برداشتن کلیدها</strong>
-								<p>در پنجرهٔ همان Client، مقدار <code>Client ID</code> (که به <code>.apps.googleusercontent.com</code> ختم می‌شود) و <code>Client Secret</code> (با <code>GOCSPX-</code>) را بردارید. Secret فقط یک‌بار نمایش داده می‌شود.</p>
+								<p>در پنجرهٔ همان Client، مقدار <code>Client ID</code> (ختم‌شده به <code>.apps.googleusercontent.com</code>) و <code>Client Secret</code> (شروع‌شده با <code>GOCSPX-</code>) را بردارید و در باکس گوگل در آشنا ذخیره کنید.</p>
 							</div>
 						</li>
 					</ol>
 					<a class="ashna-btn-secondary ashna-sso-console-link" href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener noreferrer">باز کردن Google Auth Platform<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
 				</section>
 				<section class="ashna-sso-edu-section" data-provider="telegram">
-					<h3 class="ashna-sso-col-title"><span class="ashna-sso-col-badge">۱</span>در BotFather</h3>
+					<h3 class="ashna-sso-col-title">مراحل در BotFather تلگرام</h3>
 					<ol class="ashna-sso-steps">
 						<li class="ashna-sso-step">
 							<span class="ashna-sso-step-num">۱</span>
 							<div class="ashna-sso-step-body">
-								<strong>بات را انتخاب کنید</strong>
-								<p>در تلگرام <code>@BotFather</code> را باز کنید (ترجیحاً نسخهٔ Mini App) و بات موجود را انتخاب کنید؛ اگر بات ندارید با <code>/newbot</code> بسازید.</p>
+								<strong>انتخاب یا ساخت بات</strong>
+								<p>در تلگرام <code>@BotFather</code> را باز کنید (ترجیحاً نسخهٔ Mini App) و بات مورد نظر را انتخاب کنید؛ اگر بات ندارید ابتدا با دستور <code>/newbot</code> یک بات بسازید.</p>
 							</div>
 						</li>
 						<li class="ashna-sso-step">
 							<span class="ashna-sso-step-num">۲</span>
 							<div class="ashna-sso-step-body">
-								<strong>Web Login را روشن کنید</strong>
-								<p>در <code>Bot Settings</code> گزینهٔ <strong>Login Widget / Web Login</strong> را باز کنید. اگر تنظیمات OIDC را نمی‌بینید، <code>Switch to OpenID Connect Login</code> را بزنید. اگر این گزینه پیدا نشد، آدرس قبلی را حذف کنید، صفحه را ببندید و دوباره باز کنید.</p>
+								<strong>فعالسازی Web Login (OIDC)</strong>
+								<p>به <code>Bot Settings → Web Login</code> (یا <code>Login Widget / Web Login</code>) بروید. اگر تنظیمات OIDC را نمی‌بینید، گزینهٔ <code>Switch to OpenID Connect Login</code> را بزنید.</p>
 							</div>
 						</li>
 						<li class="ashna-sso-step">
 							<span class="ashna-sso-step-num">۳</span>
 							<div class="ashna-sso-step-body">
-								<strong>ثبت آدرس بازگشتی</strong>
-								<p><code>Add a Redirect URI</code> را بزنید و آدرس کپی‌شده را عیناً وارد کنید. اگر این آدرس ثبت نشود، تلگرام کد را به‌صورت <code>#tgAuthResult</code> برمی‌گرداند و ورود انجام نمی‌شود.</p>
+								<strong>ثبت آدرس بازگشتی HTTPS</strong>
+								<p>گزینهٔ <code>Add a Redirect URI</code> را بزنید و آدرس بازگشتی کپی‌شده را عیناً وارد کنید. سایت باید دارای دامنهٔ عمومی با <strong>HTTPS</strong> باشد (دامنه‌های <code>localhost</code> / <code>.local</code> پذیرفته نمی‌شوند).</p>
 							</div>
 						</li>
 						<li class="ashna-sso-step">
 							<span class="ashna-sso-step-num">۴</span>
 							<div class="ashna-sso-step-body">
-								<strong>برداشتن کلیدها</strong>
-								<p>همان صفحه <code>Client ID</code> (شناسهٔ عددی بات) و <code>Client Secret</code> را نشان می‌دهد. این Secret <strong>توکن بات نیست</strong>؛ توکن بات شکل <code>12345:AA...</code> دارد و فقط برای ارسال پیام است.</p>
+								<strong>برداشتن Client ID و Secret</strong>
+								<p>در همان بخش <code>Client ID</code> (شناسهٔ عددی بات) و <code>Client Secret</code> نمایش داده می‌شود. دقت کنید این Secret <strong>توکن بات نیست</strong>؛ توکن بات قالب <code>12345:AA...</code> دارد و فقط برای ارسال پیام است.</p>
 							</div>
 						</li>
 					</ol>
 					<a class="ashna-btn-secondary ashna-sso-console-link" href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer">باز کردن BotFather در تلگرام<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
 				</section>
+				<?php
+				$ashna_messenger_edu_guides = array(
+					'telegram_otp' => array(
+						'heading'  => 'مراحل دریافت توکن Telegram Gateway و ربات تلگرام',
+						'url'      => 'https://gateway.telegram.org/',
+						'btn_text' => 'باز کردن پنل Telegram Gateway',
+						'steps'    => array(
+							array(
+								'title' => 'تفاوت با دکمه ورود تلگرام',
+								'body'  => 'این بخش برای ارسال کد ۵ رقمی به <strong>شماره موبایل کاربر</strong> در فرم ورود یا تسویه‌حساب است؛ دکمه «ورود با تلگرام (OIDC)» در تب شبکه‌های اجتماعی جداگانه تنظیم می‌شود.',
+							),
+							array(
+								'title' => 'روش رسمی Gateway (بدون نیاز به ربات)',
+								'body'  => 'به <code>gateway.telegram.org</code> وارد شوید و اپلیکیشن جدید بسازید؛ <strong>API Token</strong> دریافتی را در فیلد «توکن سرویس Telegram Gateway» بگذارید. اگر شماره روی تلگرام نباشد هزینه عودت می‌شود.',
+							),
+							array(
+								'title' => 'روش رایگان Bot API (اختیاری)',
+								'body'  => 'اگر حالت ربات را بزنید، توکن <code>12345:AA...</code> دریافتی از <code>@BotFather</code> را وارد کنید تا برای کاربرانی که ربات یا ورود تلگرام SSO دارند رایگان کد بفرستد.',
+							),
+							array(
+								'title' => 'اتصال ضدقطعی به پیامک',
+								'body'  => 'در تب «روش و مسیر ورود» استراتژی <code>اول تلگرام/واتساپ ← بعد پیامک</code> را انتخاب کنید تا در نبود حساب تلگرام، همان لحظه پیامک ارسال شود.',
+							),
+						),
+					),
+					'whatsapp_otp' => array(
+						'heading'  => 'مراحل اتصال Meta WhatsApp Cloud API',
+						'url'      => 'https://developers.facebook.com/apps/',
+						'btn_text' => 'باز کردن پنل Meta Developers',
+						'steps'    => array(
+							array(
+								'title' => 'ساخت اپ Business و محصول WhatsApp',
+								'body'  => 'در <code>developers.facebook.com</code> یک اپ از نوع <strong>Business</strong> بسازید و محصول <strong>WhatsApp</strong> را اضافه کنید.',
+							),
+							array(
+								'title' => 'برداشتن Phone Number ID و Access Token',
+								'body'  => 'در بخش <code>WhatsApp → API Setup</code> شناسه عددی <strong>Phone Number ID</strong> را بردارید. برای توکن دائمی، در <code>Business Settings → System Users</code> یک توکن با دسترسی <code>whatsapp_business_messaging</code> بسازید.',
+							),
+							array(
+								'title' => 'ثبت قالب تاییدشده Authentication',
+								'body'  => 'در <code>WhatsApp Manager → Message Templates</code> یک قالب جدید از دسته <strong>Authentication</strong> بسازید و نام قالب (مثلاً <code>auth_otp</code>) و کد زبان آن (مثلاً <code>en_US</code>) را در آشنا وارد کنید.',
+							),
+							array(
+								'title' => 'تنظیم دکمه COPY_CODE',
+								'body'  => 'اگر قالب شما دکمه کپی کد دارد سوییچ «دکمه کپی کد در قالب» را روشن بگذارید؛ برای قالب متنی بدون دکمه آن را خاموش کنید.',
+							),
+						),
+					),
+					'eitaa_otp'    => array(
+						'heading'  => 'مراحل اتصال ایتا (شماره‌محور با راه‌پیام یا ربات ایتایار)',
+						'url'      => 'https://eitaayar.ir/',
+						'btn_text' => 'باز کردن پنل ایتایار',
+						'steps'    => array(
+							array(
+								'title' => 'حالت اول: ارسال به شماره بدون ربات (راه‌پیام)',
+								'body'  => 'ابتدا <code>کلید API راه‌پیام</code> را در کادر راه‌پیام ذخیره کنید. سپس در پنل <code>msgway.com</code> شناسه عددی پیام‌رسان ایتا (<code>provider</code>) و شناسه الگوی تاییدشده را گرفته و در کارت ایتا وارد کنید.',
+							),
+							array(
+								'title' => 'جلوگیری از تکرار با راه‌پیام هوشمند',
+								'body'  => 'کارت ایتای راه‌پیام برای کنترل دقیق ترتیب اولویت است و تداخلی ندارد؛ اگر کارت ایتا را روشن می‌کنید، نیازی به تکرار همزمان در باکس راه‌پیام نیست.',
+							),
+							array(
+								'title' => 'حالت دوم: ربات رایگان ایتایار (بدون هزینه پیامک/راه‌پیام)',
+								'body'  => 'به سایت <code>eitaayar.ir</code> وارد شوید، توکن API بگیرید و در حالت «ربات ایتایار» ذخیره کنید. اگر کاربر هنوز شناسه چت نداشته باشد، آشنا فوری به پیامک سوییچ می‌کند.',
+							),
+						),
+					),
+					'rubika_otp'   => array(
+						'heading'  => 'مراحل اتصال روبیکا (شماره‌محور با راه‌پیام یا ربات روبیکا v3)',
+						'url'      => 'https://msgway.com/',
+						'btn_text' => 'باز کردن پنل راه‌پیام',
+						'steps'    => array(
+							array(
+								'title' => 'حالت اول: ارسال به شماره بدون ربات (راه‌پیام)',
+								'body'  => 'برای ارسال کد فقط با شماره موبایل کاربر، حالت «راه‌پیام» را انتخاب کرده و شناسه عددی سرویس‌دهنده روبیکا (<code>provider</code>) و الگوی راه‌پیام را وارد نمایید.',
+							),
+							array(
+								'title' => 'حالت دوم: ربات رسمی روبیکا v3',
+								'body'  => 'در سرویس ربات رسمی روبیکا (<code>botapi.rubika.ir</code>) ربات خود را ثبت کرده و <strong>Bot Token</strong> را در فیلد مربوطه جای‌گذاری کنید.',
+							),
+							array(
+								'title' => 'پشتیبانی خودکار (Fallback)',
+								'body'  => 'در صورت نبود <code>chat_id</code> کاربر در حالت ربات یا خطای لحظه‌ای، آشنا بلافاصله پیامک یا پیام‌رسان بعدی زنجیره را جایگزین می‌کند تا کاربر معطل نماند.',
+							),
+						),
+					),
+				);
+				$ashna_step_nums = array( '۱', '۲', '۳', '۴' );
+				foreach ( $ashna_messenger_edu_guides as $edu_id => $edu_data ) :
+					?>
+					<section class="ashna-sso-edu-section" data-provider="<?php echo esc_attr( $edu_id ); ?>">
+						<h3 class="ashna-sso-col-title"><?php echo esc_html( $edu_data['heading'] ); ?></h3>
+						<ol class="ashna-sso-steps">
+							<?php foreach ( $edu_data['steps'] as $s_idx => $step ) : ?>
+								<li class="ashna-sso-step">
+									<span class="ashna-sso-step-num"><?php echo esc_html( isset( $ashna_step_nums[ $s_idx ] ) ? $ashna_step_nums[ $s_idx ] : (string) ( $s_idx + 1 ) ); ?></span>
+									<div class="ashna-sso-step-body">
+										<strong><?php echo esc_html( $step['title'] ); ?></strong>
+										<p><?php echo wp_kses( $step['body'], array( 'strong' => array(), 'code' => array() ) ); ?></p>
+									</div>
+								</li>
+							<?php endforeach; ?>
+						</ol>
+						<a class="ashna-btn-secondary ashna-sso-console-link" href="<?php echo esc_url( $edu_data['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $edu_data['btn_text'] ); ?><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>
+					</section>
+				<?php endforeach; ?>
 			</div>
 			<footer class="ashna-sso-edu-foot">پس از ذخیره کلیدها، باکس اتصال هر سرویس فعال می‌شود؛ برای تغییر آدرس بازگشتی، همین مسیر را در کنسول سرویس‌دهنده نیز به‌روز کنید.</footer>
 		</section>
@@ -588,7 +765,7 @@ $partials_dir     = ASHNA_OTP_PATH . 'includes/admin/views/partials/';
 					} else if (doneSuccess) {
 						lbl.textContent = 'ذخیره شد ✓';
 					} else {
-						lbl.textContent = btns[i].id === 'ashna-ajax-save-btn-bottom' ? 'تایید و ذخیره تنظیمات' : 'ذخیره تغییرات';
+						lbl.textContent = 'ذخیره تغییرات';
 					}
 				}
 				if (doneSuccess) {
@@ -655,9 +832,26 @@ $partials_dir     = ASHNA_OTP_PATH . 'includes/admin/views/partials/';
 							if (typeof window.ashnaSsoAfterSave === 'function') {
 								window.ashnaSsoAfterSave();
 							}
+							if (typeof window.ashnaOnSettingsSaved === 'function') {
+								window.ashnaOnSettingsSaved(parsed.data || {});
+							}
+							var smsTab = document.getElementById('ashna-tab-sms_gateways');
+							if (smsTab) {
+								smsTab.setAttribute('data-sidelined-gw', '');
+							}
 							var expBox = document.getElementById('ashna_export_json_box');
 							if (expBox && parsed.data && parsed.data.settings) {
 								expBox.value = JSON.stringify(parsed.data.settings);
+								var secToggle = document.getElementById('ashna_export_include_secrets');
+								if (secToggle) {
+									secToggle.checked = false;
+								}
+								var expPill = document.getElementById('ashna-tools-export-pill');
+								if (expPill) {
+									expPill.classList.remove('is-warn');
+									expPill.classList.add('is-info');
+									expPill.textContent = 'حالت امن (بدون کلیدها)';
+								}
 							}
 							return;
 						}

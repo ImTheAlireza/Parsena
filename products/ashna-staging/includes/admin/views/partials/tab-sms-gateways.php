@@ -42,7 +42,7 @@ $ashna_backup_count      = count( Ashna_Gateway_Manager::get_backup_sms_gateways
 $ashna_primary_ready     = ! isset( $ashna_gw_ready[ $ashna_active_sms_id ] ) || ! empty( $ashna_gw_ready[ $ashna_active_sms_id ] );
 $ashna_primary_sidelined = ! empty( $primary_down );
 $ashna_sms_channel_mode  = isset( $settings['mobile_delivery_channel'] ) ? (string) $settings['mobile_delivery_channel'] : 'sms_fallback_bale';
-$ashna_sms_excluded      = in_array( $ashna_sms_channel_mode, array( 'bale', 'messenger' ), true );
+$ashna_sms_excluded      = in_array( $ashna_sms_channel_mode, array( 'bale', 'messenger', 'intl' ), true );
 $ashna_sms_timeout_sec   = max( 2, min( 15, (int) round( Ashna_Failover::gateway_timeout() ) ) );
 
 if ( $ashna_primary_sidelined ) {
@@ -186,6 +186,10 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 								<div><h2 id="ashna-gw-dialog-title">تنظیمات درگاه</h2><p id="ashna-gw-dialog-note">پس از بستن این پنجره، برای ثبت تغییرات دکمه ذخیره تنظیمات صفحه را بزنید.</p></div>
 								<button type="button" class="ashna-gw-dialog-close" aria-label="بستن تنظیمات درگاه">×</button>
 							</div>
+						<?php
+						$ashna_gw_webotp_host     = Ashna_Helper::get_webotp_origin_host();
+						$ashna_gw_webotp_snippets = Ashna_Helper::get_webotp_gateway_snippets( $settings, $ashna_gw_webotp_host );
+						?>
 						<!-- 1. Sandbox Box -->
 						<div class="ashna-gateway-box" data-gateway="sandbox" style="display: <?php echo 'sandbox' === $settings['active_sms_gateway'] ? 'block' : 'none'; ?>">
 							<div class="ashna-gw-box-head">
@@ -225,6 +229,11 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 									<input type="text" name="ashna[smsir_param_name]" id="smsir_param_name" value="<?php echo esc_attr( $settings['smsir_param_name'] ); ?>" dir="ltr" placeholder="CODE" />
 								</div>
 							</div>
+							<div class="ashna-webotp-gw-tip" data-webotp-gw="smsir">
+								<span>خط آخر WebOTP در متن قالب SMS.ir:</span>
+								<code dir="ltr" class="ashna-webotp-gw-code"><?php echo esc_html( $ashna_gw_webotp_snippets['smsir']['last_line'] ); ?></code>
+								<button type="button" class="ashna-btn-secondary ashna-copy-btn" data-copy="<?php echo esc_attr( $ashna_gw_webotp_snippets['smsir']['last_line'] ); ?>">کپی</button>
+							</div>
 						</div>
 
 						<!-- 3. Kavenegar Box -->
@@ -243,6 +252,11 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 									<input type="text" name="ashna[kavenegar_template]" id="kavenegar_template" value="<?php echo esc_attr( $settings['kavenegar_template'] ); ?>" dir="ltr" placeholder="verify-login" />
 									<small>در متن الگوی کاوه‌نگار حتماً از متغیر <code>%token</code> استفاده کنید.</small>
 								</div>
+							</div>
+							<div class="ashna-webotp-gw-tip" data-webotp-gw="kavenegar">
+								<span>خط آخر WebOTP در متن الگوی کاوه‌نگار:</span>
+								<code dir="ltr" class="ashna-webotp-gw-code"><?php echo esc_html( $ashna_gw_webotp_snippets['kavenegar']['last_line'] ); ?></code>
+								<button type="button" class="ashna-btn-secondary ashna-copy-btn" data-copy="<?php echo esc_attr( $ashna_gw_webotp_snippets['kavenegar']['last_line'] ); ?>">کپی</button>
 							</div>
 						</div>
 
@@ -277,6 +291,11 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 									</div>
 								</div>
 							</details>
+							<div class="ashna-webotp-gw-tip" data-webotp-gw="melipayamak">
+								<span>خط آخر WebOTP در متن پترن ملی‌پیامک:</span>
+								<code dir="ltr" class="ashna-webotp-gw-code"><?php echo esc_html( $ashna_gw_webotp_snippets['melipayamak']['last_line'] ); ?></code>
+								<button type="button" class="ashna-btn-secondary ashna-copy-btn" data-copy="<?php echo esc_attr( $ashna_gw_webotp_snippets['melipayamak']['last_line'] ); ?>">کپی</button>
+							</div>
 						</div>
 
 						<!-- 5. FarazSMS Box (api.iranpayamak.com) -->
@@ -304,6 +323,11 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 									<input type="text" name="ashna[farazsms_from_number]" id="farazsms_from_number" value="<?php echo esc_attr( $settings['farazsms_from_number'] ); ?>" dir="ltr" placeholder="خالی = خط خدماتی پیش‌فرض" />
 								</div>
 							</div>
+							<div class="ashna-webotp-gw-tip" data-webotp-gw="farazsms">
+								<span>خط آخر WebOTP در پترن فراز اس‌ام‌اس:</span>
+								<code dir="ltr" class="ashna-webotp-gw-code"><?php echo esc_html( $ashna_gw_webotp_snippets['farazsms']['last_line'] ); ?></code>
+								<button type="button" class="ashna-btn-secondary ashna-copy-btn" data-copy="<?php echo esc_attr( $ashna_gw_webotp_snippets['farazsms']['last_line'] ); ?>">کپی</button>
+							</div>
 						</div>
 
 						<!-- 6. IPPanel Box (Edge API) -->
@@ -329,6 +353,11 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 									<label for="ippanel_param_name">نام متغیر کد در پترن</label>
 									<input type="text" name="ashna[ippanel_param_name]" id="ippanel_param_name" value="<?php echo esc_attr( $settings['ippanel_param_name'] ); ?>" dir="ltr" placeholder="code" />
 								</div>
+							</div>
+							<div class="ashna-webotp-gw-tip" data-webotp-gw="ippanel">
+								<span>خط آخر WebOTP در پترن آی‌پی‌پنل:</span>
+								<code dir="ltr" class="ashna-webotp-gw-code"><?php echo esc_html( $ashna_gw_webotp_snippets['ippanel']['last_line'] ); ?></code>
+								<button type="button" class="ashna-btn-secondary ashna-copy-btn" data-copy="<?php echo esc_attr( $ashna_gw_webotp_snippets['ippanel']['last_line'] ); ?>">کپی</button>
 							</div>
 						</div>
 
@@ -377,15 +406,28 @@ if ( 'sandbox' === $ashna_active_sms_id ) {
 						);
 					}
 					if ( in_array( $settings['mobile_delivery_channel'], array( 'messenger', 'messenger_fallback_sms' ), true ) ) {
-						array_unshift(
-							$ashna_health_rows,
-							array(
-								'gw'   => new Ashna_Gateway_Msgway_Messenger(),
-								'role' => 'پیام‌رسان‌های ایرانی',
-							)
-						);
+						foreach ( array_reverse( Ashna_Gateway_Manager::get_messenger_chain( 'all' ) ) as $ashna_m_gw ) {
+							array_unshift(
+								$ashna_health_rows,
+								array(
+									'gw'   => $ashna_m_gw,
+									'role' => 'پیام‌رسان زنجیره',
+								)
+							);
+						}
 					}
-					if ( 'messenger' === $settings['mobile_delivery_channel'] || 'bale' === $settings['mobile_delivery_channel'] ) {
+					if ( in_array( $settings['mobile_delivery_channel'], array( 'intl', 'intl_fallback_sms' ), true ) ) {
+						foreach ( array_reverse( Ashna_Gateway_Manager::get_messenger_chain( 'intl' ) ) as $ashna_i_gw ) {
+							array_unshift(
+								$ashna_health_rows,
+								array(
+									'gw'   => $ashna_i_gw,
+									'role' => 'پیام‌رسان بین‌المللی',
+								)
+							);
+						}
+					}
+					if ( in_array( $settings['mobile_delivery_channel'], array( 'messenger', 'bale', 'intl' ), true ) ) {
 						// SMS gateways are not on the delivery path in messenger-only modes.
 						$ashna_health_rows = array_values(
 							array_filter(

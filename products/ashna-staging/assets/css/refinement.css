@@ -36,70 +36,37 @@
 	#ashna-app-shell.is-dark .ashna-bottom-save-bar { background: rgba(20, 27, 45, 0.95) !important; }
 }
 
-/* Icon-only sidebar collapse. The visible label is kept for assistive
-   technology but not shown; the button morphs between collapse directions. */
+/* Unified smooth sidebar collapse transitions (zero icon jump). */
 @media (min-width: 1025px) {
-	#ashna-app-shell .ashna-sidebar-collapse {
-		justify-content: center !important;
-		width: 40px !important;
-		min-width: 40px !important;
-		height: 38px !important;
-		min-height: 38px !important;
-		margin: auto auto 4px !important;
-		padding: 0 !important;
-		border-radius: 12px !important;
-		overflow: hidden;
-	}
-	#ashna-app-shell .ashna-sidebar-collapse-label {
-		position: absolute !important;
-		width: 1px !important;
-		height: 1px !important;
-		padding: 0 !important;
-		margin: -1px !important;
-		overflow: hidden !important;
-		clip: rect(0, 0, 0, 0) !important;
-		white-space: nowrap !important;
-		border: 0 !important;
-	}
-	#ashna-app-shell .ashna-sidebar-collapse-svg {
-		width: 19px !important;
-		height: 19px !important;
-		transition: transform 0.34s cubic-bezier(0.8, 0, 0.2, 1) !important;
-	}
-	#ashna-app-shell .ashna-sidebar-collapse:hover .ashna-sidebar-collapse-svg {
-		transform: translateX(-2px);
-	}
-	#ashna-app-shell.is-sidebar-collapsed .ashna-sidebar-collapse {
-		width: 42px !important;
-		min-width: 42px !important;
-	}
-	#ashna-app-shell.is-sidebar-collapsed .ashna-sidebar-collapse:hover .ashna-sidebar-collapse-svg {
-		transform: rotate(180deg) translateX(-2px);
-	}
-	/* Smooth expansion/collapse rather than an abrupt track jump. */
 	#ashna-app-shell .ashna-app-body {
-		transition: grid-template-columns 0.34s cubic-bezier(0.8, 0, 0.2, 1);
+		transition: grid-template-columns 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 	}
-	#ashna-app-shell .ashna-nav-item,
 	#ashna-app-shell .ashna-sidebar {
+		transition: padding 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	#ashna-app-shell .ashna-nav-item {
 		transition:
-			width 0.34s cubic-bezier(0.8, 0, 0.2, 1),
-			padding 0.34s cubic-bezier(0.8, 0, 0.2, 1),
+			padding 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+			gap 0.36s cubic-bezier(0.22, 1, 0.36, 1),
 			color 0.18s ease,
 			background 0.18s ease,
 			transform 0.18s ease,
 			box-shadow 0.18s ease !important;
 	}
-	#ashna-app-shell .ashna-nav-label {
-		transition: opacity 0.18s ease;
+	#ashna-app-shell .ashna-sidebar-collapse {
+		transition:
+			padding 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+			gap 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+			background 0.18s ease,
+			border-color 0.18s ease,
+			color 0.18s ease,
+			box-shadow 0.18s ease !important;
 	}
-	#ashna-app-shell.is-sidebar-collapsed .ashna-nav-label {
-		display: block !important;
-		opacity: 0;
-		width: 0;
-		height: 0;
-		overflow: hidden;
-		pointer-events: none;
+	#ashna-app-shell .ashna-sidebar-collapse:hover .ashna-sidebar-collapse-svg {
+		transform: translateX(-2px);
+	}
+	#ashna-app-shell.is-sidebar-collapsed .ashna-sidebar-collapse:hover .ashna-sidebar-collapse-svg {
+		transform: rotate(180deg) translateX(-2px);
 	}
 }
 
@@ -366,56 +333,74 @@
 #ashna-tab-social .ashna-sso-card-grid {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 14px;
+	gap: 16px;
 	align-items: start;
-	margin-bottom: 14px;
+	margin-bottom: 16px;
 }
-#ashna-tab-social .ashna-sso-card-grid .ashna-sso-card {
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-card,
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-card:nth-of-type(2) {
 	min-width: 0;
 	margin: 0;
 	padding: 17px 18px;
 	border-radius: 16px;
+	animation: none !important;
+	animation-delay: 0s !important;
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-sso-head {
-	align-items: flex-start;
+	align-items: center;
 	gap: 10px;
-	padding-bottom: 12px;
-	margin-bottom: 14px;
+	padding-bottom: 11px;
+	margin-bottom: 12px;
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-card-head-title {
-	gap: 9px;
+	gap: 10px;
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-card-icon {
-	width: 34px;
-	height: 34px;
-	border-radius: 10px;
+	width: 38px;
+	height: 38px;
+	border-radius: 11px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-brand-badge.is-google {
+	background: #ffffff;
+	border: 1px solid rgba(15, 23, 42, 0.09);
+	box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-card-grid .ashna-sso-brand-badge.is-google {
+	background: rgba(255, 255, 255, 0.94);
+	border-color: rgba(255, 255, 255, 0.2);
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-brand-badge.is-telegram {
+	background: rgba(34, 158, 217, 0.12);
+	border: 1px solid rgba(34, 158, 217, 0.25);
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-card-head h2 {
-	font-size: 14px;
+	font-size: 14.2px;
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-card-head p {
-	font-size: 10.5px;
-	line-height: 1.7;
+	font-size: 11px;
+	line-height: 1.65;
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-sso-columns {
 	grid-template-columns: minmax(0, 1fr);
 	gap: 0;
-}
-#ashna-tab-social .ashna-sso-card-grid .ashna-sso-guide {
-	display: none;
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-sso-config {
 	padding: 0;
 	border: 0;
 	background: transparent;
 	box-shadow: none;
-}
-#ashna-tab-social .ashna-sso-card-grid .ashna-sso-config .ashna-sso-col-title {
-	margin-bottom: 10px;
-	font-size: 12px;
+	gap: 10px;
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-sso-head-actions {
 	gap: 8px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-urlbox {
+	padding: 10px 12px;
+}
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-urlbox p {
+	font-size: 10.8px;
+	line-height: 1.65;
+	margin-top: 6px;
 }
 #ashna-tab-social .ashna-sso-card-grid .ashna-sso-url-row {
 	gap: 7px;
@@ -426,15 +411,39 @@
 #ashna-tab-social .ashna-sso-card-grid .ashna-field {
 	gap: 5px;
 }
-#ashna-tab-social .ashna-sso-card-grid .ashna-sso-scope {
-	padding: 12px;
+#ashna-tab-social .ashna-sso-card-grid .ashna-sso-card:not(.is-sso-on) .ashna-sso-head {
+	margin-bottom: 0;
+	padding-bottom: 0;
+	border-bottom-color: transparent;
 }
-#ashna-tab-social .ashna-sso-card-grid .ashna-sso-scope-title {
+#ashna-app-shell #ashna-tab-social .ashna-sso-secret input {
+	padding-left: 44px !important;
+	padding-right: 13px !important;
+}
+#ashna-app-shell #ashna-tab-social .ashna-sso-secret input.is-saved-secret::placeholder {
+	direction: rtl;
+	text-align: right;
+}
+#ashna-tab-social .ashna-sso-secret .ashna-sso-eye {
+	left: 6px;
+	z-index: 2;
+}
+#ashna-tab-social .ashna-sso-accordions {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-top: 4px;
+}
+#ashna-tab-social .ashna-sso-accordions .ashna-sso-help {
+	margin-top: 0;
+	padding-top: 8px;
+}
+#ashna-tab-social .ashna-sso-accordions .ashna-sso-help summary {
+	font-size: 11.6px;
+	padding: 3px 0;
+}
+#ashna-tab-social .ashna-sso-accordions .ashna-sso-help li {
 	font-size: 11px;
-}
-#ashna-tab-social .ashna-sso-card-grid .ashna-sso-scope p,
-#ashna-tab-social .ashna-sso-card-grid .ashna-sso-scope li {
-	font-size: 10.4px;
 	line-height: 1.8;
 }
 
@@ -533,8 +542,8 @@
 	z-index: 1;
 	display: flex;
 	flex-direction: column;
-	width: min(620px, 100%);
-	max-height: min(88vh, 920px);
+	width: min(840px, 100%);
+	max-height: min(90vh, 920px);
 	overflow: hidden;
 	border: 1px solid rgba(255, 255, 255, 0.16);
 	border-radius: 21px;
@@ -626,10 +635,19 @@
 	font-size: 13px;
 }
 #ashna-app-shell .ashna-sso-edu-section .ashna-sso-steps {
-	gap: 10px;
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
 }
 #ashna-app-shell .ashna-sso-edu-section .ashna-sso-step {
 	gap: 9px;
+	padding: 12px 13px;
+	border-radius: 12px;
+	background: var(--s-bg-surface);
+	border: 1px solid var(--s-border);
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-step:not(:last-child)::after {
+	display: none;
 }
 #ashna-app-shell .ashna-sso-edu-section .ashna-sso-step-num {
 	width: 23px;
@@ -637,12 +655,25 @@
 	border-radius: 8px;
 	font-size: 10px;
 }
-#ashna-app-shell .ashna-sso-edu-section .ashna-sso-step-body strong {
-	font-size: 11.5px;
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-step-body > strong {
+	font-size: 12px;
+	margin-bottom: 4px;
 }
 #ashna-app-shell .ashna-sso-edu-section .ashna-sso-step-body p {
-	font-size: 10.7px;
-	line-height: 1.85;
+	font-size: 11.2px;
+	line-height: 1.8;
+}
+#ashna-app-shell .ashna-sso-edu-section .ashna-sso-step-body p strong {
+	display: inline;
+	font-size: inherit;
+	font-weight: 750;
+	color: var(--s-text);
+	margin: 0;
+}
+@media (max-width: 720px) {
+	#ashna-app-shell .ashna-sso-edu-section .ashna-sso-steps {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }
 #ashna-app-shell .ashna-sso-edu-section .ashna-sso-console-link {
 	margin-top: 13px;
@@ -663,10 +694,12 @@
 	from { opacity: 0; transform: translateY(10px) scale(0.985); }
 	to { opacity: 1; transform: translateY(0) scale(1); }
 }
-@media (max-width: 960px) {
+@container ashna-social (max-width: 900px) {
 	#ashna-tab-social .ashna-sso-card-grid {
 		grid-template-columns: minmax(0, 1fr);
 	}
+}
+@media (max-width: 960px) {
 	#ashna-app-shell .ashna-sso-edu-body {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -708,7 +741,7 @@
 }
 
 /* One compact education trigger at the top of each provider card. */
-#ashna-tab-social .ashna-sso-card-edu-trigger {
+#ashna-app-shell .ashna-sso-card-edu-trigger {
 	display: flex;
 	align-items: center;
 	gap: 10px;
@@ -726,12 +759,12 @@
 	cursor: pointer;
 	transition: border-color 0.18s ease, background 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
-#ashna-tab-social .ashna-sso-card-edu-trigger:hover {
+#ashna-app-shell .ashna-sso-card-edu-trigger:hover {
 	transform: translateY(-1px);
 	border-color: rgba(37, 99, 235, 0.36);
 	box-shadow: 0 12px 22px -20px rgba(37, 99, 235, 0.5);
 }
-#ashna-tab-social .ashna-sso-card-edu-trigger > svg {
+#ashna-app-shell .ashna-sso-card-edu-trigger > svg {
 	flex: 0 0 auto;
 	width: 30px;
 	height: 30px;
@@ -740,38 +773,41 @@
 	background: rgba(37, 99, 235, 0.1);
 	color: var(--s-primary);
 }
-#ashna-tab-social .ashna-sso-card-edu-copy {
+#ashna-app-shell .ashna-sso-card-edu-copy {
 	display: flex;
 	flex: 1 1 auto;
 	flex-direction: column;
 	min-width: 0;
 	gap: 1px;
 }
-#ashna-tab-social .ashna-sso-card-edu-copy strong {
+#ashna-app-shell .ashna-sso-card-edu-copy strong {
 	font-size: 11.8px;
 	font-weight: 800;
 	line-height: 1.65;
 }
-#ashna-tab-social .ashna-sso-card-edu-copy small {
+#ashna-app-shell .ashna-sso-card-edu-copy small {
 	font-size: 9.8px;
 	line-height: 1.7;
 	color: var(--s-text-muted);
 }
-#ashna-tab-social .ashna-sso-card-edu-action {
+#ashna-app-shell .ashna-sso-card-edu-action {
 	flex: 0 0 auto;
 	color: var(--s-primary);
 	font-size: 10px;
 	font-weight: 800;
 	white-space: nowrap;
 }
-#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-card-edu-trigger {
+#ashna-app-shell.is-dark .ashna-sso-card-edu-trigger {
 	border-color: rgba(96, 165, 250, 0.18);
 	background:
 		linear-gradient(120deg, rgba(96, 165, 250, 0.1), rgba(59, 130, 246, 0.03)),
 		#101827;
 }
-#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-card-edu-trigger > svg {
+#ashna-app-shell.is-dark .ashna-sso-card-edu-trigger > svg {
 	background: rgba(96, 165, 250, 0.13);
+}
+#ashna-tab-bale_email .ashna-sso-card-edu-trigger {
+	margin: 0 0 12px;
 }
 #ashna-app-shell .ashna-sso-edu-section {
 	transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease;
@@ -785,10 +821,10 @@
 	justify-content: flex-end;
 }
 @media (max-width: 430px) {
-	#ashna-tab-social .ashna-sso-card-edu-trigger {
+	#ashna-app-shell .ashna-sso-card-edu-trigger {
 		flex-wrap: wrap;
 	}
-	#ashna-tab-social .ashna-sso-card-edu-action {
+	#ashna-app-shell .ashna-sso-card-edu-action {
 		margin-right: 40px;
 	}
 }
@@ -809,7 +845,7 @@
 	}
 }
 #ashna-app-shell .ashna-sidebar-collapse:focus-visible,
-#ashna-tab-social .ashna-sso-card-edu-trigger:focus-visible,
+#ashna-app-shell .ashna-sso-card-edu-trigger:focus-visible,
 #ashna-app-shell .ashna-sso-edu-close:focus-visible {
 	outline: 3px solid rgba(96, 165, 250, 0.52);
 	outline-offset: 3px;
@@ -847,8 +883,8 @@
 		position: sticky !important;
 		top: 100px;
 		align-self: start;
-		height: calc(100vh - 116px);
-		max-height: calc(100vh - 116px);
+		height: calc(100vh - 128px);
+		max-height: calc(100vh - 128px);
 		overflow-y: auto;
 		scrollbar-width: thin;
 	}
@@ -856,14 +892,14 @@
 
 /* 2. Active sidebar indicator spacing (prevent overlap with SVG icon) */
 :is(#ashna-app-shell, #ashna-logs-shell) .ashna-nav-item {
-	padding-inline-start: 16px;
+	padding-inline: 16px 14px;
 }
 :is(#ashna-app-shell, #ashna-logs-shell) .ashna-nav-item::before {
 	right: 5px;
 	width: 3px;
 }
 :is(#ashna-app-shell, #ashna-logs-shell).is-sidebar-collapsed .ashna-nav-item {
-	padding-inline-start: 9px;
+	padding-inline: 0;
 }
 :is(#ashna-app-shell, #ashna-logs-shell).is-sidebar-collapsed .ashna-nav-item::before {
 	display: none;
@@ -1589,14 +1625,14 @@
 	line-height: 1.65;
 	margin: 0;
 }
-@media (max-width: 860px) {
+@container ashna-social (max-width: 720px) {
 	#ashna-tab-social .ashna-sso-behavior-card .ashna-sso-switches {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
 /* ==========================================================================
-   Auth Flow & SMS Gateways Tabs: Compact Header & Live Summary Pills
+   Auth Flow, SMS Gateways, Bale/Email & Social Tabs: Compact Header & Live Pills
    ========================================================================== */
 #ashna-tab-auth_flow {
 	container: ashna-af / inline-size;
@@ -1604,8 +1640,32 @@
 #ashna-tab-sms_gateways {
 	container: ashna-sms / inline-size;
 }
+#ashna-tab-bale_email {
+	container: ashna-be / inline-size;
+}
+#ashna-tab-social {
+	container: ashna-social / inline-size;
+}
+#ashna-tab-woocommerce {
+	container: ashna-wc / inline-size;
+}
+#ashna-tab-security_firewall {
+	container: ashna-sec / inline-size;
+}
+#ashna-tab-tools_backup {
+	container: ashna-tools / inline-size;
+}
+#ashna-tab-appearance_studio {
+	container: ashna-studio / inline-size;
+}
 #ashna-tab-auth_flow .ashna-af-header,
-#ashna-tab-sms_gateways .ashna-sms-header {
+#ashna-tab-sms_gateways .ashna-sms-header,
+#ashna-tab-bale_email .ashna-be-header,
+#ashna-tab-social .ashna-sso-header,
+#ashna-tab-woocommerce .ashna-wc-header,
+#ashna-tab-security_firewall .ashna-sec-header,
+#ashna-tab-tools_backup .ashna-tools-header,
+#ashna-tab-appearance_studio .ashna-studio-header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -1616,11 +1676,23 @@
 	border-bottom: 1px solid var(--s-border);
 }
 #ashna-tab-auth_flow .ashna-af-header-copy,
-#ashna-tab-sms_gateways .ashna-sms-header-copy {
+#ashna-tab-sms_gateways .ashna-sms-header-copy,
+#ashna-tab-bale_email .ashna-be-header-copy,
+#ashna-tab-social .ashna-sso-header-copy,
+#ashna-tab-woocommerce .ashna-wc-header-copy,
+#ashna-tab-security_firewall .ashna-sec-header-copy,
+#ashna-tab-tools_backup .ashna-tools-header-copy,
+#ashna-tab-appearance_studio .ashna-studio-header-copy {
 	min-width: 0;
 }
 #ashna-tab-auth_flow .ashna-af-header-copy h2,
-#ashna-tab-sms_gateways .ashna-sms-header-copy h2 {
+#ashna-tab-sms_gateways .ashna-sms-header-copy h2,
+#ashna-tab-bale_email .ashna-be-header-copy h2,
+#ashna-tab-social .ashna-sso-header-copy h2,
+#ashna-tab-woocommerce .ashna-wc-header-copy h2,
+#ashna-tab-security_firewall .ashna-sec-header-copy h2,
+#ashna-tab-tools_backup .ashna-tools-header-copy h2,
+#ashna-tab-appearance_studio .ashna-studio-header-copy h2 {
 	margin: 0;
 	font-size: clamp(18px, 1.8cqi, 21px);
 	font-weight: 850;
@@ -1629,21 +1701,39 @@
 	color: var(--s-text);
 }
 #ashna-tab-auth_flow .ashna-af-subtitle,
-#ashna-tab-sms_gateways .ashna-sms-subtitle {
+#ashna-tab-sms_gateways .ashna-sms-subtitle,
+#ashna-tab-bale_email .ashna-be-subtitle,
+#ashna-tab-social .ashna-sso-subtitle,
+#ashna-tab-woocommerce .ashna-wc-subtitle,
+#ashna-tab-security_firewall .ashna-sec-subtitle,
+#ashna-tab-tools_backup .ashna-tools-subtitle,
+#ashna-tab-appearance_studio .ashna-studio-subtitle {
 	margin: 3px 0 0;
 	font-size: 12.2px;
 	line-height: 1.7;
 	color: var(--s-text-muted);
 }
 #ashna-tab-auth_flow .ashna-af-summary-pills,
-#ashna-tab-sms_gateways .ashna-sms-summary-pills {
+#ashna-tab-sms_gateways .ashna-sms-summary-pills,
+#ashna-tab-bale_email .ashna-be-summary-pills,
+#ashna-tab-social .ashna-sso-summary-pills,
+#ashna-tab-woocommerce .ashna-wc-summary-pills,
+#ashna-tab-security_firewall .ashna-sec-summary-pills,
+#ashna-tab-tools_backup .ashna-tools-summary-pills,
+#ashna-tab-appearance_studio .ashna-studio-summary-pills {
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
 	gap: 7px;
 }
 #ashna-tab-auth_flow .ashna-af-pill,
-#ashna-tab-sms_gateways .ashna-sms-pill {
+#ashna-tab-sms_gateways .ashna-sms-pill,
+#ashna-tab-bale_email .ashna-be-pill,
+#ashna-tab-social .ashna-sso-pill,
+#ashna-tab-woocommerce .ashna-wc-pill,
+#ashna-tab-security_firewall .ashna-sec-pill,
+#ashna-tab-tools_backup .ashna-tools-pill,
+#ashna-tab-appearance_studio .ashna-studio-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -1657,47 +1747,109 @@
 	transition: background 0.25s var(--ashna-ease-80), color 0.25s var(--ashna-ease-80), border-color 0.25s var(--ashna-ease-80);
 }
 #ashna-tab-auth_flow .ashna-af-pill.is-blue,
-#ashna-tab-sms_gateways .ashna-sms-pill.is-blue {
+#ashna-tab-sms_gateways .ashna-sms-pill.is-blue,
+#ashna-tab-bale_email .ashna-be-pill.is-blue,
+#ashna-tab-social .ashna-sso-pill.is-blue,
+#ashna-tab-woocommerce .ashna-wc-pill.is-blue,
+#ashna-tab-security_firewall .ashna-sec-pill.is-blue,
+#ashna-tab-tools_backup .ashna-tools-pill.is-blue,
+#ashna-tab-appearance_studio .ashna-studio-pill.is-blue {
 	color: #1d4ed8;
 	background: rgba(37, 99, 235, 0.09);
 	border-color: rgba(37, 99, 235, 0.22);
 }
 #ashna-tab-auth_flow .ashna-af-pill.is-green,
-#ashna-tab-sms_gateways .ashna-sms-pill.is-green {
+#ashna-tab-sms_gateways .ashna-sms-pill.is-green,
+#ashna-tab-bale_email .ashna-be-pill.is-green,
+#ashna-tab-social .ashna-sso-pill.is-green,
+#ashna-tab-woocommerce .ashna-wc-pill.is-green,
+#ashna-tab-security_firewall .ashna-sec-pill.is-green,
+#ashna-tab-tools_backup .ashna-tools-pill.is-green,
+#ashna-tab-appearance_studio .ashna-studio-pill.is-green {
 	color: #047857;
 	background: rgba(16, 185, 129, 0.1);
 	border-color: rgba(16, 185, 129, 0.24);
 }
 #ashna-tab-auth_flow .ashna-af-pill.is-purple,
-#ashna-tab-sms_gateways .ashna-sms-pill.is-purple {
+#ashna-tab-sms_gateways .ashna-sms-pill.is-purple,
+#ashna-tab-bale_email .ashna-be-pill.is-purple,
+#ashna-tab-social .ashna-sso-pill.is-purple,
+#ashna-tab-woocommerce .ashna-wc-pill.is-purple,
+#ashna-tab-security_firewall .ashna-sec-pill.is-purple,
+#ashna-tab-tools_backup .ashna-tools-pill.is-purple,
+#ashna-tab-appearance_studio .ashna-studio-pill.is-purple {
 	color: #6d28d9;
 	background: rgba(139, 92, 246, 0.1);
 	border-color: rgba(139, 92, 246, 0.24);
 }
-#ashna-tab-sms_gateways .ashna-sms-pill.is-amber {
+#ashna-tab-sms_gateways .ashna-sms-pill.is-amber,
+#ashna-tab-bale_email .ashna-be-pill.is-amber,
+#ashna-tab-social .ashna-sso-pill.is-amber,
+#ashna-tab-woocommerce .ashna-wc-pill.is-amber,
+#ashna-tab-security_firewall .ashna-sec-pill.is-amber,
+#ashna-tab-tools_backup .ashna-tools-pill.is-amber {
 	color: #b45309;
 	background: rgba(245, 158, 11, 0.11);
 	border-color: rgba(245, 158, 11, 0.26);
 }
-#ashna-tab-sms_gateways .ashna-sms-pill.is-red {
+#ashna-tab-sms_gateways .ashna-sms-pill.is-red,
+#ashna-tab-bale_email .ashna-be-pill.is-red,
+#ashna-tab-social .ashna-sso-pill.is-red,
+#ashna-tab-woocommerce .ashna-wc-pill.is-red,
+#ashna-tab-security_firewall .ashna-sec-pill.is-red,
+#ashna-tab-tools_backup .ashna-tools-pill.is-red {
 	color: #b91c1c;
 	background: rgba(239, 68, 68, 0.1);
 	border-color: rgba(239, 68, 68, 0.26);
 }
 #ashna-tab-auth_flow .ashna-af-pill.is-muted,
-#ashna-tab-sms_gateways .ashna-sms-pill.is-muted {
+#ashna-tab-sms_gateways .ashna-sms-pill.is-muted,
+#ashna-tab-bale_email .ashna-be-pill.is-muted,
+#ashna-tab-social .ashna-sso-pill.is-muted,
+#ashna-tab-woocommerce .ashna-wc-pill.is-muted,
+#ashna-tab-security_firewall .ashna-sec-pill.is-muted,
+#ashna-tab-tools_backup .ashna-tools-pill.is-muted,
+#ashna-tab-appearance_studio .ashna-studio-pill.is-muted {
 	color: var(--s-text-muted);
 	background: var(--s-bg-subtle);
 	border-color: var(--s-border);
 }
 #ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-af-pill.is-blue,
-#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-blue { color: #60a5fa; }
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-blue,
+#ashna-app-shell.is-dark #ashna-tab-bale_email .ashna-be-pill.is-blue,
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-pill.is-blue,
+#ashna-app-shell.is-dark #ashna-tab-woocommerce .ashna-wc-pill.is-blue,
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-pill.is-blue,
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-pill.is-blue,
+#ashna-app-shell.is-dark #ashna-tab-appearance_studio .ashna-studio-pill.is-blue { color: #60a5fa; }
 #ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-af-pill.is-green,
-#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-green { color: #34d399; }
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-green,
+#ashna-app-shell.is-dark #ashna-tab-bale_email .ashna-be-pill.is-green,
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-pill.is-green,
+#ashna-app-shell.is-dark #ashna-tab-woocommerce .ashna-wc-pill.is-green,
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-pill.is-green,
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-pill.is-green,
+#ashna-app-shell.is-dark #ashna-tab-appearance_studio .ashna-studio-pill.is-green { color: #34d399; }
 #ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-af-pill.is-purple,
-#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-purple { color: #a78bfa; }
-#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-amber { color: #fbbf24; }
-#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-red { color: #f87171; }
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-purple,
+#ashna-app-shell.is-dark #ashna-tab-bale_email .ashna-be-pill.is-purple,
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-pill.is-purple,
+#ashna-app-shell.is-dark #ashna-tab-woocommerce .ashna-wc-pill.is-purple,
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-pill.is-purple,
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-pill.is-purple,
+#ashna-app-shell.is-dark #ashna-tab-appearance_studio .ashna-studio-pill.is-purple { color: #a78bfa; }
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-amber,
+#ashna-app-shell.is-dark #ashna-tab-bale_email .ashna-be-pill.is-amber,
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-pill.is-amber,
+#ashna-app-shell.is-dark #ashna-tab-woocommerce .ashna-wc-pill.is-amber,
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-pill.is-amber,
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-pill.is-amber { color: #fbbf24; }
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-pill.is-red,
+#ashna-app-shell.is-dark #ashna-tab-bale_email .ashna-be-pill.is-red,
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-pill.is-red,
+#ashna-app-shell.is-dark #ashna-tab-woocommerce .ashna-wc-pill.is-red,
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-pill.is-red,
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-pill.is-red { color: #f87171; }
 
 @container ashna-af (max-width: 680px) {
 	#ashna-tab-auth_flow .ashna-af-header {
@@ -1709,6 +1861,514 @@
 	#ashna-tab-sms_gateways .ashna-sms-header {
 		flex-direction: column;
 		align-items: stretch;
+	}
+}
+@container ashna-be (max-width: 680px) {
+	#ashna-tab-bale_email .ashna-be-header {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+@container ashna-social (max-width: 680px) {
+	#ashna-tab-social .ashna-sso-header {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+@container ashna-studio (max-width: 680px) {
+	#ashna-tab-appearance_studio .ashna-studio-header {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}
+
+/* Appearance Studio Polish: Active Preset, Color Picker Hex & Responsive Accordion Spacing */
+#ashna-tab-appearance_studio .ashna-preset-btn {
+	transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+#ashna-tab-appearance_studio .ashna-preset-btn.is-active {
+	border-color: var(--s-primary) !important;
+	background: var(--s-primary-soft) !important;
+	box-shadow: 0 0 0 3px var(--s-primary-soft);
+}
+#ashna-tab-appearance_studio .ashna-color-input-wrap {
+	justify-content: space-between;
+}
+#ashna-tab-appearance_studio .ashna-color-input-wrap span {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--s-text-muted);
+	direction: ltr;
+	letter-spacing: 0.02em;
+}
+#ashna-tab-appearance_studio .ashna-accordion-card.is-open {
+	border-color: rgba(59, 130, 246, 0.35);
+}
+@container ashna-wc (max-width: 680px) {
+	#ashna-tab-woocommerce .ashna-wc-header {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* WooCommerce & Integrations Tab (#ashna-tab-woocommerce): Compact Bento Cards & Lists */
+#ashna-tab-woocommerce .ashna-wc-header {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px 18px;
+	padding: 2px 2px 14px;
+	margin-bottom: 14px;
+	border-bottom: 1px solid var(--s-border);
+}
+#ashna-tab-woocommerce .ashna-wc-summary-pills {
+	justify-content: flex-end;
+}
+@container ashna-wc (max-width: 960px) {
+	#ashna-tab-woocommerce .ashna-wc-header {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-woocommerce .ashna-wc-summary-pills {
+		justify-content: flex-start;
+	}
+}
+#ashna-tab-woocommerce > .ashna-bento-row {
+	align-items: stretch;
+	gap: 16px;
+	margin-bottom: 16px;
+}
+#ashna-tab-woocommerce > .ashna-bento-row:has(#ashna-wc-core-card) {
+	grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+}
+#ashna-tab-woocommerce > .ashna-bento-row:has(#ashna-wc-core-card) > .ashna-col-6 {
+	grid-column: auto;
+}
+#ashna-tab-woocommerce > .ashna-bento-row > .ashna-card {
+	min-width: 0;
+	height: 100%;
+	box-sizing: border-box;
+}
+#ashna-tab-woocommerce .ashna-card {
+	padding: 18px 20px;
+}
+#ashna-tab-woocommerce .ashna-card-head {
+	margin-bottom: 12px;
+	padding-bottom: 11px;
+}
+#ashna-tab-woocommerce .ashna-wc-switches-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+}
+#ashna-tab-woocommerce .ashna-switch-row {
+	margin: 0;
+	padding: 11px 14px;
+	gap: 12px;
+}
+#ashna-tab-woocommerce .ashna-switch-row strong {
+	font-size: 12.8px;
+	line-height: 1.55;
+	margin-bottom: 2px;
+}
+#ashna-tab-woocommerce .ashna-switch-row p {
+	font-size: 11.4px;
+	line-height: 1.65;
+}
+#ashna-tab-woocommerce .ashna-wc-dep-badge {
+	display: inline-flex;
+	align-items: center;
+	margin-inline-start: 6px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	font-size: 10.3px;
+	font-weight: 700;
+	color: #b45309;
+	background: rgba(245, 158, 11, 0.12);
+	border: 1px solid rgba(245, 158, 11, 0.28);
+	vertical-align: middle;
+}
+#ashna-app-shell.is-dark #ashna-tab-woocommerce .ashna-wc-dep-badge {
+	color: #fbbf24;
+}
+#ashna-tab-woocommerce .ashna-wc-note-flex {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 12px;
+	margin-top: 12px;
+	padding: 10px 13px;
+	font-size: 12px;
+	line-height: 1.7;
+}
+#ashna-tab-woocommerce #ashna-login-page-card .ashna-wc-note-flex {
+	margin-top: auto;
+}
+#ashna-tab-woocommerce #ashna-login-page-card .ashna-wc-switches-stack {
+	margin-bottom: 12px;
+}
+#ashna-tab-woocommerce .ashna-wc-note-flex .ashna-wc-note-btn {
+	flex-shrink: 0;
+	min-height: 32px;
+	padding: 5px 11px;
+	font-size: 11.5px;
+}
+#ashna-tab-woocommerce #ashna-dokan-card.is-plugin-inactive .ashna-card-icon,
+#ashna-tab-woocommerce #ashna-dokan-card.is-plugin-inactive .ashna-check-list,
+#ashna-tab-woocommerce #ashna-lms-card.is-plugin-inactive .ashna-card-icon,
+#ashna-tab-woocommerce #ashna-lms-card.is-plugin-inactive .ashna-wc-member-list,
+#ashna-tab-woocommerce #ashna-wcfm-card.is-plugin-inactive .ashna-card-icon,
+#ashna-tab-woocommerce #ashna-wcfm-card.is-plugin-inactive .ashna-check-list {
+	opacity: 0.78;
+}
+#ashna-tab-woocommerce #ashna-dokan-card .ashna-check-list,
+#ashna-tab-woocommerce #ashna-wcfm-card .ashna-check-list {
+	margin-top: 12px;
+	gap: 8px;
+}
+#ashna-tab-woocommerce .ashna-lms-status-grid {
+	margin-top: 12px;
+}
+#ashna-tab-woocommerce .ashna-wc-dokan-shortcode-li {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px 8px;
+}
+#ashna-tab-woocommerce .ashna-wc-dokan-shortcode-li::before {
+	top: 2px;
+}
+#ashna-tab-woocommerce .ashna-wc-dokan-shortcode-li .ashna-copy-btn.is-compact {
+	padding: 3px 9px;
+	font-size: 11px;
+	border-radius: 7px;
+}
+#ashna-tab-woocommerce .ashna-wc-member-list {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 9px;
+	flex: 1;
+	align-content: stretch;
+}
+#ashna-tab-woocommerce .ashna-wc-member-item {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-start;
+	gap: 4px;
+	padding: 11px 12px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	transition: border-color 0.2s var(--ashna-ease-80), background 0.2s var(--ashna-ease-80);
+}
+#ashna-tab-woocommerce .ashna-wc-member-item.is-active {
+	border-color: rgba(16, 185, 129, 0.34);
+	background: rgba(16, 185, 129, 0.06);
+}
+#ashna-tab-woocommerce .ashna-wc-member-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 2px;
+}
+#ashna-tab-woocommerce .ashna-wc-member-head strong {
+	font-size: 12.6px;
+	font-weight: 800;
+	color: var(--s-text);
+}
+#ashna-tab-woocommerce .ashna-wc-member-item p {
+	margin: 0;
+	font-size: 11.4px;
+	line-height: 1.65;
+	color: var(--s-text-muted);
+}
+@container ashna-wc (max-width: 1020px) {
+	#ashna-tab-woocommerce > .ashna-bento-row,
+	#ashna-tab-woocommerce > .ashna-bento-row:has(#ashna-wc-core-card) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-woocommerce > .ashna-bento-row > .ashna-col-6 {
+		grid-column: 1 / -1;
+	}
+	#ashna-tab-woocommerce > .ashna-bento-row > .ashna-card {
+		height: auto;
+	}
+}
+
+/* Role-based Redirects & Bottom Row (Elementor + Shortcodes) */
+#ashna-tab-woocommerce #ashna-role-redirect-card {
+	margin-bottom: 16px;
+}
+#ashna-tab-woocommerce .ashna-wc-roles-grid {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+#ashna-tab-woocommerce .ashna-wc-role-field {
+	flex: 1 1 calc(25% - 10px);
+	min-width: 0;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 9px 12px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	transition: border-color 0.2s var(--ashna-ease-80), background 0.2s var(--ashna-ease-80);
+}
+#ashna-tab-woocommerce .ashna-wc-role-field.has-value {
+	border-color: rgba(16, 185, 129, 0.36);
+	background: rgba(16, 185, 129, 0.05);
+}
+#ashna-tab-woocommerce .ashna-wc-role-field label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 5px;
+}
+#ashna-app-shell #ashna-tab-woocommerce .ashna-wc-role-field input {
+	min-height: 36px;
+	padding: 6px 10px;
+	font-size: 12.2px;
+}
+#ashna-tab-woocommerce .ashna-wc-role-name {
+	font-size: 12.2px;
+	font-weight: 700;
+	color: var(--s-text);
+	min-width: 0;
+}
+#ashna-tab-woocommerce .ashna-wc-role-key {
+	padding: 1px 7px;
+	border-radius: 6px;
+	font-size: 10.6px;
+	background: var(--s-bg-surface);
+	border: 1px solid var(--s-border);
+	color: var(--s-text-muted);
+	flex-shrink: 0;
+}
+#ashna-tab-woocommerce .ashna-wc-role-hint {
+	margin-top: 10px;
+	padding: 8px 12px;
+	font-size: 11.6px;
+	line-height: 1.65;
+}
+#ashna-tab-woocommerce .ashna-wc-bottom-row {
+	display: grid;
+	grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	gap: 16px;
+	align-items: stretch;
+	margin-bottom: 0;
+}
+#ashna-tab-woocommerce .ashna-wc-el-list {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	flex: 1;
+}
+#ashna-tab-woocommerce .ashna-el-widget-card {
+	flex: 1;
+	align-items: center;
+	padding: 12px 14px;
+	border-radius: 13px;
+}
+#ashna-tab-woocommerce .ashna-el-widget-body p {
+	margin: 0;
+	font-size: 11.5px;
+	line-height: 1.65;
+	color: var(--s-text-muted);
+}
+#ashna-tab-woocommerce .ashna-wc-shortcodes-card .ashna-copy-cards-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	flex: 1;
+}
+#ashna-tab-woocommerce .ashna-wc-shortcodes-card .ashna-copy-card {
+	padding: 11px 13px;
+	gap: 8px;
+	justify-content: space-between;
+}
+#ashna-tab-woocommerce .ashna-wc-shortcodes-card .ashna-copy-card strong {
+	font-size: 12px;
+	line-height: 1.5;
+}
+#ashna-tab-woocommerce .ashna-wc-copy-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+#ashna-tab-woocommerce .ashna-wc-copy-row code {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding: 6px 9px;
+	font-size: 11.8px;
+}
+#ashna-tab-woocommerce .ashna-wc-copy-row .ashna-copy-btn {
+	flex-shrink: 0;
+	align-self: stretch;
+	white-space: nowrap;
+	padding: 6px 12px;
+}
+#ashna-app-shell .ashna-copy-btn.is-copied {
+	border-color: rgba(16, 185, 129, 0.45);
+	background: rgba(16, 185, 129, 0.12);
+	color: #047857;
+}
+#ashna-app-shell.is-dark .ashna-copy-btn.is-copied {
+	color: #34d399;
+}
+@container ashna-wc (max-width: 1020px) {
+	#ashna-tab-woocommerce .ashna-wc-bottom-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container ashna-wc (max-width: 779px) {
+	#ashna-tab-woocommerce .ashna-wc-role-field {
+		flex: 1 1 calc(50% - 6px);
+	}
+}
+@container ashna-wc (max-width: 640px) {
+	#ashna-tab-woocommerce .ashna-wc-member-list,
+	#ashna-tab-woocommerce .ashna-wc-shortcodes-card .ashna-copy-cards-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container ashna-wc (max-width: 520px) {
+	#ashna-tab-woocommerce .ashna-wc-role-field {
+		flex: 1 1 100%;
+	}
+}
+
+/* Global Portal Tooltip Override: never show scrollbars inside any tooltip bubble */
+body > .ashna-help-bubble.ashna-help-bubble-portal,
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-help-bubble {
+	max-height: none !important;
+	overflow: visible !important;
+	overflow-x: visible !important;
+	overflow-y: visible !important;
+	overflow-wrap: break-word;
+	line-height: 1.78 !important;
+}
+
+/* Bale & Email Tab: Compact Cards, Choice Grid & Field Grids */
+#ashna-tab-bale_email > .ashna-bento-row {
+	align-items: start;
+	gap: 16px;
+	margin-bottom: 16px;
+}
+#ashna-tab-bale_email > .ashna-bento-row > .ashna-card {
+	min-width: 0;
+	box-sizing: border-box;
+}
+#ashna-tab-bale_email .ashna-card {
+	padding: 18px 20px;
+}
+#ashna-tab-bale_email .ashna-card-head {
+	margin-bottom: 12px;
+	padding-bottom: 11px;
+}
+#ashna-tab-bale_email .ashna-fields-grid {
+	gap: 10px 12px;
+}
+#ashna-app-shell #ashna-tab-bale_email textarea {
+	min-height: 64px;
+	height: 108px;
+}
+#ashna-app-shell #ashna-tab-bale_email #bale_message_template {
+	height: 108px;
+}
+#ashna-app-shell #ashna-tab-bale_email #email_body_text {
+	height: 148px;
+}
+#ashna-tab-bale_email .ashna-be-email-body-field {
+	margin-top: 10px;
+}
+#ashna-tab-bale_email .ashna-be-bale-card .ashna-be-card-logo {
+	width: 40px;
+	height: 40px;
+	flex-shrink: 0;
+}
+#ashna-tab-bale_email .ashna-be-bale-card .ashna-choice-grid.ashna-cols-2 {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+#ashna-tab-bale_email .ashna-be-bale-card .ashna-choice-card {
+	justify-content: flex-start;
+	gap: 10px;
+	padding: 12px 14px;
+}
+#ashna-tab-bale_email .ashna-be-bale-card .ashna-choice-body {
+	flex: 1;
+	gap: 3px;
+}
+#ashna-tab-bale_email .ashna-be-bale-card .ashna-choice-body strong {
+	font-size: 13.5px;
+	line-height: 1.45;
+}
+#ashna-tab-bale_email .ashna-be-bale-card .ashna-choice-body small {
+	font-size: 11.8px;
+	line-height: 1.6;
+}
+#ashna-tab-bale_email #ashna-bale-safir-box,
+#ashna-tab-bale_email #ashna-bale-bot-box {
+	margin-top: 14px;
+}
+#ashna-tab-bale_email #ashna-bale-bot-box .ashna-field + .ashna-field {
+	margin-top: 10px;
+}
+#ashna-tab-bale_email #ashna-msgway-card {
+	margin-top: 16px;
+}
+#ashna-tab-bale_email .ashna-info-note {
+	margin-top: 12px;
+	padding: 9px 12px;
+	font-size: 11.8px;
+	line-height: 1.65;
+}
+#ashna-tab-bale_email .ashna-info-note svg {
+	flex-shrink: 0;
+}
+#ashna-tab-bale_email .ashna-info-note.is-warning {
+	margin: 0 0 12px;
+}
+#ashna-tab-bale_email .ashna-be-subgroup-label {
+	margin-bottom: 9px;
+	font-size: 11.6px;
+	font-weight: 750;
+	color: var(--s-text-secondary);
+}
+#ashna-tab-bale_email .ashna-be-subgroup-label span {
+	font-weight: 500;
+	color: var(--s-text-muted);
+	font-size: 11.2px;
+}
+#ashna-tab-bale_email .ashna-be-msgway-sms-group {
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px dashed var(--s-border);
+}
+@container ashna-be (max-width: 960px) {
+	#ashna-tab-bale_email .ashna-be-msgway-card .ashna-fields-grid.ashna-cols-3 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container ashna-be (max-width: 640px) {
+	#ashna-tab-bale_email .ashna-be-msgway-card .ashna-fields-grid.ashna-cols-3,
+	#ashna-tab-bale_email .ashna-be-msgway-card .ashna-fields-grid.ashna-cols-2 {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container ashna-be (max-width: 600px) {
+	#ashna-tab-bale_email .ashna-be-bale-card .ashna-choice-grid.ashna-cols-2,
+	#ashna-tab-bale_email .ashna-be-bale-card .ashna-fields-grid.ashna-cols-2,
+	#ashna-tab-bale_email .ashna-be-email-card .ashna-fields-grid.ashna-cols-2 {
+		grid-template-columns: minmax(0, 1fr);
 	}
 }
 
@@ -1967,10 +2627,17 @@
 /* ==========================================================================
    SMS Gateways Tab (#ashna-tab-sms_gateways): Notices & Visible Helper Copy
    ========================================================================== */
-#ashna-tab-sms_gateways .ashna-sms-channel-notice[hidden] {
+#ashna-tab-sms_gateways .ashna-sms-channel-notice[hidden],
+#ashna-tab-bale_email .ashna-be-channel-notice[hidden],
+#ashna-tab-social .ashna-sso-ssl-notice[hidden],
+#ashna-tab-woocommerce .ashna-wc-notice[hidden],
+#ashna-tab-woocommerce #ashna-wc-notice-jump[hidden] {
 	display: none;
 }
-#ashna-tab-sms_gateways .ashna-sms-channel-notice {
+#ashna-tab-sms_gateways .ashna-sms-channel-notice,
+#ashna-tab-bale_email .ashna-be-channel-notice,
+#ashna-tab-social .ashna-sso-ssl-notice,
+#ashna-tab-woocommerce .ashna-wc-notice {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -1985,18 +2652,27 @@
 	font-size: 12.2px;
 	line-height: 1.7;
 }
-#ashna-tab-sms_gateways .ashna-sms-channel-notice-copy {
+#ashna-tab-sms_gateways .ashna-sms-channel-notice-copy,
+#ashna-tab-bale_email .ashna-be-channel-notice-copy,
+#ashna-tab-social .ashna-sso-ssl-notice-copy,
+#ashna-tab-woocommerce .ashna-wc-notice-copy {
 	display: flex;
 	align-items: center;
 	gap: 9px;
 	flex: 1 1 280px;
 	min-width: 0;
 }
-#ashna-tab-sms_gateways .ashna-sms-channel-notice-copy svg {
+#ashna-tab-sms_gateways .ashna-sms-channel-notice-copy svg,
+#ashna-tab-bale_email .ashna-be-channel-notice-copy svg,
+#ashna-tab-social .ashna-sso-ssl-notice-copy svg,
+#ashna-tab-woocommerce .ashna-wc-notice-copy svg {
 	flex-shrink: 0;
 	color: #d97706;
 }
-#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-channel-notice-copy svg {
+#ashna-app-shell.is-dark #ashna-tab-sms_gateways .ashna-sms-channel-notice-copy svg,
+#ashna-app-shell.is-dark #ashna-tab-bale_email .ashna-be-channel-notice-copy svg,
+#ashna-app-shell.is-dark #ashna-tab-social .ashna-sso-ssl-notice-copy svg,
+#ashna-app-shell.is-dark #ashna-tab-woocommerce .ashna-wc-notice-copy svg {
 	color: #fbbf24;
 }
 #ashna-tab-sms_gateways .ashna-gw-box-head h3 {
@@ -2353,4 +3029,2470 @@
 #ashna-app-shell #ashna-tab-sms_gateways .ashna-failover-note { margin-top: 10px; padding: 9px 14px; line-height: 1.7; }
 @container ashna-sms (max-width: 420px) {
 	#ashna-tab-sms_gateways .ashna-failover-timing .ashna-field { grid-template-columns: minmax(0, 1fr) 72px; padding: 10px 12px; }
+}
+
+/* Security & Anti-Spam Tab (#ashna-tab-security_firewall): Header, Alerts & Shield Card */
+#ashna-tab-security_firewall .ashna-sec-header {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px 18px;
+	margin-bottom: 14px;
+}
+#ashna-tab-security_firewall .ashna-sec-summary-pills {
+	justify-content: flex-end;
+}
+@container ashna-sec (max-width: 960px) {
+	#ashna-tab-security_firewall .ashna-sec-header {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-security_firewall .ashna-sec-summary-pills {
+		justify-content: flex-start;
+	}
+}
+#ashna-tab-security_firewall .ashna-sec-alerts {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	margin-bottom: 16px;
+}
+#ashna-tab-security_firewall .ashna-sec-notice {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 16px;
+	flex-wrap: wrap;
+	padding: 11px 15px;
+	border-radius: 13px;
+	font-size: 12.2px;
+	line-height: 1.75;
+	border: 1px solid transparent;
+}
+#ashna-tab-security_firewall .ashna-sec-notice.is-danger {
+	color: #991b1b;
+	background: rgba(239, 68, 68, 0.08);
+	border-color: rgba(239, 68, 68, 0.28);
+}
+#ashna-tab-security_firewall .ashna-sec-notice.is-warning {
+	color: #92400e;
+	background: rgba(245, 158, 11, 0.09);
+	border-color: rgba(245, 158, 11, 0.28);
+}
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-notice.is-danger {
+	color: #fca5a5;
+	background: rgba(239, 68, 68, 0.12);
+	border-color: rgba(239, 68, 68, 0.34);
+}
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-notice.is-warning {
+	color: #fcd34d;
+	background: rgba(245, 158, 11, 0.12);
+	border-color: rgba(245, 158, 11, 0.32);
+}
+#ashna-tab-security_firewall .ashna-sec-notice-copy {
+	display: flex;
+	align-items: flex-start;
+	gap: 9px;
+	flex: 1 1 320px;
+	min-width: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-notice-copy svg {
+	flex: none;
+	margin-top: 3px;
+}
+#ashna-tab-security_firewall .ashna-card {
+	padding: 18px 20px;
+	min-width: 0;
+	box-sizing: border-box;
+}
+#ashna-tab-security_firewall .ashna-card-head {
+	margin-bottom: 13px;
+	padding-bottom: 11px;
+}
+#ashna-tab-security_firewall .ashna-sec-shield-card {
+	margin-bottom: 16px;
+}
+#ashna-tab-security_firewall .ashna-sec-shield-card.is-attack-active {
+	border-color: rgba(239, 68, 68, 0.35);
+	box-shadow: 0 12px 28px -20px rgba(239, 68, 68, 0.35);
+}
+#ashna-tab-security_firewall .ashna-sec-limit-row {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+	align-items: stretch;
+}
+#ashna-tab-security_firewall .ashna-sec-limit {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 13px 14px;
+	border-radius: 13px;
+	background: var(--s-bg-subtle);
+	border: 1px solid var(--s-border);
+	margin: 0;
+	min-width: 0;
+	transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+#ashna-tab-security_firewall .ashna-sec-limit:focus-within {
+	border-color: var(--s-primary);
+	box-shadow: 0 0 0 3px var(--s-primary-soft);
+}
+#ashna-tab-security_firewall .ashna-sec-limit-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+#ashna-tab-security_firewall .ashna-sec-limit-head span {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 12.5px;
+	font-weight: 800;
+	color: var(--s-text);
+}
+#ashna-tab-security_firewall .ashna-sec-limit-head em {
+	font-style: normal;
+	font-size: 10.8px;
+	font-weight: 700;
+	color: var(--s-text-muted);
+	white-space: nowrap;
+}
+#ashna-app-shell #ashna-tab-security_firewall input[type="text"].ashna-sec-limit-input {
+	width: 100%;
+	height: 38px;
+	min-height: 38px;
+	padding: 0 12px !important;
+	border-radius: 10px;
+	border: 1px solid var(--s-border-input);
+	background: var(--s-bg-surface);
+	color: var(--s-text);
+	font-size: 16px;
+	font-weight: 800;
+	text-align: center;
+}
+#ashna-app-shell #ashna-tab-security_firewall input[type="text"].ashna-sec-limit-input:focus {
+	border-color: var(--s-primary) !important;
+	background: var(--s-bg-surface) !important;
+	color: var(--s-text) !important;
+	box-shadow: 0 0 0 3px var(--s-primary-soft) !important;
+}
+#ashna-tab-security_firewall .ashna-sec-limit small {
+	margin-top: auto;
+	font-size: 11px;
+	line-height: 1.65;
+	color: var(--s-text-muted);
+}
+#ashna-tab-security_firewall .ashna-sec-more {
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px dashed var(--s-border);
+}
+#ashna-tab-security_firewall .ashna-sec-advanced-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px 14px;
+	margin-top: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-advanced-grid .ashna-field {
+	padding: 11px 12px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	margin: 0;
+	min-width: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-advanced-grid .ashna-field small {
+	display: block;
+	margin-top: 5px;
+	font-size: 11px;
+	line-height: 1.6;
+	color: var(--s-text-muted);
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+	margin-top: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-panel {
+	padding: 11px 13px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	min-width: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-panel .ashna-switch-row {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-panel .ashna-switch-text strong {
+	display: block;
+	font-size: 12.2px;
+	margin-bottom: 2px;
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-panel .ashna-switch-text p {
+	margin: 0;
+	font-size: 11px;
+	line-height: 1.55;
+	color: var(--s-text-muted);
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-fields {
+	margin-top: 10px;
+	padding-top: 10px;
+	border-top: 1px dashed var(--s-border);
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-fields.ashna-sec-autoban-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-fields .ashna-field {
+	margin: 0;
+	min-width: 0;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-escalate-fields input,
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-escalate-fields select {
+	min-height: 36px !important;
+	padding: 5px 10px !important;
+	font-size: 12px !important;
+}
+#ashna-tab-security_firewall .ashna-sec-escalate-fields small {
+	display: block;
+	margin-top: 4px;
+	font-size: 10.8px;
+	color: var(--s-text-muted);
+}
+@container ashna-sec (max-width: 1040px) {
+	#ashna-tab-security_firewall .ashna-sec-limit-row {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	#ashna-tab-security_firewall .ashna-sec-advanced-grid,
+	#ashna-tab-security_firewall .ashna-sec-escalate-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container ashna-sec (max-width: 600px) {
+	#ashna-tab-security_firewall .ashna-sec-limit-row,
+	#ashna-tab-security_firewall .ashna-sec-advanced-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-security_firewall .ashna-sec-escalate-fields.ashna-sec-autoban-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* Row 2 (Captcha + Real IP 1:1) & Row 3 (3-col Firewall Lists) */
+#ashna-tab-security_firewall .ashna-sec-mid-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	align-items: stretch;
+	margin: 0 0 16px;
+}
+#ashna-tab-security_firewall .ashna-sec-mid-row > .ashna-card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-width: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-captcha-card #ashna-captcha-keys-wrap {
+	margin-top: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-captcha-card .ashna-sec-keys-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-captcha-card #ashna-captcha-keys-wrap .ashna-field {
+	margin: 0;
+	min-width: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-secret-wrap {
+	position: relative;
+	display: flex;
+	align-items: center;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-secret-wrap input {
+	padding-inline-start: 13px !important;
+	padding-inline-end: 44px !important;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-secret-wrap input::placeholder {
+	color: var(--s-text-muted);
+	opacity: 0.7;
+}
+#ashna-tab-security_firewall .ashna-sec-cap-text-preview-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+#ashna-tab-security_firewall .ashna-sec-cap-preview-img {
+	display: block;
+	max-width: 188px;
+	height: 50px;
+	width: auto;
+	border-radius: 9px;
+	border: 1px solid var(--s-border);
+}
+#ashna-tab-security_firewall .ashna-sec-eye-btn {
+	position: absolute;
+	inset-inline-end: 6px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--s-text-muted);
+	cursor: pointer;
+	transition: color 0.16s ease, background 0.16s ease;
+}
+#ashna-tab-security_firewall .ashna-sec-eye-btn:hover {
+	color: var(--s-text);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-security_firewall .ashna-sec-eye-btn:focus-visible {
+	outline: 2px solid var(--s-primary);
+	outline-offset: 1px;
+}
+#ashna-tab-security_firewall .ashna-sec-eye-btn .is-eye-hide {
+	display: none;
+}
+#ashna-tab-security_firewall .ashna-sec-eye-btn[aria-pressed="true"] .is-eye-show {
+	display: none;
+}
+#ashna-tab-security_firewall .ashna-sec-eye-btn[aria-pressed="true"] .is-eye-hide {
+	display: block;
+}
+#ashna-tab-security_firewall .ashna-sec-mid-row .ashna-info-note {
+	margin-top: auto;
+	padding-block: 10px;
+	padding-inline: 12px;
+	font-size: 11.8px;
+	line-height: 1.7;
+}
+#ashna-tab-security_firewall .ashna-sec-captcha-card #ashna-captcha-missing-key-note {
+	margin-top: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-ip .ashna-switch-row {
+	margin: 0 0 12px;
+	padding: 11px 14px;
+	gap: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-ip .ashna-switch-text strong {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 12.6px;
+	margin-bottom: 2px;
+}
+#ashna-tab-security_firewall .ashna-sec-ip .ashna-switch-text p {
+	margin: 0;
+	font-size: 11.4px;
+	line-height: 1.65;
+	color: var(--s-text-muted);
+}
+#ashna-tab-security_firewall .ashna-sec-field-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+	margin-bottom: 6px;
+}
+#ashna-tab-security_firewall .ashna-sec-field-head label {
+	margin: 0;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-field-head .ashna-fetch-arvan-btn {
+	min-height: 30px;
+	padding: 4px 10px;
+	font-size: 11.3px;
+}
+#ashna-app-shell #ashna-tab-security_firewall #trusted_proxies {
+	min-height: 62px;
+}
+#ashna-tab-security_firewall .ashna-sec-ip-table-wrap {
+	margin: 12px 0;
+	overflow-x: auto;
+	border: 1px solid var(--s-border);
+	border-radius: 12px;
+	background: var(--s-bg-subtle);
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-ip-table {
+	margin: 0;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-ip-table td {
+	padding: 8px 12px;
+	font-size: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-ip-headers-cell {
+	font-size: 11.5px;
+	word-break: break-word;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-card {
+	padding: 14px 16px;
+	margin-bottom: 14px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-card > .ashna-card-head {
+	margin-bottom: 10px;
+	padding-bottom: 9px;
+	gap: 8px 14px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-head-badges {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	flex-wrap: wrap;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-head-badges .ashna-sec-pill {
+	font-size: 11px;
+	padding: 3px 9px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-card #ashna-geo-self-lockout-warn {
+	margin-bottom: 10px;
+	padding: 8px 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-modes {
+	gap: 10px;
+	margin-bottom: 10px;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-geo-card .ashna-choice-card {
+	padding: 10px 12px;
+	gap: 6px;
+	border-radius: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-inline-head {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-inline-head strong {
+	font-size: 12.6px;
+	line-height: 1.45;
+	color: var(--s-text);
+}
+#ashna-tab-security_firewall .ashna-sec-geo-card .ashna-choice-icon-svg {
+	width: 30px;
+	height: 30px;
+	border-radius: 9px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-card .ashna-choice-body small {
+	display: block;
+	font-size: 11.2px;
+	line-height: 1.5;
+	color: var(--s-text-muted);
+}
+#ashna-tab-security_firewall .ashna-sec-geo-card .ashna-choice-icon-svg.is-muted {
+	background: rgba(100, 116, 139, 0.14);
+	color: var(--s-text-muted);
+	border-color: rgba(100, 116, 139, 0.25);
+}
+#ashna-tab-security_firewall .ashna-sec-geo-card .ashna-choice-icon-svg.is-red {
+	background: rgba(239, 68, 68, 0.14);
+	color: #ef4444;
+	border-color: rgba(239, 68, 68, 0.25);
+}
+#ashna-tab-security_firewall .ashna-sec-geo-block-panel {
+	padding: 10px 12px;
+	margin-bottom: 10px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-security_firewall .ashna-sec-geo-scopes {
+	gap: 10px;
+	margin-top: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-extras {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	align-items: center;
+	margin-top: 10px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-extras > .ashna-switch-row,
+#ashna-tab-security_firewall .ashna-sec-geo-extras > .ashna-field {
+	margin: 0;
+	min-width: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-extras:has(> #ashna-geo-email-wrap[style*="none"]) > .ashna-field {
+	grid-column: 1 / -1;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-extras > .ashna-switch-row {
+	padding: 8px 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-extras > .ashna-switch-row strong {
+	font-size: 12px;
+	margin-bottom: 1px;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-extras > .ashna-switch-row p {
+	margin: 0;
+	font-size: 11px;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-geo-extras #geo_block_message {
+	min-height: 38px !important;
+	padding: 6px 11px !important;
+	font-size: 12.2px !important;
+}
+#ashna-tab-security_firewall .ashna-sec-geo-card > .ashna-info-note {
+	padding: 7px 11px;
+	font-size: 11.3px;
+	margin: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-firewall-card {
+	margin-bottom: 16px;
+}
+#ashna-tab-security_firewall .ashna-sec-firewall-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 14px;
+	align-items: stretch;
+}
+#ashna-tab-security_firewall .ashna-sec-firewall-grid .ashna-field {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 12px 14px;
+	border-radius: 13px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	min-width: 0;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-firewall-grid textarea {
+	min-height: 98px;
+	flex: 1;
+	resize: vertical;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 12.2px;
+	line-height: 1.65;
+}
+#ashna-tab-security_firewall .ashna-sec-firewall-grid .ashna-field small {
+	margin-top: 7px;
+	font-size: 11px;
+	line-height: 1.65;
+	color: var(--s-text-muted);
+}
+@container ashna-sec (max-width: 960px) {
+	#ashna-tab-security_firewall .ashna-sec-mid-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-security_firewall .ashna-sec-geo-modes {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-security_firewall .ashna-sec-geo-scopes,
+	#ashna-tab-security_firewall .ashna-sec-geo-extras {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-security_firewall .ashna-sec-firewall-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container ashna-sec (max-width: 600px) {
+	#ashna-tab-security_firewall .ashna-sec-captcha-card .ashna-sec-keys-grid,
+	#ashna-tab-security_firewall .ashna-sec-firewall-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Row 4 (Live Lockouts & Refused Requests Monitor Cards) */
+#ashna-tab-security_firewall .ashna-sec-bottom-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	align-items: stretch;
+	margin: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-monitor-card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	min-width: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-head-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-clear-btn {
+	min-height: 28px;
+	padding: 3px 10px;
+	font-size: 11px;
+}
+#ashna-tab-security_firewall .ashna-sec-empty[hidden] {
+	display: none !important;
+}
+#ashna-tab-security_firewall .ashna-sec-empty {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-reason-chips {
+	display: flex;
+	flex-wrap: wrap;
+	flex-wrap: balance;
+	gap: 7px;
+	margin-bottom: 12px;
+}
+#ashna-tab-security_firewall .ashna-sec-table-scroll {
+	overflow-x: auto;
+	border: 1px solid var(--s-border);
+	border-radius: 12px;
+	background: var(--s-bg-subtle);
+}
+#ashna-app-shell #ashna-tab-security_firewall .ashna-sec-monitor-table {
+	margin: 0;
+}
+#ashna-tab-security_firewall .ashna-sec-monitor-table th {
+	white-space: nowrap;
+	font-size: 11.4px;
+}
+#ashna-tab-security_firewall .ashna-sec-monitor-table td {
+	font-size: 12px;
+	vertical-align: middle;
+}
+#ashna-tab-security_firewall .ashna-sec-time-cell {
+	font-size: 11.6px;
+	white-space: nowrap;
+}
+#ashna-tab-security_firewall .ashna-sec-target-badge {
+	display: inline-flex;
+	align-items: center;
+	margin-inline-end: 6px;
+	padding: 1px 7px;
+	border-radius: 999px;
+	font-size: 10.2px;
+	font-weight: 700;
+	border: 1px solid transparent;
+}
+#ashna-tab-security_firewall .ashna-sec-target-badge.is-user {
+	color: #6d28d9;
+	background: rgba(139, 92, 246, 0.11);
+	border-color: rgba(139, 92, 246, 0.25);
+}
+#ashna-tab-security_firewall .ashna-sec-target-badge.is-ip {
+	color: #b91c1c;
+	background: rgba(239, 68, 68, 0.1);
+	border-color: rgba(239, 68, 68, 0.25);
+}
+#ashna-tab-security_firewall .ashna-sec-target-badge.is-id {
+	color: #1d4ed8;
+	background: rgba(37, 99, 235, 0.1);
+	border-color: rgba(37, 99, 235, 0.22);
+}
+#ashna-tab-security_firewall .ashna-sec-target-badge.is-ban {
+	color: #9a3412;
+	background: rgba(245, 158, 11, 0.16);
+	border-color: rgba(245, 158, 11, 0.34);
+}
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-target-badge.is-user { color: #c4b5fd; }
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-target-badge.is-ip { color: #fca5a5; }
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-target-badge.is-id { color: #93c5fd; }
+#ashna-app-shell.is-dark #ashna-tab-security_firewall .ashna-sec-target-badge.is-ban { color: #fcd34d; }
+@container ashna-sec (max-width: 960px) {
+	#ashna-tab-security_firewall .ashna-sec-bottom-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Tools & Backup Tab (#ashna-tab-tools_backup) */
+#ashna-tab-tools_backup .ashna-tools-header {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 10px 18px;
+}
+#ashna-tab-tools_backup .ashna-tools-summary-pills {
+	justify-content: flex-end;
+	flex-wrap: balance;
+}
+@container ashna-tools (max-width: 960px) {
+	#ashna-tab-tools_backup .ashna-tools-header {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-tools_backup .ashna-tools-summary-pills {
+		justify-content: flex-start;
+	}
+}
+#ashna-tab-tools_backup .ashna-card {
+	padding: 18px 20px;
+	min-width: 0;
+	box-sizing: border-box;
+}
+#ashna-tab-tools_backup .ashna-card-head {
+	margin-bottom: 14px;
+	padding-bottom: 11px;
+}
+#ashna-tab-tools_backup .ashna-tools-tester-card {
+	margin-bottom: 16px;
+}
+#ashna-tab-tools_backup .ashna-tools-tester-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+	gap: 14px;
+	align-items: start;
+}
+#ashna-tab-tools_backup .ashna-tools-field-hint {
+	display: block;
+	margin-top: 6px;
+	font-size: 11.4px;
+	line-height: 1.6;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup #ashna_test_gateway_field.is-disabled select {
+	opacity: 0.6;
+	cursor: not-allowed;
+}
+#ashna-tab-tools_backup .ashna-tools-tester-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 16px;
+	margin-top: 16px;
+}
+#ashna-tab-tools_backup .ashna-tools-tester-meta {
+	font-size: 12px;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-tools-test-result[hidden] {
+	display: none !important;
+}
+#ashna-tab-tools_backup .ashna-tools-test-result {
+	margin-top: 14px;
+	padding: 13px 16px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	font-size: 12.6px;
+	line-height: 1.75;
+	background: var(--s-bg-subtle);
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-tools-test-result.is-success {
+	background: rgba(16, 185, 129, 0.09);
+	border-color: rgba(16, 185, 129, 0.3);
+	color: #065f46;
+}
+#ashna-tab-tools_backup .ashna-tools-test-result.is-error {
+	background: rgba(239, 68, 68, 0.08);
+	border-color: rgba(239, 68, 68, 0.28);
+	color: #991b1b;
+}
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-test-result.is-success {
+	background: rgba(16, 185, 129, 0.13);
+	border-color: rgba(52, 211, 153, 0.34);
+	color: #6ee7b7;
+}
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-test-result.is-error {
+	background: rgba(239, 68, 68, 0.13);
+	border-color: rgba(248, 113, 113, 0.35);
+	color: #fca5a5;
+}
+#ashna-tab-tools_backup .ashna-tools-result-head {
+	font-weight: 800;
+	margin-bottom: 6px;
+}
+#ashna-tab-tools_backup .ashna-tools-result-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+	font-size: 12px;
+	opacity: 0.95;
+}
+#ashna-tab-tools_backup .ashna-tools-result-response {
+	margin-top: 6px;
+	padding-top: 6px;
+	border-top: 1px dashed currentColor;
+	font-size: 11.8px;
+	word-break: break-word;
+	opacity: 0.9;
+}
+#ashna-tab-tools_backup .ashna-tools-bento-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+	align-items: stretch;
+}
+#ashna-tab-tools_backup .ashna-tools-backup-card,
+#ashna-tab-tools_backup .ashna-tools-maintenance-card {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	height: 100%;
+}
+#ashna-tab-tools_backup .ashna-tools-secret-toggle {
+	margin: 0;
+	padding: 11px 14px;
+}
+#ashna-tab-tools_backup .ashna-tools-json-wrap {
+	position: relative;
+	border-radius: 12px;
+	overflow: hidden;
+}
+#ashna-tab-tools_backup .ashna-tools-json-area {
+	display: block;
+	width: 100%;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 11.8px;
+	line-height: 1.55;
+	resize: vertical;
+	transition: filter 0.24s ease, opacity 0.24s ease;
+}
+#ashna-tab-tools_backup .ashna-tools-json-wrap.is-loading .ashna-tools-json-area {
+	filter: blur(3px);
+	opacity: 0.55;
+}
+#ashna-tab-tools_backup .ashna-tools-json-loading {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	border-radius: inherit;
+	background: rgba(248, 250, 252, 0.62);
+	backdrop-filter: blur(4px);
+	color: var(--s-text);
+	font-size: 12px;
+	font-weight: 700;
+	opacity: 0;
+	visibility: hidden;
+	pointer-events: none;
+	transition: opacity 0.24s ease, visibility 0.24s ease;
+}
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-json-loading {
+	background: rgba(15, 23, 42, 0.64);
+	color: #e2e8f0;
+}
+#ashna-tab-tools_backup .ashna-tools-json-wrap.is-loading .ashna-tools-json-loading {
+	opacity: 1;
+	visibility: visible;
+	pointer-events: auto;
+}
+#ashna-tab-tools_backup .ashna-tools-spinner {
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	border: 2.5px solid rgba(37, 99, 235, 0.22);
+	border-top-color: var(--s-primary);
+	animation: ashnaToolsSpin 0.7s linear infinite;
+}
+@keyframes ashnaToolsSpin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	#ashna-tab-tools_backup .ashna-tools-json-area,
+	#ashna-tab-tools_backup .ashna-tools-json-loading {
+		transition: none;
+	}
+	#ashna-tab-tools_backup .ashna-tools-spinner {
+		animation-duration: 1.5s;
+	}
+}
+#ashna-tab-tools_backup .ashna-tools-btn-group {
+	display: flex;
+	flex-wrap: wrap;
+	flex-wrap: balance;
+	gap: 8px;
+	margin-top: 9px;
+}
+#ashna-tab-tools_backup .ashna-tools-import-group {
+	margin-top: 2px;
+}
+#ashna-tab-tools_backup .ashna-visually-hidden {
+	position: absolute;
+	clip-path: inset(50%);
+	overflow: hidden;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	white-space: nowrap;
+}
+#ashna-tab-tools_backup .ashna-tools-import-preview[hidden] {
+	display: none !important;
+}
+#ashna-tab-tools_backup .ashna-tools-import-preview {
+	margin-top: 8px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	font-size: 11.8px;
+	line-height: 1.65;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-tools-import-preview.is-valid {
+	color: #047857;
+	border-color: rgba(16, 185, 129, 0.28);
+	background: rgba(16, 185, 129, 0.08);
+}
+#ashna-tab-tools_backup .ashna-tools-import-preview.is-invalid {
+	color: #b91c1c;
+	border-color: rgba(239, 68, 68, 0.28);
+	background: rgba(239, 68, 68, 0.08);
+}
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-import-preview.is-valid {
+	color: #6ee7b7;
+}
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-import-preview.is-invalid {
+	color: #fca5a5;
+}
+#ashna-tab-tools_backup .ashna-tools-db-metrics {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+}
+#ashna-tab-tools_backup .ashna-tools-db-metric {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 11px 13px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	min-width: 0;
+}
+#ashna-tab-tools_backup .ashna-tools-db-metric-label {
+	font-size: 11.3px;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-tools-db-metric strong {
+	font-size: 15px;
+	font-weight: 800;
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-tools-db-link {
+	font-size: 11.4px;
+	font-weight: 700;
+	text-decoration: none;
+	color: var(--s-primary);
+}
+#ashna-tab-tools_backup .ashna-tools-db-sub {
+	font-size: 11.2px;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-tools-retention-field {
+	margin-bottom: 0;
+}
+#ashna-tab-tools_backup .ashna-tools-retention-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 12px;
+	padding: 10px 13px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+}
+#ashna-app-shell #ashna-tab-tools_backup .ashna-tools-retention-label {
+	margin: 0 !important;
+	font-size: 12.6px;
+	font-weight: 700;
+	color: var(--s-text);
+	display: inline-flex;
+	align-items: baseline;
+	gap: 5px;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+#ashna-app-shell #ashna-tab-tools_backup .ashna-tools-retention-label span {
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-tools-retention-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex: 0 0 auto;
+}
+#ashna-tab-tools_backup .ashna-tools-input-unit {
+	display: inline-flex;
+	align-items: stretch;
+	flex: 0 0 auto;
+	height: 36px;
+	border: 1px solid var(--s-border-input);
+	border-radius: 9px;
+	background: var(--s-bg-input);
+	overflow: hidden;
+	transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+#ashna-tab-tools_backup .ashna-tools-input-unit:focus-within {
+	border-color: var(--s-primary);
+	box-shadow: 0 0 0 3px var(--s-primary-soft);
+}
+#ashna-app-shell #ashna-tab-tools_backup .ashna-tools-input-unit input[type="text"] {
+	width: 50px;
+	min-width: 0;
+	min-height: 0 !important;
+	height: 34px !important;
+	margin: 0 !important;
+	padding: 0 8px !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	outline: none !important;
+	font-weight: 700;
+	font-size: 13px;
+	line-height: 34px !important;
+	text-align: center;
+	color: var(--s-text);
+}
+#ashna-app-shell #ashna-tab-tools_backup .ashna-tools-input-unit input[type="text"]:focus {
+	border: 0 !important;
+	box-shadow: none !important;
+	outline: none !important;
+	background: transparent !important;
+}
+#ashna-tab-tools_backup .ashna-tools-input-unit span {
+	display: inline-flex;
+	align-items: center;
+	padding: 0 9px;
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--s-text-muted);
+	background: var(--s-bg-subtle);
+	border-inline-start: 1px solid var(--s-border);
+	user-select: none;
+}
+#ashna-app-shell #ashna-tab-tools_backup #ashna_purge_logs_btn {
+	flex: 0 0 auto;
+	height: 36px;
+	min-height: 36px;
+	border-radius: 9px !important;
+	padding: 0 12px;
+	font-size: 11.8px;
+	white-space: nowrap;
+}
+#ashna-tab-tools_backup .ashna-tools-uninstall-switch {
+	margin: 0;
+}
+#ashna-tab-tools_backup .ashna-tools-danger-zone {
+	margin-top: auto;
+	padding: 13px 15px;
+	border-radius: 12px;
+	border: 1px solid rgba(239, 68, 68, 0.28);
+	background: rgba(239, 68, 68, 0.06);
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 14px;
+}
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-tools-danger-zone {
+	background: rgba(239, 68, 68, 0.1);
+	border-color: rgba(248, 113, 113, 0.3);
+}
+#ashna-tab-tools_backup .ashna-tools-danger-copy {
+	flex: 1 1 210px;
+	min-width: 0;
+}
+#ashna-tab-tools_backup .ashna-tools-danger-copy strong {
+	display: block;
+	font-size: 12.6px;
+	color: var(--s-text);
+	margin-bottom: 2px;
+}
+#ashna-tab-tools_backup .ashna-tools-danger-copy p {
+	margin: 0;
+	font-size: 11.5px;
+	line-height: 1.65;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-tools-dialog {
+	max-width: min(460px, calc(100vw - 32px));
+	width: 100%;
+	padding: 0;
+	border: 1px solid var(--s-border);
+	border-radius: 16px;
+	background: var(--s-bg-surface);
+	color: var(--s-text);
+	box-shadow: 0 24px 54px -18px rgba(15, 23, 42, 0.45);
+}
+#ashna-tab-tools_backup .ashna-tools-dialog:modal {
+	overscroll-behavior: contain;
+}
+#ashna-tab-tools_backup .ashna-tools-dialog::backdrop {
+	background: rgba(15, 23, 42, 0.56);
+	backdrop-filter: blur(4px);
+	overflow: hidden;
+	overscroll-behavior: contain;
+}
+#ashna-tab-tools_backup .ashna-tools-dialog-body {
+	padding: 20px 22px;
+}
+#ashna-tab-tools_backup .ashna-tools-dialog-title {
+	margin: 0 0 8px;
+	font-size: 16px;
+	font-weight: 800;
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-tools-dialog-desc {
+	margin: 0 0 18px;
+	font-size: 12.5px;
+	line-height: 1.75;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-tools-dialog-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+@container ashna-tools (max-width: 960px) {
+	#ashna-tab-tools_backup .ashna-tools-tester-grid,
+	#ashna-tab-tools_backup .ashna-tools-bento-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container ashna-tools (max-width: 560px) {
+	#ashna-tab-tools_backup .ashna-tools-db-metrics {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Hide WordPress native checkbox box, :disabled opacity, and :checked::before tick inside .ashna-switch */
+#ashna-app-shell .ashna-switch input,
+#ashna-app-shell .ashna-switch input[type="checkbox"],
+#ashna-app-shell .ashna-switch input[type="checkbox"]:disabled,
+#ashna-app-shell .ashna-switch input[type="checkbox"]:checked {
+	position: absolute !important;
+	inset: 0 !important;
+	width: 1px !important;
+	height: 1px !important;
+	min-width: 0 !important;
+	min-height: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	opacity: 0 !important;
+	appearance: none !important;
+	-webkit-appearance: none !important;
+	clip-path: inset(50%) !important;
+	overflow: hidden !important;
+	pointer-events: none !important;
+}
+#ashna-app-shell .ashna-switch input[type="checkbox"]::before,
+#ashna-app-shell .ashna-switch input[type="checkbox"]:checked::before {
+	content: none !important;
+	display: none !important;
+}
+
+/* Harmonize surrounding WP Admin canvas background with Ashna light/dark theme */
+html.ashna-admin-page,
+html.ashna-admin-page body,
+html.ashna-admin-page #wpwrap {
+	background-color: #eef3f9;
+	transition: background-color 0.25s ease;
+}
+html.ashna-admin-page #wpcontent,
+html.ashna-admin-page #wpbody {
+	background: transparent !important;
+}
+html.ashna-admin-page.ashna-admin-dark,
+html.ashna-admin-page.ashna-admin-dark body,
+html.ashna-admin-page.ashna-admin-dark #wpwrap,
+body:has(:is(#ashna-app-shell, #ashna-logs-shell).is-dark),
+body:has(:is(#ashna-app-shell, #ashna-logs-shell).is-dark) #wpwrap {
+	background-color: #070b14;
+	background-image: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(59, 130, 246, 0.08), transparent 70%);
+}
+body:has(:is(#ashna-app-shell, #ashna-logs-shell).is-dark) #wpcontent,
+body:has(:is(#ashna-app-shell, #ashna-logs-shell).is-dark) #wpbody {
+	background: transparent !important;
+}
+html.ashna-admin-page.ashna-admin-dark #wpfooter,
+body:has(:is(#ashna-app-shell, #ashna-logs-shell).is-dark) #wpfooter {
+	color: #94a3b8;
+}
+html.ashna-admin-page.ashna-admin-dark #wpfooter a,
+body:has(:is(#ashna-app-shell, #ashna-logs-shell).is-dark) #wpfooter a {
+	color: #93c5fd;
+}
+
+/* ==========================================================================
+ * One-Click Migration Callout (Dashboard) & Wizard (Tools Tab)
+ * ========================================================================== */
+@keyframes ashnaMigrationHeartbeat {
+	0%, 56%, 100% {
+		transform: scale(1);
+	}
+	64% {
+		transform: scale(1.022);
+		box-shadow: 0 12px 30px -12px rgba(249, 115, 22, 0.42);
+	}
+	72% {
+		transform: scale(1);
+	}
+	80% {
+		transform: scale(1.014);
+		box-shadow: 0 10px 26px -14px rgba(249, 115, 22, 0.34);
+	}
+	88% {
+		transform: scale(1);
+	}
+}
+#ashna-tab-dashboard .ashna-dash-migration-callout {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 14px 18px;
+	margin: 0 0 18px;
+	padding: 14px 18px;
+	border-radius: 15px;
+	border: 1px solid rgba(249, 115, 22, 0.34);
+	background: linear-gradient(135deg, rgba(249, 115, 22, 0.1), rgba(245, 158, 11, 0.04));
+	box-shadow: 0 8px 24px -18px rgba(234, 88, 12, 0.35);
+	transform-origin: center center;
+	animation: ashnaMigrationHeartbeat 3.4s ease-in-out infinite;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+#ashna-tab-dashboard .ashna-dash-migration-callout:hover,
+#ashna-tab-dashboard .ashna-dash-migration-callout:focus-within {
+	animation-play-state: paused;
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-migration-callout {
+	border-color: rgba(251, 146, 60, 0.38);
+	background: linear-gradient(135deg, rgba(249, 115, 22, 0.18), rgba(15, 23, 42, 0.92));
+	box-shadow: 0 14px 32px -20px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(249, 115, 22, 0.08);
+}
+#ashna-tab-dashboard .ashna-dash-migration-callout.is-legacy-found {
+	border-color: rgba(249, 115, 22, 0.45);
+	background: linear-gradient(135deg, rgba(249, 115, 22, 0.13), rgba(245, 158, 11, 0.06));
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-migration-callout.is-legacy-found {
+	border-color: rgba(251, 146, 60, 0.48);
+	background: linear-gradient(135deg, rgba(249, 115, 22, 0.22), rgba(15, 23, 42, 0.92));
+}
+#ashna-tab-dashboard .ashna-dash-migration-main {
+	display: flex;
+	align-items: center;
+	gap: 13px;
+	flex: 1 1 380px;
+	min-width: 0;
+}
+#ashna-tab-dashboard .ashna-dash-migration-icon {
+	width: 42px;
+	height: 42px;
+	border-radius: 12px;
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(249, 115, 22, 0.15);
+	color: #ea580c;
+	border: 1px solid rgba(249, 115, 22, 0.28);
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-migration-icon {
+	background: rgba(249, 115, 22, 0.2);
+	color: #fb923c;
+	border-color: rgba(251, 146, 60, 0.34);
+}
+#ashna-tab-dashboard .ashna-dash-migration-title-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 3px;
+}
+#ashna-tab-dashboard .ashna-dash-migration-title-row strong {
+	font-size: 13.4px;
+	font-weight: 800;
+	color: var(--s-text);
+}
+#ashna-tab-dashboard .ashna-dash-migration-title-row .ashna-pill {
+	background: rgba(249, 115, 22, 0.14);
+	color: #c2410c;
+	border: 1px solid rgba(249, 115, 22, 0.28);
+}
+#ashna-app-shell.is-dark #ashna-tab-dashboard .ashna-dash-migration-title-row .ashna-pill {
+	background: rgba(249, 115, 22, 0.2);
+	color: #fdba74;
+	border-color: rgba(251, 146, 60, 0.36);
+}
+#ashna-tab-dashboard .ashna-dash-migration-copy p {
+	margin: 0;
+	font-size: 12px;
+	line-height: 1.6;
+	color: var(--s-text-muted);
+}
+#ashna-tab-dashboard .ashna-dash-migration-actions {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	flex: 0 0 auto;
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-migration-actions .ashna-btn-save {
+	background: linear-gradient(135deg, #f97316, #ea580c);
+	border-color: transparent;
+	box-shadow: 0 6px 16px -6px rgba(249, 115, 22, 0.6);
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-migration-actions .ashna-btn-save:hover {
+	filter: brightness(1.06);
+}
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-migration-actions .ashna-btn-save,
+#ashna-app-shell #ashna-tab-dashboard .ashna-dash-migration-actions .ashna-btn-secondary {
+	height: 36px;
+	min-height: 36px;
+	padding: 0 14px;
+	border-radius: 10px !important;
+	font-size: 12.2px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+	#ashna-tab-dashboard .ashna-dash-migration-callout {
+		animation: none;
+	}
+}
+
+/* Tools Tab: Migration Wizard Card */
+#ashna-tab-tools_backup .ashna-tools-migration-card {
+	margin-top: 16px;
+}
+#ashna-tab-tools_backup .ashna-migrator-steps {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+	margin-bottom: 16px;
+}
+#ashna-tab-tools_backup .ashna-migrator-step {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 10px 13px;
+	border-radius: 11px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	color: var(--s-text-muted);
+	font-family: inherit;
+	font-size: 12.4px;
+	font-weight: 700;
+	cursor: pointer;
+	text-align: right;
+	transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+#ashna-tab-tools_backup .ashna-migrator-step:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+#ashna-tab-tools_backup .ashna-migrator-step-num {
+	width: 24px;
+	height: 24px;
+	border-radius: 999px;
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 11.5px;
+	font-weight: 800;
+	background: var(--s-border);
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-migrator-step.is-active {
+	border-color: var(--s-primary);
+	background: var(--s-primary-soft);
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-migrator-step.is-active .ashna-migrator-step-num {
+	background: var(--s-primary);
+	color: #fff;
+}
+#ashna-tab-tools_backup .ashna-migrator-step.is-done {
+	border-color: rgba(16, 185, 129, 0.36);
+	background: rgba(16, 185, 129, 0.08);
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-migrator-step.is-done .ashna-migrator-step-num {
+	background: #10b981;
+	color: #fff;
+}
+#ashna-tab-tools_backup .ashna-migrator-rollback-banner[hidden],
+#ashna-tab-tools_backup .ashna-migrator-pane[hidden] {
+	display: none !important;
+}
+#ashna-tab-tools_backup .ashna-migrator-rollback-banner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 14px;
+	margin-bottom: 16px;
+	padding: 11px 14px;
+	border-radius: 11px;
+	border: 1px solid rgba(245, 158, 11, 0.34);
+	background: rgba(245, 158, 11, 0.08);
+}
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-migrator-rollback-banner {
+	background: rgba(245, 158, 11, 0.12);
+}
+#ashna-tab-tools_backup .ashna-migrator-rollback-info {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	font-size: 12.2px;
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-migrator-intro-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px 16px;
+	padding: 14px 16px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-tools_backup .ashna-migrator-intro-bar p {
+	margin: 0;
+	flex: 1 1 320px;
+	font-size: 12.4px;
+	line-height: 1.7;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-migrator-intro-bar .ashna-btn-save {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	white-space: nowrap;
+}
+#ashna-tab-tools_backup .ashna-migrator-scan-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 10px;
+	margin-top: 14px;
+}
+#ashna-tab-tools_backup .ashna-migrator-stat {
+	padding: 12px 14px;
+	border-radius: 11px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+#ashna-tab-tools_backup .ashna-migrator-stat span {
+	font-size: 11.4px;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-migrator-stat strong {
+	font-size: 20px;
+	font-weight: 800;
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-migrator-stat.is-green strong { color: #10b981; }
+#ashna-tab-tools_backup .ashna-migrator-stat.is-blue strong { color: #3b82f6; }
+#ashna-tab-tools_backup .ashna-migrator-stat.is-purple strong { color: #8b5cf6; }
+#ashna-tab-tools_backup .ashna-migrator-stat.is-amber strong { color: #f59e0b; }
+#ashna-tab-tools_backup .ashna-migrator-stat.is-red strong { color: #ef4444; }
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-migrator-stat.is-blue strong { color: #60a5fa; }
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-migrator-stat.is-purple strong { color: #a78bfa; }
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-migrator-stat.is-amber strong { color: #fbbf24; }
+#ashna-app-shell.is-dark #ashna-tab-tools_backup .ashna-migrator-stat.is-red strong { color: #f87171; }
+#ashna-tab-tools_backup .ashna-migrator-subhead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 6px 12px;
+	margin-bottom: 10px;
+}
+#ashna-tab-tools_backup .ashna-migrator-subhead strong {
+	font-size: 13px;
+	font-weight: 800;
+	color: var(--s-text);
+	display: block;
+}
+#ashna-tab-tools_backup .ashna-migrator-subhead span {
+	font-size: 11.4px;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-migrator-preview-wrap,
+#ashna-tab-tools_backup .ashna-migrator-issues-wrap {
+	margin-top: 16px;
+}
+#ashna-tab-tools_backup .ashna-migrator-table-scroll {
+	overflow-x: auto;
+	border: 1px solid var(--s-border);
+	border-radius: 11px;
+	background: var(--s-bg-surface);
+}
+#ashna-tab-tools_backup .ashna-migrator-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+#ashna-tab-tools_backup .ashna-migrator-table th,
+#ashna-tab-tools_backup .ashna-migrator-table td {
+	padding: 9px 12px;
+	border-bottom: 1px solid var(--s-border);
+	text-align: right;
+	color: var(--s-text);
+	white-space: nowrap;
+}
+#ashna-tab-tools_backup .ashna-migrator-table th {
+	font-weight: 700;
+	font-size: 11.4px;
+	color: var(--s-text-muted);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-tools_backup .ashna-migrator-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+#ashna-tab-tools_backup .ashna-migrator-config-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+#ashna-tab-tools_backup .ashna-migrator-config-col {
+	padding: 14px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+#ashna-tab-tools_backup .ashna-migrator-config-col .ashna-switch-row {
+	margin: 0;
+}
+#ashna-tab-tools_backup .ashna-migrator-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+#ashna-tab-tools_backup .ashna-migrator-key-chip,
+#ashna-tab-tools_backup .ashna-migrator-preset-chip {
+	padding: 4px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-surface);
+	color: var(--s-text);
+	font-family: inherit;
+	font-size: 11.2px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: border-color 0.15s ease, background 0.15s ease;
+}
+#ashna-tab-tools_backup .ashna-migrator-key-chip:hover,
+#ashna-tab-tools_backup .ashna-migrator-preset-chip:hover {
+	border-color: var(--s-primary);
+	background: var(--s-primary-soft);
+}
+#ashna-tab-tools_backup .ashna-migrator-extra-meta {
+	margin-top: 16px;
+	padding: 14px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-tools_backup .ashna-migrator-meta-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 10px;
+}
+#ashna-tab-tools_backup .ashna-migrator-meta-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 8px;
+}
+#ashna-tab-tools_backup .ashna-migrator-meta-arrow {
+	font-weight: 700;
+	color: var(--s-text-muted);
+}
+#ashna-tab-tools_backup .ashna-migrator-remove-row {
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border-radius: 9px;
+	border: 1px solid rgba(239, 68, 68, 0.32);
+	background: rgba(239, 68, 68, 0.08);
+	color: #ef4444;
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+}
+#ashna-tab-tools_backup .ashna-migrator-actions-end {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 16px;
+}
+#ashna-tab-tools_backup .ashna-migrator-actions-between {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 14px;
+	margin-top: 16px;
+}
+#ashna-tab-tools_backup .ashna-migrator-progress-wrap {
+	padding: 14px 16px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-tools_backup .ashna-migrator-progress-head,
+#ashna-tab-tools_backup .ashna-migrator-progress-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+#ashna-tab-tools_backup .ashna-migrator-progress-head {
+	margin-bottom: 8px;
+	font-size: 13px;
+	color: var(--s-text);
+}
+#ashna-tab-tools_backup .ashna-migrator-progress-track {
+	height: 10px;
+	border-radius: 999px;
+	background: var(--s-border);
+	overflow: hidden;
+}
+#ashna-tab-tools_backup .ashna-migrator-progress-fill {
+	height: 100%;
+	border-radius: 999px;
+	background: linear-gradient(90deg, #3b82f6, #10b981);
+	transition: width 0.28s ease;
+}
+#ashna-tab-tools_backup .ashna-migrator-progress-foot {
+	margin-top: 8px;
+	font-size: 11.8px;
+	color: var(--s-text-muted);
+}
+@container ashna-tools (max-width: 960px) {
+	#ashna-tab-tools_backup .ashna-migrator-steps,
+	#ashna-tab-tools_backup .ashna-migrator-config-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@container ashna-tools (max-width: 600px) {
+	#ashna-tab-tools_backup .ashna-migrator-meta-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	#ashna-tab-tools_backup .ashna-migrator-meta-arrow {
+		display: none;
+	}
+}
+
+/* =========================================================
+   WebOTP Pattern Helper & Validator (Auth Flow + Gateways)
+   ========================================================= */
+.ashna-webotp-panel {
+	margin-top: 12px;
+	padding: 16px;
+	border-radius: 14px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+}
+.ashna-webotp-panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+.ashna-webotp-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.ashna-webotp-snippet-card {
+	margin-top: 14px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	border: 1px dashed var(--s-border);
+	background: var(--s-surface);
+}
+.ashna-webotp-snippet-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+.ashna-webotp-snippet-head strong {
+	font-size: 13px;
+	color: var(--s-text);
+}
+.ashna-webotp-sample-textarea,
+.ashna-webotp-validator-textarea {
+	width: 100%;
+	padding: 10px 12px;
+	border-radius: 10px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	color: var(--s-text);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Vazirmatn", monospace;
+	font-size: 12.5px;
+	line-height: 1.7;
+	resize: vertical;
+}
+.ashna-webotp-lastline-row {
+	margin-top: 10px;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	font-size: 12px;
+	color: var(--s-text-muted);
+}
+.ashna-webotp-lastline-row code,
+.ashna-webotp-gw-tip code {
+	padding: 4px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	color: var(--s-text);
+	font-size: 12px;
+	font-weight: 700;
+}
+.ashna-webotp-validator-details {
+	margin-top: 12px;
+}
+.ashna-webotp-validator-details > summary {
+	cursor: pointer;
+	font-size: 12.5px;
+	font-weight: 700;
+	color: var(--s-primary, #3b82f6);
+	user-select: none;
+}
+.ashna-webotp-validator-body {
+	margin-top: 10px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.ashna-webotp-validator-result {
+	padding: 9px 12px;
+	border-radius: 10px;
+	font-size: 12px;
+	line-height: 1.65;
+	border: 1px solid var(--s-border);
+	background: var(--s-surface);
+	color: var(--s-text-muted);
+}
+.ashna-webotp-validator-result.is-ok {
+	border-color: rgba(16, 185, 129, 0.45);
+	background: rgba(16, 185, 129, 0.1);
+	color: #059669;
+	font-weight: 600;
+}
+.ashna-webotp-validator-result.is-err {
+	border-color: rgba(239, 68, 68, 0.45);
+	background: rgba(239, 68, 68, 0.1);
+	color: #dc2626;
+	font-weight: 600;
+}
+.ashna-app-shell.is-dark .ashna-webotp-validator-result.is-ok {
+	color: #34d399;
+}
+.ashna-app-shell.is-dark .ashna-webotp-validator-result.is-err {
+	color: #f87171;
+}
+.ashna-webotp-gw-tip {
+	margin-top: 14px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	border: 1px dashed var(--s-border);
+	background: var(--s-bg-subtle);
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	font-size: 12px;
+	color: var(--s-text-muted);
+}
+.ashna-webotp-gw-tip .ashna-copy-btn {
+	margin-right: auto;
+}
+
+/* =========================================================
+   Additional Messengers (Eitaa, Rubika, Telegram, WhatsApp)
+   ========================================================= */
+.ashna-flow-node.is-telegram {
+	background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(37, 99, 235, 0.18));
+	color: #0284c7;
+	border-color: rgba(14, 165, 233, 0.3);
+}
+.ashna-flow-node.is-whatsapp {
+	background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(5, 150, 105, 0.2));
+	color: #059669;
+	border-color: rgba(16, 185, 129, 0.32);
+}
+.ashna-flow-node.is-eitaa {
+	background: linear-gradient(135deg, rgba(249, 115, 22, 0.16), rgba(234, 88, 12, 0.2));
+	color: #ea580c;
+	border-color: rgba(249, 115, 22, 0.32);
+}
+.ashna-flow-node.is-rubika {
+	background: linear-gradient(135deg, rgba(168, 85, 247, 0.16), rgba(236, 72, 153, 0.2));
+	color: #9333ea;
+	border-color: rgba(168, 85, 247, 0.32);
+}
+#ashna-tab-bale_email .ashna-be-card-ctrl {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-shrink: 0;
+}
+#ashna-tab-bale_email .ashna-be-channel-card.is-collapsed .ashna-card-head {
+	margin-bottom: 0;
+}
+#ashna-tab-bale_email .ashna-be-toggle-body {
+	padding-top: 12px;
+	border-top: 1px dashed var(--s-border);
+}
+#ashna-tab-auth_flow .ashna-messenger-priority-box {
+	margin-top: 16px;
+	padding: 16px;
+	border-radius: 14px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+}
+#ashna-tab-auth_flow .ashna-messenger-priority-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-bottom: 12px;
+}
+#ashna-tab-auth_flow .ashna-messenger-priority-head strong {
+	display: block;
+	font-size: 13.5px;
+	color: var(--s-text);
+}
+#ashna-tab-auth_flow .ashna-messenger-priority-head p {
+	margin: 2px 0 0;
+	font-size: 12px;
+	color: var(--s-text-muted);
+}
+#ashna-tab-auth_flow .ashna-messenger-priority-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+	gap: 10px;
+}
+#ashna-tab-auth_flow .ashna-messenger-priority-chip {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 9px 11px;
+	border-radius: 11px;
+	border: 1px solid var(--s-border);
+	background: var(--s-surface);
+	font-size: 12.5px;
+}
+#ashna-tab-auth_flow .ashna-messenger-priority-chip.is-ready {
+	border-color: rgba(16, 185, 129, 0.38);
+}
+#ashna-tab-auth_flow .ashna-priority-rank {
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 700;
+	font-size: 11.5px;
+	background: var(--s-bg-subtle);
+	color: var(--s-text);
+	flex-shrink: 0;
+}
+#ashna-tab-auth_flow .ashna-priority-name {
+	font-weight: 700;
+	color: var(--s-text);
+}
+#ashna-tab-auth_flow .ashna-priority-state {
+	margin-right: auto;
+	font-size: 11px;
+	padding: 2px 7px;
+	border-radius: 999px;
+	background: rgba(148, 163, 184, 0.16);
+	color: var(--s-text-muted);
+}
+#ashna-tab-auth_flow .ashna-messenger-priority-chip.is-ready .ashna-priority-state {
+	background: rgba(16, 185, 129, 0.14);
+	color: #059669;
+	font-weight: 600;
+}
+.ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-messenger-priority-chip.is-ready .ashna-priority-state {
+	color: #34d399;
+}
+#ashna-tab-auth_flow .ashna-priority-arrows {
+	display: inline-flex;
+	gap: 3px;
+}
+#ashna-tab-auth_flow .ashna-priority-move {
+	width: 22px;
+	height: 22px;
+	padding: 0;
+	border-radius: 6px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-subtle);
+	color: var(--s-text);
+	font-size: 11.5px;
+	line-height: 1;
+	cursor: pointer;
+}
+#ashna-tab-auth_flow .ashna-priority-move:hover {
+	border-color: var(--s-primary, #3b82f6);
+	color: var(--s-primary, #3b82f6);
+}
+
+/* ==========================================================================
+   Seasonal Winter Accent & Multi-Box Snow Overlay
+   ========================================================================== */
+#ashna-snow-canvas {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 85;
+	pointer-events: none;
+	display: block;
+	opacity: 0;
+	transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#ashna-snow-canvas.is-fading-in {
+	opacity: 1;
+}
+
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn {
+	position: relative;
+	transition: transform 0.16s ease, border-color 0.22s ease, color 0.22s ease, background 0.22s ease, box-shadow 0.22s ease;
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-seasonal .ashna-seasonal-toggle-btn {
+	background: rgba(14, 165, 233, 0.1);
+	border-color: rgba(2, 132, 199, 0.36);
+	color: #0284c7;
+	box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-seasonal .ashna-seasonal-toggle-btn:hover {
+	background: rgba(14, 165, 233, 0.16);
+	border-color: rgba(2, 132, 199, 0.52);
+	color: #0369a1;
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.is-seasonal .ashna-seasonal-toggle-btn {
+	background: rgba(20, 184, 148, 0.14);
+	border-color: rgba(45, 212, 191, 0.42);
+	color: #5eead4;
+	box-shadow:
+		0 0 0 3px rgba(20, 184, 148, 0.12),
+		0 6px 18px -6px rgba(20, 184, 148, 0.45);
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.is-seasonal .ashna-seasonal-toggle-btn:hover {
+	background: rgba(20, 184, 148, 0.22);
+	border-color: rgba(94, 234, 212, 0.58);
+	color: #99f6e4;
+}
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn .ashna-icon-snowflake {
+	transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn:hover .ashna-icon-snowflake {
+	transform: translateY(-1px) scale(1.08);
+}
+@keyframes ashnaSeasonalTogglePulse {
+	0%, 62%, 100% {
+		transform: scale(1);
+	}
+	69% {
+		transform: scale(1.09);
+		box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.22), 0 8px 18px -6px rgba(14, 165, 233, 0.36);
+	}
+	76% {
+		transform: scale(1);
+	}
+	83% {
+		transform: scale(1.055);
+		box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16), 0 6px 14px -6px rgba(14, 165, 233, 0.26);
+	}
+	91% {
+		transform: scale(1);
+	}
+}
+@keyframes ashnaSeasonalTogglePulseDark {
+	0%, 62%, 100% {
+		transform: scale(1);
+	}
+	69% {
+		transform: scale(1.09);
+		box-shadow: 0 0 0 5px rgba(45, 212, 191, 0.22), 0 8px 18px -6px rgba(20, 184, 148, 0.5);
+	}
+	76% {
+		transform: scale(1);
+	}
+	83% {
+		transform: scale(1.055);
+		box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.16), 0 6px 14px -6px rgba(20, 184, 148, 0.38);
+	}
+	91% {
+		transform: scale(1);
+	}
+}
+:is(#ashna-app-shell, #ashna-logs-shell).ashna-seasonal-unseen .ashna-seasonal-toggle-btn,
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn.is-attention-nudge {
+	transform-origin: center center;
+	animation: ashnaSeasonalTogglePulse 4.2s ease-in-out infinite;
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.ashna-seasonal-unseen .ashna-seasonal-toggle-btn,
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark .ashna-seasonal-toggle-btn.is-attention-nudge {
+	animation-name: ashnaSeasonalTogglePulseDark;
+}
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn:hover,
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn:focus-visible {
+	animation-play-state: paused;
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark .ashna-seasonal-dot {
+	background: #2dd4bf;
+	box-shadow: 0 0 0 2px #141b2d;
+}
+@media (prefers-reduced-motion: reduce) {
+	#ashna-snow-canvas {
+		transition: opacity 0.16s linear;
+	}
+	:is(#ashna-app-shell, #ashna-logs-shell).ashna-seasonal-unseen .ashna-seasonal-toggle-btn,
+	:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn.is-attention-nudge {
+		animation: none;
+	}
+	:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn .ashna-icon-snowflake {
+		transition: none;
+	}
+	:is(#ashna-app-shell, #ashna-logs-shell) .ashna-seasonal-toggle-btn:hover .ashna-icon-snowflake {
+		transform: none;
+	}
+}
+
+/* Light-mode winter frost accent on Bento cards when Seasonal is ON */
+:is(#ashna-app-shell, #ashna-logs-shell):not(.is-dark).is-seasonal .ashna-card,
+:is(#ashna-app-shell, #ashna-logs-shell):not(.is-dark).is-seasonal .ashna-kpi-card,
+:is(#ashna-app-shell, #ashna-logs-shell):not(.is-dark).is-seasonal .ashna-preview-box {
+	border-color: rgba(56, 189, 248, 0.28);
+	background-image: radial-gradient(circle at 94% 6%, rgba(56, 189, 248, 0.09) 0%, rgba(186, 230, 253, 0.04) 28%, transparent 56%);
+	box-shadow:
+		var(--s-shadow),
+		inset 0 1px 0 rgba(224, 242, 254, 0.85);
+}
+
+/* Dark-mode emerald/aurora glow accent (inspired by Dark Glow Block) */
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.is-seasonal .ashna-card,
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.is-seasonal .ashna-kpi-card,
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.is-seasonal .ashna-preview-box,
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.is-seasonal .ashna-dash-migration-callout {
+	border-color: rgba(45, 212, 191, 0.18);
+	background-image: radial-gradient(circle at 92% 8%, rgba(20, 184, 148, 0.18) 0%, rgba(16, 150, 125, 0.08) 26%, rgba(20, 27, 45, 0) 58%);
+	box-shadow:
+		var(--s-shadow),
+		inset 0 1px 0 rgba(186, 230, 253, 0.07);
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.is-seasonal .ashna-card:hover,
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark.is-seasonal .ashna-kpi-card:hover {
+	border-color: rgba(45, 212, 191, 0.32);
+	box-shadow:
+		var(--s-shadow-hover),
+		inset 0 1px 0 rgba(186, 230, 253, 0.1);
+}
+#ashna-app-shell.is-dark.is-seasonal #ashna-tab-dashboard .ashna-dc-card {
+	box-shadow:
+		0 18px 34px -26px rgba(0, 0, 0, 0.85),
+		inset 0 1px 0 rgba(224, 242, 254, 0.1);
+}
+#ashna-app-shell:not(.is-dark).is-seasonal #ashna-tab-dashboard .ashna-dc-card {
+	box-shadow:
+		0 1px 2px rgba(15, 23, 42, 0.04),
+		0 14px 28px -22px rgba(14, 116, 144, 0.22),
+		inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Mobile topbar grid updated cleanly to accommodate #ashna-seasonal-toggle */
+@media (max-width: 782px) {
+	:is(#ashna-app-shell, #ashna-logs-shell) .ashna-topbar-actions {
+		grid-template-columns: 42px 42px 42px minmax(0, 1fr) !important;
+		grid-template-areas:
+			"theme seasonal logs save"
+			"gateway gateway gateway gateway" !important;
+	}
+	:is(#ashna-app-shell, #ashna-logs-shell) .ashna-topbar-actions #ashna-seasonal-toggle {
+		grid-area: seasonal;
+		width: 42px !important;
+		height: 42px !important;
+	}
+	:is(#ashna-app-shell, #ashna-logs-shell).ashna-logs-shell .ashna-topbar-actions {
+		grid-template-columns: minmax(0, 1fr) 42px 42px 42px !important;
+		grid-template-areas: "back logs seasonal theme" !important;
+	}
+}
+
+/* ==========================================================================
+   Cross-Tab Jump Arrival Highlight (Single Eye-Catching Orange Flash)
+   ========================================================================== */
+@keyframes ashnaJumpOrangeFlash {
+	0% {
+		box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.72);
+	}
+	24% {
+		border-color: #f97316 !important;
+		box-shadow:
+			0 0 0 5px rgba(249, 115, 22, 0.42),
+			0 10px 26px -6px rgba(249, 115, 22, 0.45);
+	}
+	60% {
+		border-color: #fb923c !important;
+		box-shadow:
+			0 0 0 7px rgba(249, 115, 22, 0.16),
+			0 8px 20px -8px rgba(249, 115, 22, 0.25);
+	}
+	100% {
+		box-shadow: 0 0 0 0 rgba(249, 115, 22, 0);
+	}
+}
+:is(#ashna-app-shell, #ashna-logs-shell) .is-jump-highlight {
+	border-color: #f97316 !important;
+	animation: ashnaJumpOrangeFlash 1.45s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+:is(#ashna-app-shell, #ashna-logs-shell) select.is-jump-highlight,
+:is(#ashna-app-shell, #ashna-logs-shell) input.is-jump-highlight,
+:is(#ashna-app-shell, #ashna-logs-shell) textarea.is-jump-highlight {
+	outline: 2px solid rgba(249, 115, 22, 0.85) !important;
+	outline-offset: 2px;
+	background-color: rgba(255, 247, 237, 0.92) !important;
+}
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark select.is-jump-highlight,
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark input.is-jump-highlight,
+:is(#ashna-app-shell, #ashna-logs-shell).is-dark textarea.is-jump-highlight {
+	outline: 2px solid rgba(251, 146, 60, 0.9) !important;
+	outline-offset: 2px;
+	background-color: rgba(124, 45, 18, 0.22) !important;
+}
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-inline-jump-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 8px;
+	margin-inline-start: 6px;
+	border: 1px solid rgba(37, 99, 235, 0.28);
+	border-radius: 7px;
+	background: rgba(37, 99, 235, 0.08);
+	color: var(--s-primary, #2563eb);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.18s ease, border-color 0.18s ease;
+}
+:is(#ashna-app-shell, #ashna-logs-shell) .ashna-inline-jump-link:hover {
+	background: rgba(37, 99, 235, 0.15);
+	border-color: rgba(37, 99, 235, 0.48);
+}
+@media (prefers-reduced-motion: reduce) {
+	:is(#ashna-app-shell, #ashna-logs-shell) .is-jump-highlight {
+		animation: none;
+		box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.4);
+	}
+}
+
+/* ==========================================================================
+   Smart Routing Card (Auth Flow Tab Section 2.1)
+   ========================================================================== */
+#ashna-tab-auth_flow .ashna-af-smart-routing-card .ashna-af-sr-body {
+	margin-top: 14px;
+	transition: opacity 0.28s var(--ashna-ease-80), filter 0.28s var(--ashna-ease-80);
+}
+#ashna-tab-auth_flow .ashna-af-smart-routing-card.is-sr-disabled .ashna-af-sr-body {
+	opacity: 0.46;
+	filter: grayscale(0.35);
+	pointer-events: none;
+	user-select: none;
+}
+#ashna-tab-auth_flow .ashna-af-sr-readiness {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 14px;
+	margin-top: 14px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	border: 1px solid var(--s-border-soft, rgba(15, 23, 42, 0.08));
+	background: var(--s-bg-subtle, rgba(248, 250, 252, 0.8));
+}
+#ashna-tab-auth_flow .ashna-af-sr-readiness-pills,
+#ashna-tab-auth_flow .ashna-af-sr-readiness-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-af-sr-readiness {
+	border-color: rgba(148, 163, 184, 0.16);
+	background: rgba(15, 23, 42, 0.48);
+}
+
+/* ==========================================================================
+   Custom Registration Fields Builder (Auth Flow Tab Section 4.1)
+   ========================================================================== */
+#ashna-tab-auth_flow .ashna-rf-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 14px;
+	margin-top: 16px;
+	padding: 12px 14px;
+	border-radius: 13px;
+	border: 1px dashed var(--s-border, rgba(15, 23, 42, 0.12));
+	background: var(--s-bg-subtle, #f8fafc);
+}
+#ashna-tab-auth_flow .ashna-rf-presets {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 7px;
+}
+#ashna-tab-auth_flow .ashna-rf-toolbar-label {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--s-text-muted);
+	margin-inline-end: 4px;
+}
+#ashna-tab-auth_flow .ashna-rf-preset-btn {
+	font-size: 12px !important;
+	padding: 5px 11px !important;
+	border-radius: 99px !important;
+}
+#ashna-tab-auth_flow .ashna-rf-preset-btn.is-added {
+	border-color: rgba(16, 185, 129, 0.45);
+	background: rgba(16, 185, 129, 0.1);
+	color: #059669;
+}
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-preset-btn.is-added {
+	color: #34d399;
+}
+#ashna-tab-auth_flow .ashna-rf-add-btn {
+	flex-shrink: 0;
+	white-space: nowrap;
+}
+#ashna-tab-auth_flow .ashna-rf-list {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: 14px;
+}
+#ashna-tab-auth_flow .ashna-rf-list.is-dragging-list {
+	user-select: none;
+}
+#ashna-tab-auth_flow .ashna-rf-item {
+	border: 1px solid var(--s-border);
+	border-radius: 12px;
+	background: var(--s-bg-surface, #ffffff);
+	overflow: hidden;
+	transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+#ashna-tab-auth_flow .ashna-rf-item:hover {
+	border-color: rgba(59, 130, 246, 0.35);
+}
+#ashna-tab-auth_flow .ashna-rf-item.is-open {
+	border-color: var(--s-primary, #2563eb);
+	box-shadow: 0 4px 14px -6px rgba(37, 99, 235, 0.16);
+}
+#ashna-tab-auth_flow .ashna-rf-item.is-disabled {
+	opacity: 0.68;
+}
+#ashna-tab-auth_flow .ashna-rf-item.is-dragging {
+	border-color: var(--s-primary, #2563eb);
+	box-shadow: 0 18px 36px -8px rgba(37, 99, 235, 0.32), 0 4px 12px rgba(15, 23, 42, 0.08);
+	opacity: 0.96;
+	position: relative;
+	z-index: 10;
+	will-change: transform;
+	pointer-events: none;
+}
+#ashna-tab-auth_flow .ashna-rf-item-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 11px 14px;
+	background: var(--s-bg-subtle, #f8fafc);
+	cursor: pointer;
+	transition: background-color 0.15s ease;
+}
+#ashna-tab-auth_flow .ashna-rf-item-head:hover {
+	background: rgba(148, 163, 184, 0.12);
+}
+#ashna-tab-auth_flow .ashna-rf-item-summary {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 9px;
+	min-width: 0;
+}
+#ashna-tab-auth_flow .ashna-rf-drag-handle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 26px;
+	border-radius: 7px;
+	color: var(--s-text-muted, #64748b);
+	cursor: grab;
+	touch-action: none;
+	transition: background-color 0.15s ease, color 0.15s ease;
+}
+#ashna-tab-auth_flow .ashna-rf-drag-handle:hover {
+	background: rgba(148, 163, 184, 0.18);
+	color: var(--s-text);
+}
+#ashna-tab-auth_flow .ashna-rf-drag-handle:active {
+	cursor: grabbing;
+}
+#ashna-tab-auth_flow .ashna-rf-order-num {
+	width: 24px;
+	height: 24px;
+	border-radius: 7px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 12px;
+	font-weight: 800;
+	background: var(--s-bg-surface, #ffffff);
+	border: 1px solid var(--s-border);
+	color: var(--s-text);
+}
+#ashna-tab-auth_flow .ashna-rf-item-title {
+	font-size: 13.5px;
+	font-weight: 700;
+	color: var(--s-text);
+}
+#ashna-tab-auth_flow .ashna-rf-item-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+#ashna-tab-auth_flow .ashna-rf-delete-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	height: 30px;
+	padding: 0 11px;
+	border-radius: 8px;
+	border: 1px solid rgba(239, 68, 68, 0.28);
+	background: rgba(239, 68, 68, 0.08);
+	color: #dc2626;
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1;
+	cursor: pointer;
+	transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+#ashna-tab-auth_flow .ashna-rf-delete-btn:hover {
+	background: rgba(239, 68, 68, 0.16);
+	border-color: rgba(239, 68, 68, 0.45);
+}
+#ashna-tab-auth_flow .ashna-rf-chevron {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	color: var(--s-text-muted, #64748b);
+	transition: transform 0.2s ease, color 0.15s ease;
+}
+#ashna-tab-auth_flow .ashna-rf-item.is-open .ashna-rf-chevron {
+	transform: rotate(180deg);
+	color: var(--s-primary, #2563eb);
+}
+#ashna-tab-auth_flow .ashna-rf-item-body {
+	padding: 16px 14px;
+	border-top: 1px solid var(--s-border);
+}
+#ashna-tab-auth_flow .ashna-rf-switches-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+	gap: 8px 14px;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--s-bg-subtle, #f8fafc);
+	border: 1px solid var(--s-border);
+}
+#ashna-tab-auth_flow .ashna-rf-mini-switch {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-size: 12.2px;
+	font-weight: 600;
+	color: var(--s-text);
+	cursor: pointer;
+}
+#ashna-tab-auth_flow .ashna-rf-empty {
+	margin-top: 12px;
+	padding: 18px 14px;
+	border-radius: 12px;
+	border: 1px dashed var(--s-border);
+	text-align: center;
+	font-size: 12.8px;
+	color: var(--s-text-muted);
+}
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-toolbar,
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-item-head,
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-switches-grid {
+	background: rgba(15, 23, 42, 0.45);
+	border-color: rgba(148, 163, 184, 0.16);
+}
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-item-head:hover {
+	background: rgba(30, 41, 59, 0.65);
+}
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-item,
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-order-num {
+	background: rgba(30, 41, 59, 0.72);
+	border-color: rgba(148, 163, 184, 0.18);
+}
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-delete-btn {
+	background: rgba(239, 68, 68, 0.14);
+	border-color: rgba(248, 113, 113, 0.28);
+	color: #fca5a5;
+}
+#ashna-app-shell.is-dark #ashna-tab-auth_flow .ashna-rf-delete-btn:hover {
+	background: rgba(239, 68, 68, 0.24);
+}
+@container ashna-af (max-width: 780px) {
+	#ashna-tab-auth_flow .ashna-rf-item-body .ashna-cols-4 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container ashna-af (max-width: 520px) {
+	#ashna-tab-auth_flow .ashna-rf-item-body .ashna-cols-4 {
+		grid-template-columns: minmax(0, 1fr);
+	}
 }

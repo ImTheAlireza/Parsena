@@ -64,7 +64,7 @@
 		if (accordionChanged) syncAccordionState();
 		if (navChanged) syncNavState();
 		/* The existing save controller toggles .has-unsaved on #ashna-ajax-save-btn. */
-		var dirty = !!document.querySelector('#ashna-ajax-save-btn.has-unsaved, #ashna-ajax-save-btn-bottom.has-unsaved');
+		var dirty = !!document.querySelector('#ashna-ajax-save-btn.has-unsaved');
 		document.body.classList.toggle('ashna-has-unsaved', dirty);
 	});
 	var app = document.querySelector('#ashna-app-shell');

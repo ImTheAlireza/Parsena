@@ -23,6 +23,10 @@ class Ashna_Autoloader {
 			return;
 		}
 
+		if ( ! class_exists( 'Ashna_License_Guard', false ) || ! method_exists( 'Ashna_License_Guard', 'is_active' ) || true !== Ashna_License_Guard::is_active() ) {
+			return;
+		}
+
 		// A missing runtime leaves the class undefined, allowing the bootstrap to
 		// fail closed instead of issuing a fatal require error.
 		if ( is_file( __DIR__ . '/class-ashna-protected-core.php' ) && is_readable( __DIR__ . '/class-ashna-protected-core.php' ) ) {

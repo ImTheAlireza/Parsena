@@ -10,29 +10,34 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// --------------------------------------------------------------------------------------------------- Start RTL License
+// Verify dedicated compact license guard before conditionally declaring core classes.
+$ashna_license_verified = false;
+$ashna_guard_path       = __DIR__ . DIRECTORY_SEPARATOR . 'class-ashna-license-guard.php';
+$ashna_guard_real       = is_file( $ashna_guard_path ) && is_readable( $ashna_guard_path ) ? realpath( $ashna_guard_path ) : false;
 
-$rtlLicenseClassName = 'RTL_License_c1595a7238d64f3a';
+if ( $ashna_guard_real ) {
+	if ( ! class_exists( 'Ashna_License_Guard', false ) ) {
+		$ashna_guard_head = @file_get_contents( $ashna_guard_path, false, null, 0, 512 );
+		if ( ! is_string( $ashna_guard_head )
+			|| ! preg_match( '/<\?php\s*\/\/(?:ICB0|[0-9A-F]{5})\b/i', $ashna_guard_head )
+			|| extension_loaded( 'ionCube Loader' ) ) {
+			require_once $ashna_guard_path;
+		}
+	}
+	if ( class_exists( 'Ashna_License_Guard', false ) && method_exists( 'Ashna_License_Guard', 'is_active' ) ) {
+		try {
+			$ashna_guard_ref  = new \ReflectionClass( 'Ashna_License_Guard' );
+			$ashna_guard_file = $ashna_guard_ref->getFileName();
+			if ( $ashna_guard_file && realpath( $ashna_guard_file ) === $ashna_guard_real && true === Ashna_License_Guard::is_active() ) {
+				$ashna_license_verified = true;
+			}
+		} catch ( \Throwable $ashna_guard_err ) {
+			$ashna_license_verified = false;
+		}
+	}
+}
 
-if (
-	class_exists($rtlLicenseClassName, false)
-	&& method_exists($rtlLicenseClassName, 'isActive')
-) {
-	try {
-		$rtlLicenseReflection = new \ReflectionClass($rtlLicenseClassName);
-		$rtlLicenseFilePath   = $rtlLicenseReflection->getFileName();
-
-		if (is_string($rtlLicenseFilePath) && is_file($rtlLicenseFilePath)) {
-			$rtlLicenseFileHash = @sha1_file($rtlLicenseFilePath);
-
-			if (
-				is_string($rtlLicenseFileHash)
-				&& hash_equals('9552b673b2377c68fa3025e19b17993b38b66d1e', $rtlLicenseFileHash)
-			) {
-				$rtlLicenseClass = new $rtlLicenseClassName();
-
-				if ($rtlLicenseClass->{'isActive'}() === true) {
-					// لایسنس فعال است؛ کد امکانات لایسنس‌دار را اینجا قرار دهید.
+if ( $ashna_license_verified ) {
 
 // ---- Source: includes/class-ashna-plugin.php ----
 /**
@@ -104,6 +109,9 @@ final class Ashna_Plugin {
 	 * Boot services when WordPress plugins are loaded
 	 */
 	public function on_plugins_loaded() {
+		if ( ! class_exists( 'Ashna_License_Guard', false ) || true !== Ashna_License_Guard::is_active() ) {
+			return;
+		}
 		if ( $this->services_initialized ) {
 			return;
 		}
@@ -119,6 +127,9 @@ final class Ashna_Plugin {
 		Ashna_Frontend::instance();
 		Ashna_WooCommerce::instance();
 		Ashna_Integrations::init();
+		if ( method_exists( 'Ashna_Reg_Fields', 'init' ) ) {
+			Ashna_Reg_Fields::init();
+		}
 
 		if ( did_action( 'elementor/loaded' ) || class_exists( '\Elementor\Plugin' ) ) {
 			Ashna_Elementor::instance();
@@ -201,9 +212,12 @@ class Ashna_Activator {
 			add_option(
 				Ashna_Rate_Limiter::ATTACK_OPTION,
 				array(
-					'since' => 0,
-					'until' => 0,
-					'peak'  => 0,
+					'since'         => 0,
+					'until'         => 0,
+					'peak'          => 0,
+					'ended_at'      => 0,
+					'ended_local'   => 0,
+					'ended_last_id' => 0,
 				),
 				'',
 				true
@@ -262,6 +276,7 @@ class Ashna_Activator {
 			if ( ! wp_next_scheduled( 'ashna_otp_daily_cleanup' ) ) {
 				wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ashna_otp_daily_cleanup' );
 			}
+			Ashna_Failover::sync_probe_schedule( ! empty( Ashna_Helper::get_option( 'gateway_probe', 1 ) ) );
 			self::ensure_attack_mode_option();
 			self::ensure_digits_meta_flag();
 			update_option( 'ashna_otp_db_version', self::DB_VERSION );
@@ -355,11 +370,43 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Ashna_Helper {
 
 	/**
+	 * Placeholder inserted into redacted JSON backups instead of API keys and secrets.
+	 */
+	const REDACTED_SECRET = '__ASHNA_REDACTED__';
+
+	/**
 	 * In-memory runtime cache of merged plugin settings
 	 *
 	 * @var array|null
 	 */
 	private static $settings_cache = null;
+
+	/**
+	 * Option keys inside ashna_otp_settings that hold credentials, API tokens, or shared secrets.
+	 *
+	 * @return array
+	 */
+	public static function secret_setting_keys() {
+		return array(
+			'sso_google_client_secret',
+			'sso_telegram_client_secret',
+			'smsir_api_key',
+			'kavenegar_api_key',
+			'melipayamak_api_key',
+			'melipayamak_password',
+			'farazsms_api_key',
+			'ippanel_api_key',
+			'msgway_api_key',
+			'bale_api_key',
+			'bale_bot_token',
+			'telegram_gateway_token',
+			'telegram_bot_token',
+			'whatsapp_access_token',
+			'eitaa_bot_token',
+			'rubika_bot_token',
+			'captcha_secret_key',
+		);
+	}
 
 	/**
 	 * Default plugin settings (v2.3)
@@ -369,16 +416,33 @@ class Ashna_Helper {
 	public static function default_settings() {
 		return array(
 			// 1. General & Auth Flow Settings
-			'login_mode'                => 'phone_and_email', // phone_only | phone_and_email | email_only
-			'mobile_delivery_channel'   => 'sms',             // sms | bale | bale_fallback_sms | sms_fallback_bale | both | messenger | messenger_fallback_sms
-			'otp_length'                => 5,
+			'login_mode'                 => 'phone_and_email', // phone_only | phone_and_email | email_only
+			'mobile_delivery_channel'    => 'sms',             // sms | bale | bale_fallback_sms | sms_fallback_bale | both | messenger | messenger_fallback_sms | intl | intl_fallback_sms
+			'messenger_priority_order'   => 'bale,eitaa,rubika,msgway_messenger,telegram,whatsapp',
+			'allow_international_phones' => 0,                 // 0 = Iranian 09XXXXXXXXX only; 1 = also allow +E.164
+			// 1.1. Smart Routing (International Phones & SMS Delivery Failures; active in phone_and_email mode)
+			'smart_routing_enabled'            => 1,
+			'smart_route_foreign_mode'         => 'auto_intl_then_email', // off | auto_intl_then_email | intl_messenger | switch_email
+			'smart_route_sms_fail_mode'        => 'messenger_then_email', // off | messenger_then_email | switch_messenger | switch_email
+			'smart_route_unverified_threshold' => 2,                      // 0 = failed logs only; >=1 = warn & reroute on repeated unverified SMS
+			'smart_route_lookback_hours'       => 24,                     // hours window for delivery failure lookup
+			'smart_route_step2_helper_sec'     => 25,                     // 0..120s delay before showing configured alt-channel helper in Step 2
+			'otp_length'                 => 5,
 			'otp_expiry'                => 120,               // seconds
 			'resend_cooldown'           => 60,                // seconds
+			'exponential_backoff_enabled' => 1,               // escalate resend cooldown on repeated requests per hour (60 -> 120 -> 240...)
+			'exponential_backoff_max'     => 600,             // max escalated resend cooldown in seconds (60..1800)
+			'enable_webotp'             => 1,                 // Mobile SMS auto-read (WebOTP API + one-time-code autofill)
+			'webotp_origin_host'        => '',                // Empty = auto-detect host[:port] from home_url()
 			'auto_register'             => 1,
 			'default_user_role'         => 'customer',        // falls back to subscriber if WooCommerce not active
 			'username_prefix'           => '',
-			'require_name_on_register'  => 'optional',        // disabled | optional | required
-			'require_email_on_register' => 'disabled',        // disabled | optional | required
+			'require_name_on_register'    => 'optional',        // disabled | optional | required
+			'require_email_on_register'   => 'disabled',        // disabled | optional | required
+			'custom_registration_fields'  => array(),           // Custom fields rendered in Step 3 (post-OTP)
+			'reg_completion_title'        => 'تکمیل اطلاعات ثبت‌نام',
+			'reg_completion_subtitle'     => 'برای ساخت حساب کاربری خود، مشخصات زیر را وارد کنید.',
+			'reg_completion_btn_text'     => 'تکمیل ثبت‌نام و ورود',
 			'allow_password_login'      => 0,
 			'enable_passkey'            => 1,                 // WebAuthn Biometric Passkey Login
 			'passkey_prompt_after_otp'  => 1,                 // Offer 1-click Passkey enrollment after OTP verify
@@ -463,11 +527,41 @@ class Ashna_Helper {
 			'bale_bot_token'            => '',
 			'bale_message_template'     => "کد تایید ورود شما به {site_name}:\n*{code}*\nاین کد تا {expiry} ثانیه معتبر است.",
 
+			// Additional Messengers (Eitaa, Rubika, Telegram, WhatsApp)
+			'eitaa_enabled'             => 0,
+			'eitaa_mode'                => 'msgway',          // msgway | bot
+			'eitaa_msgway_provider'     => 0,
+			'eitaa_template_id'         => '',
+			'eitaa_bot_token'           => '',
+			'eitaa_message_template'    => "کد تایید ورود شما به {site_name}:\n{code}\nاین کد تا {expiry} ثانیه معتبر است.",
+
+			'rubika_enabled'            => 0,
+			'rubika_mode'               => 'msgway',          // msgway | bot
+			'rubika_msgway_provider'    => 0,
+			'rubika_template_id'        => '',
+			'rubika_bot_token'          => '',
+			'rubika_message_template'   => "کد تایید ورود شما به {site_name}:\n{code}\nاین کد تا {expiry} ثانیه معتبر است.",
+
+			'telegram_enabled'          => 0,
+			'telegram_mode'             => 'gateway',         // gateway (Telegram Gateway API) | bot
+			'telegram_gateway_token'    => '',
+			'telegram_gateway_ttl'      => 120,               // 30..3600 seconds before refund
+			'telegram_bot_token'        => '',
+			'telegram_message_template' => "کد تایید ورود شما به {site_name}:\n<code>{code}</code>\nاین کد تا {expiry} ثانیه معتبر است.",
+
+			'whatsapp_enabled'          => 0,
+			'whatsapp_access_token'     => '',
+			'whatsapp_phone_number_id'  => '',
+			'whatsapp_api_version'      => 'v21.0',
+			'whatsapp_template_name'    => 'auth_otp',
+			'whatsapp_template_lang'    => 'en_US',
+			'whatsapp_include_copy_btn' => 1,
+
 			'email_subject'             => 'کد تایید ورود به {site_name}',
 			'email_from_name'           => '',
 			'email_from_address'        => '',
 			'email_heading'             => 'کد یکبارمصرف ورود به حساب کاربری',
-			'email_body_text'           => 'برای ورود به حساب کاربری خود در {site_name}، کد تایید زیر را در فرم ورود وارد نمایید:',
+			'email_body_text'           => 'کد تایید برای ورود به حساب کاربری در {site_name} عبارت است از: {code}',
 
 			// 4. Appearance Studio & UI Customization
 			'theme_preset'              => 'modern_blue',     // modern_blue | digistyle_red | emerald_fresh | dark_luxury
@@ -509,6 +603,7 @@ class Ashna_Helper {
 			'backdrop_blur'             => 16,                // 0..32 (px)
 			'card_shadow'               => 'medium',          // none | soft | medium | deep | glow
 			'card_border_style'         => 'subtle',          // subtle | none | glow | top_accent
+			'card_glow_color'           => '#2563eb',
 			'card_padding'              => 32,                // 20..48 (px)
 			'bg_pattern'                => 'none',            // none | dots | grid | waves | geometric
 
@@ -534,12 +629,15 @@ class Ashna_Helper {
 			// 5. WooCommerce & Integrations
 			'wc_replace_myaccount'      => 1,
 			'wc_checkout_otp_box'       => 1,
+			'wc_checkout_inline_verify' => 0,
 			'wp_login_integration'      => 0,
 			'enable_global_modal'       => 1,
 			'login_url_to_ashna'        => 1,                 // every front-end "log in"/"register" link (wp_login_url, PMPro, Dokan) → Ashna login page (needs a standalone page)
 			'replace_member_forms'      => 1,                 // guest login forms of PMPro / Ultimate Member / MemberPress shortcodes → Ashna form
 			'role_redirects'            => array(),           // role => URL after sign-in
 			'dokan_vendor_signup'       => 1,                 // vendor sign-up inside the OTP form when Dokan is active
+			'lms_otp_integration'       => 1,                 // Tutor LMS & LearnDash OTP login + mobile sync
+			'wcfm_integration'          => 1,                 // WCFM Marketplace dashboard login + store phone sync
 
 			// 6. Security, Firewall & Captcha
 			'max_requests_per_hour'     => 5,
@@ -554,12 +652,21 @@ class Ashna_Helper {
 			'attack_mode_threshold'     => 20,                // site-wide requests per minute that switch on attack mode; 0 = off
 			'attack_mode_minutes'       => 30,                // how long attack mode (captcha for everyone) lasts
 			'daily_send_cap'            => 0,                 // max codes sent site-wide per day (credit guard); 0 = unlimited
-			'captcha_type'              => 'none',            // none | arcaptcha | math | recaptcha_v3 | turnstile
+			'captcha_type'              => 'none',            // none | math | text | arcaptcha | recaptcha_v3 | turnstile
 			'captcha_site_key'          => '',
 			'captcha_secret_key'        => '',
 			'blocked_phones'            => '',                // newline or comma separated
 			'blocked_ips'               => '',                // newline or comma separated
 			'whitelisted_identifiers'   => '',                // newline or comma separated
+			'geo_protection_mode'       => 'off',             // off | captcha | block
+			'geo_block_scope'           => 'otp_only',        // otp_only | all_auth
+			'geo_allow_email_otp'       => 0,                 // allow email OTP when blocking SMS abroad
+			'geo_block_message'         => 'امکان ارسال کد یا ورود از موقعیت جغرافیایی فعلی شما محدود شده است.',
+			'auto_blacklist_enabled'    => 1,                 // escalate repeat lockouts into temporary expiring firewall
+			'auto_blacklist_threshold'  => 3,                 // lockouts inside window before escalation (2-20)
+			'auto_blacklist_window_hours'   => 24,            // lookback window in hours (1-168)
+			'auto_blacklist_duration_hours' => 24,            // expiring temp-ban duration in hours (1-720)
+			'auto_blacklist_targets'    => 'ip_only',         // ip_only (anti-griefing safe default) | both
 
 			// 7. Maintenance
 			'log_retention_days'        => 30,
@@ -603,7 +710,20 @@ class Ashna_Helper {
 	 */
 	public static function save_settings( $new_settings ) {
 		self::$settings_cache = null;
-		return update_option( 'ashna_otp_settings', $new_settings );
+		$saved                = update_option( 'ashna_otp_settings', $new_settings );
+
+		if ( is_array( $new_settings ) && array_key_exists( 'gateway_probe', $new_settings ) ) {
+			Ashna_Failover::sync_probe_schedule( ! empty( $new_settings['gateway_probe'] ) );
+		}
+
+		if ( is_array( $new_settings ) && array_key_exists( 'wc_checkout_otp_box', $new_settings ) && ( class_exists( 'WooCommerce' ) || false !== get_option( 'woocommerce_enable_checkout_login_reminder', false ) ) ) {
+			$target_reminder = ! empty( $new_settings['wc_checkout_otp_box'] ) ? 'yes' : 'no';
+			if ( $target_reminder !== get_option( 'woocommerce_enable_checkout_login_reminder', '' ) ) {
+				update_option( 'woocommerce_enable_checkout_login_reminder', $target_reminder );
+			}
+		}
+
+		return $saved;
 	}
 
 	/**
@@ -611,6 +731,34 @@ class Ashna_Helper {
 	 */
 	public static function flush_cache() {
 		self::$settings_cache = null;
+	}
+
+	/**
+	 * Prepare settings for JSON export, redacting credentials unless explicitly requested.
+	 *
+	 * @param bool $include_secrets Whether to include plaintext API keys and secrets.
+	 * @return array
+	 */
+	public static function export_settings( $include_secrets = false ) {
+		$settings        = self::get_settings();
+		$include_secrets = (bool) $include_secrets;
+
+		if ( ! $include_secrets ) {
+			foreach ( self::secret_setting_keys() as $secret_key ) {
+				if ( isset( $settings[ $secret_key ] ) && '' !== trim( (string) $settings[ $secret_key ] ) ) {
+					$settings[ $secret_key ] = self::REDACTED_SECRET;
+				}
+			}
+		}
+
+		$settings['_ashna_meta'] = array(
+			'plugin'           => 'ashna',
+			'version'          => defined( 'ASHNA_OTP_VERSION' ) ? ASHNA_OTP_VERSION : '',
+			'exported_at'      => gmdate( 'c' ),
+			'secrets_included' => $include_secrets,
+		);
+
+		return $settings;
 	}
 
 	/**
@@ -685,28 +833,160 @@ class Ashna_Helper {
 	}
 
 	/**
-	 * Normalize Iranian mobile number to standard 09XXXXXXXXX format
+	 * Canonical messenger gateway order keys for cascade routing.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function canonical_messenger_order() {
+		return array( 'bale', 'eitaa', 'rubika', 'msgway_messenger', 'telegram', 'whatsapp' );
+	}
+
+	/**
+	 * Normalize a comma-separated messenger priority chain preserving all canonical slugs.
+	 *
+	 * @param string $raw Comma-separated messenger gateway IDs.
+	 * @return string
+	 */
+	public static function sanitize_messenger_priority_order( $raw ) {
+		$canonical = self::canonical_messenger_order();
+		$items     = array_filter( array_map( 'sanitize_key', explode( ',', (string) $raw ) ) );
+		$out       = array();
+
+		foreach ( $items as $slug ) {
+			if ( in_array( $slug, $canonical, true ) && ! in_array( $slug, $out, true ) ) {
+				$out[] = $slug;
+			}
+		}
+		foreach ( $canonical as $slug ) {
+			if ( ! in_array( $slug, $out, true ) ) {
+				$out[] = $slug;
+			}
+		}
+
+		return implode( ',', $out );
+	}
+
+	/**
+	 * Whether Smart Routing for foreign numbers and SMS delivery failures is active.
+	 * Intentionally disabled in 'phone_only' and 'email_only' modes.
+	 *
+	 * @return bool
+	 */
+	public static function is_smart_routing_active() {
+		if ( empty( self::get_option( 'smart_routing_enabled', 1 ) ) ) {
+			return false;
+		}
+		return 'phone_and_email' === (string) self::get_option( 'login_mode', 'phone_and_email' );
+	}
+
+	/**
+	 * Whether foreign international phones (+E.164 excluding +98) should be recognized in phone normalization.
+	 *
+	 * @return bool
+	 */
+	public static function should_recognize_foreign_phones() {
+		if ( ! empty( self::get_option( 'allow_international_phones', 0 ) ) ) {
+			return true;
+		}
+		return self::is_smart_routing_active() && 'off' !== (string) self::get_option( 'smart_route_foreign_mode', 'auto_intl_then_email' );
+	}
+
+	/**
+	 * Extract a normalized +E.164 foreign (non-Iranian) phone number if present.
+	 * Returns empty string for Iranian numbers (+98 / 0098 / 09...) or invalid lengths.
+	 *
+	 * @param string $phone Raw phone input.
+	 * @return string '+E.164' or ''.
+	 */
+	public static function extract_foreign_phone_e164( $phone ) {
+		$converted = trim( (string) self::convert_digits( $phone ) );
+		if ( '' === $converted || false !== strpos( $converted, '@' ) ) {
+			return '';
+		}
+		$had_plus = '+' === $converted[0];
+		$digits   = preg_replace( '/[^0-9]/', '', $converted );
+		if ( '' === $digits ) {
+			return '';
+		}
+		if ( strpos( $digits, '0098' ) === 0 || ( strpos( $digits, '98' ) === 0 && 12 === strlen( $digits ) ) || ( strpos( $digits, '09' ) === 0 && 11 === strlen( $digits ) ) || ( strpos( $digits, '9' ) === 0 && 10 === strlen( $digits ) ) ) {
+			return '';
+		}
+		if ( ! $had_plus && strpos( $digits, '00' ) === 0 ) {
+			$had_plus = true;
+			$digits   = substr( $digits, 2 );
+		}
+		if ( $had_plus && 0 !== strpos( $digits, '98' ) && preg_match( '/^[1-9][0-9]{7,14}$/', $digits ) ) {
+			return '+' . $digits;
+		}
+		return '';
+	}
+
+	/**
+	 * Check whether a phone number represents a valid Iranian mobile (09XXXXXXXXX).
+	 *
+	 * @param string $phone Phone number.
+	 * @return bool
+	 */
+	public static function is_iranian_phone( $phone ) {
+		$converted = self::convert_digits( $phone );
+		$digits    = preg_replace( '/[^0-9]/', '', $converted );
+		if ( strpos( $digits, '0098' ) === 0 ) {
+			$normalized = '0' . substr( $digits, 4 );
+		} elseif ( strpos( $digits, '98' ) === 0 && strlen( $digits ) === 12 ) {
+			$normalized = '0' . substr( $digits, 2 );
+		} elseif ( strpos( $digits, '9' ) === 0 && strlen( $digits ) === 10 ) {
+			$normalized = '0' . $digits;
+		} else {
+			$normalized = $digits;
+		}
+		return (bool) preg_match( '/^09[0-9]{9}$/', $normalized );
+	}
+
+	/**
+	 * Check whether a phone number is a non-Iranian international E.164 mobile number.
+	 *
+	 * @param string $phone Phone number.
+	 * @return bool
+	 */
+	public static function is_foreign_phone( $phone ) {
+		return ! self::is_iranian_phone( $phone ) && '' !== self::extract_foreign_phone_e164( $phone );
+	}
+
+	/**
+	 * Normalize mobile number: Iranian numbers to 09XXXXXXXXX; optional/smart-routed international numbers to +E.164.
 	 *
 	 * @param string $phone Raw phone number.
 	 * @return string Normalized phone or cleaned digits.
 	 */
 	public static function normalize_phone( $phone ) {
-		$phone = self::convert_digits( $phone );
-		$phone = preg_replace( '/[^0-9]/', '', $phone );
+		$converted = self::convert_digits( $phone );
+		$digits    = preg_replace( '/[^0-9]/', '', $converted );
 
-		if ( strpos( $phone, '0098' ) === 0 ) {
-			$phone = '0' . substr( $phone, 4 );
-		} elseif ( strpos( $phone, '98' ) === 0 && strlen( $phone ) === 12 ) {
-			$phone = '0' . substr( $phone, 2 );
-		} elseif ( strpos( $phone, '9' ) === 0 && strlen( $phone ) === 10 ) {
-			$phone = '0' . $phone;
+		if ( strpos( $digits, '0098' ) === 0 ) {
+			return '0' . substr( $digits, 4 );
+		}
+		if ( strpos( $digits, '98' ) === 0 && strlen( $digits ) === 12 ) {
+			return '0' . substr( $digits, 2 );
+		}
+		if ( strpos( $digits, '9' ) === 0 && strlen( $digits ) === 10 ) {
+			return '0' . $digits;
+		}
+		if ( strpos( $digits, '09' ) === 0 && strlen( $digits ) === 11 ) {
+			return $digits;
 		}
 
-		return $phone;
+		if ( self::should_recognize_foreign_phones() ) {
+			$foreign = self::extract_foreign_phone_e164( $converted );
+			if ( '' !== $foreign ) {
+				return $foreign;
+			}
+		}
+
+		return $digits;
 	}
 
 	/**
-	 * Format phone number to international format (989XXXXXXXXX or +989XXXXXXXXX)
+	 * Format phone number to international format (989XXXXXXXXX / +989XXXXXXXXX or +E.164)
 	 *
 	 * @param string $phone     Phone number.
 	 * @param bool   $with_plus Whether to prepend '+'.
@@ -714,7 +994,9 @@ class Ashna_Helper {
 	 */
 	public static function to_international_phone( $phone, $with_plus = false ) {
 		$normalized = self::normalize_phone( $phone );
-		if ( strpos( $normalized, '0' ) === 0 ) {
+		if ( '' !== $normalized && '+' === $normalized[0] ) {
+			$intl = substr( $normalized, 1 );
+		} elseif ( strpos( $normalized, '0' ) === 0 ) {
 			$intl = '98' . substr( $normalized, 1 );
 		} else {
 			$intl = $normalized;
@@ -723,21 +1005,27 @@ class Ashna_Helper {
 	}
 
 	/**
-	 * Validate Iranian mobile number
+	 * Validate Iranian mobile number (or E.164 international mobile when enabled/smart-routed)
 	 *
 	 * @param string $phone Phone number.
 	 * @return bool
 	 */
 	public static function is_valid_phone( $phone ) {
 		$normalized = self::normalize_phone( $phone );
-		return (bool) preg_match( '/^09[0-9]{9}$/', $normalized );
+		if ( preg_match( '/^09[0-9]{9}$/', $normalized ) ) {
+			return true;
+		}
+		if ( self::should_recognize_foreign_phones() ) {
+			return (bool) preg_match( '/^\+[1-9][0-9]{7,14}$/', $normalized );
+		}
+		return false;
 	}
 
 	/**
 	 * Detect whether input is 'phone', 'email', or 'invalid'
 	 *
 	 * @param string $input Raw user input.
-	 * @return array { type: 'phone'|'email'|'invalid', normalized: string }
+	 * @return array { type: 'phone'|'email'|'invalid', normalized: string, is_foreign: bool }
 	 */
 	public static function parse_identifier( $input ) {
 		$converted = trim( (string) self::convert_digits( $input ) );
@@ -747,6 +1035,7 @@ class Ashna_Helper {
 			return array(
 				'type'       => 'email',
 				'normalized' => strtolower( sanitize_email( $converted ) ),
+				'is_foreign' => false,
 			);
 		}
 
@@ -755,12 +1044,14 @@ class Ashna_Helper {
 			return array(
 				'type'       => 'phone',
 				'normalized' => $phone,
+				'is_foreign' => self::is_foreign_phone( $phone ),
 			);
 		}
 
 		return array(
 			'type'       => 'invalid',
 			'normalized' => sanitize_text_field( $converted ),
+			'is_foreign' => false,
 		);
 	}
 
@@ -779,8 +1070,8 @@ class Ashna_Helper {
 			return $masked . '@' . $domain;
 		}
 
-		if ( strlen( $identifier ) === 11 ) {
-			return substr( $identifier, 0, 4 ) . '***' . substr( $identifier, -4 );
+		if ( strlen( $identifier ) >= 8 ) {
+			return substr( $identifier, 0, min( 4, strlen( $identifier ) ) ) . '***' . substr( $identifier, -4 );
 		}
 
 		return $identifier;
@@ -805,7 +1096,7 @@ class Ashna_Helper {
 		$length = max( 4, min( 8, absint( $length ) ) );
 		$min    = (int) pow( 10, $length - 1 );
 		$max    = (int) pow( 10, $length ) - 1;
-		return (string) wp_rand( $min, $max );
+		return (string) random_int( $min, $max );
 	}
 
 	/**
@@ -846,6 +1137,72 @@ class Ashna_Helper {
 	}
 
 	/**
+	 * Parse a 3 or 6 digit hex color into normalized 6-char lowercase hex (without #), or empty string if invalid.
+	 *
+	 * @param string $hex Hex color string.
+	 * @return string
+	 */
+	private static function normalize_hex( $hex ) {
+		$hex = strtolower( ltrim( trim( (string) $hex ), '#' ) );
+		if ( 3 === strlen( $hex ) ) {
+			$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+		}
+		if ( 6 !== strlen( $hex ) || ! ctype_xdigit( $hex ) ) {
+			return '';
+		}
+		return $hex;
+	}
+
+	/**
+	 * Validate and normalize a hex color code with fallback.
+	 *
+	 * @param mixed  $color    Raw color value.
+	 * @param string $fallback Fallback valid hex color.
+	 * @return string
+	 */
+	public static function sanitize_hex( $color, $fallback = '#2563eb' ) {
+		$raw = is_scalar( $color ) ? trim( (string) $color ) : '';
+		if ( '' !== $raw ) {
+			$sanitized = function_exists( 'sanitize_hex_color' ) ? sanitize_hex_color( $raw ) : '';
+			if ( '' !== (string) $sanitized ) {
+				return (string) $sanitized;
+			}
+			$norm = self::normalize_hex( $raw );
+			if ( '' !== $norm ) {
+				return '#' . $norm;
+			}
+		}
+		return $fallback;
+	}
+
+	/**
+	 * Compute relative perceived luminance (0.0 = black, 1.0 = white) for a hex color.
+	 *
+	 * @param string $hex Hex color string.
+	 * @return float
+	 */
+	public static function color_luminance( $hex ) {
+		$norm = self::normalize_hex( $hex );
+		if ( '' === $norm ) {
+			return 0.9;
+		}
+		$r = hexdec( substr( $norm, 0, 2 ) );
+		$g = hexdec( substr( $norm, 2, 2 ) );
+		$b = hexdec( substr( $norm, 4, 2 ) );
+		return ( 0.299 * $r + 0.587 * $g + 0.114 * $b ) / 255;
+	}
+
+	/**
+	 * Determine whether a hex color surface is visually dark.
+	 *
+	 * @param string $hex Hex color string.
+	 * @return bool
+	 */
+	public static function is_dark_color( $hex ) {
+		return self::color_luminance( $hex ) < 0.48;
+	}
+
+	/**
 	 * Convert a hex color (#ffffff) and percentage opacity (0..100) into an rgba() CSS value
 	 *
 	 * @param string $hex         Hex color code.
@@ -853,11 +1210,8 @@ class Ashna_Helper {
 	 * @return string
 	 */
 	public static function hex_to_rgba( $hex, $opacity_pct = 100 ) {
-		$hex = ltrim( trim( (string) $hex ), '#' );
-		if ( 3 === strlen( $hex ) ) {
-			$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
-		}
-		if ( 6 !== strlen( $hex ) || ! ctype_xdigit( $hex ) ) {
+		$hex = self::normalize_hex( $hex );
+		if ( '' === $hex ) {
 			return 'rgba(255, 255, 255, 0.85)';
 		}
 		$r     = hexdec( substr( $hex, 0, 2 ) );
@@ -889,6 +1243,343 @@ class Ashna_Helper {
 			default:
 				return "'Vazirmatn', Tahoma, -apple-system, BlinkMacSystemFont, sans-serif";
 		}
+	}
+
+	/**
+	 * Normalize a hostname[:port] for WebOTP SMS origin binding.
+	 *
+	 * Strips URL schemes, leading @ symbols, paths, whitespace, and non-ASCII digits.
+	 *
+	 * @param string $raw_host Raw domain or URL entered by an admin.
+	 * @return string Clean lowercase host[:port] or empty string when invalid.
+	 */
+	public static function sanitize_webotp_host( $raw_host ) {
+		$val = trim( self::convert_digits( (string) $raw_host ) );
+		if ( '' === $val ) {
+			return '';
+		}
+
+		$val = ltrim( $val, "@ \t\n\r\0\x0B" );
+		if ( 0 === strpos( $val, '//' ) ) {
+			$val = 'https:' . $val;
+		}
+		if ( preg_match( '#^[a-z][a-z0-9+.-]*://#i', $val ) ) {
+			$parsed_host = wp_parse_url( $val, PHP_URL_HOST );
+			$parsed_port = wp_parse_url( $val, PHP_URL_PORT );
+			$val         = is_string( $parsed_host ) ? $parsed_host : '';
+			if ( '' !== $val && is_int( $parsed_port ) && $parsed_port > 0 && ! in_array( $parsed_port, array( 80, 443 ), true ) ) {
+				$val .= ':' . $parsed_port;
+			}
+		} else {
+			$parts = preg_split( '~[/?#\s]~', $val, 2 );
+			$val   = is_array( $parts ) && isset( $parts[0] ) ? $parts[0] : '';
+		}
+
+		$val = rtrim( strtolower( trim( (string) $val ) ), '.' );
+		if ( '' === $val ) {
+			return '';
+		}
+
+		// Split optional :port and validate host syntax cleanly.
+		$host_part = $val;
+		$port_part = '';
+		if ( preg_match( '/^([^:]+):(\d{1,5})$/', $val, $m ) ) {
+			$host_part = $m[1];
+			$port_num  = (int) $m[2];
+			if ( $port_num < 1 || $port_num > 65535 ) {
+				return '';
+			}
+			$port_part = ':' . $port_num;
+		}
+
+		if ( 'localhost' !== $host_part && ! preg_match( '/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/', $host_part ) ) {
+			return '';
+		}
+
+		return $host_part . $port_part;
+	}
+
+	/**
+	 * Resolve the site origin host used on the WebOTP SMS last line (@host #code).
+	 *
+	 * @return string
+	 */
+	public static function get_webotp_origin_host() {
+		$custom = self::sanitize_webotp_host( self::get_option( 'webotp_origin_host', '' ) );
+		if ( '' !== $custom ) {
+			/**
+			 * Filter the WebOTP origin host embedded in SMS pattern instructions.
+			 *
+			 * @param string $host Normalized host[:port].
+			 */
+			return (string) apply_filters( 'ashna_webotp_origin_host', $custom );
+		}
+
+		$home_url    = function_exists( 'home_url' ) ? (string) home_url() : '';
+		$parsed_host = '' !== $home_url ? (string) wp_parse_url( $home_url, PHP_URL_HOST ) : '';
+		$parsed_port = '' !== $home_url ? wp_parse_url( $home_url, PHP_URL_PORT ) : null;
+		$host        = self::sanitize_webotp_host(
+			$parsed_host . ( is_int( $parsed_port ) && $parsed_port > 0 && ! in_array( $parsed_port, array( 80, 443 ), true ) ? ':' . $parsed_port : '' )
+		);
+
+		if ( '' === $host ) {
+			$host = 'localhost';
+		}
+
+		return (string) apply_filters( 'ashna_webotp_origin_host', $host );
+	}
+
+	/**
+	 * Build gateway-specific WebOTP pattern snippets synced with active parameter names.
+	 *
+	 * @param array|null $settings Optional settings array.
+	 * @param string     $host     Optional override origin host.
+	 * @return array<string, array<string, string>>
+	 */
+	public static function get_webotp_gateway_snippets( $settings = null, $host = '' ) {
+		if ( ! is_array( $settings ) ) {
+			$settings = self::get_settings();
+		}
+		$host = self::sanitize_webotp_host( $host );
+		if ( '' === $host ) {
+			$host = self::get_webotp_origin_host();
+		}
+
+		$site_name = function_exists( 'get_bloginfo' ) ? wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES ) : 'سایت شما';
+		$site_name = '' !== trim( $site_name ) ? trim( $site_name ) : 'سایت شما';
+
+		$smsir_param    = ! empty( $settings['smsir_param_name'] ) ? trim( (string) $settings['smsir_param_name'] ) : 'CODE';
+		$faraz_param    = ! empty( $settings['farazsms_param_name'] ) ? trim( (string) $settings['farazsms_param_name'] ) : 'code';
+		$ippanel_param  = ! empty( $settings['ippanel_param_name'] ) ? trim( (string) $settings['ippanel_param_name'] ) : 'code';
+
+		$specs = array(
+			'kavenegar'   => array(
+				'label' => 'کاوه‌نگار (Kavenegar)',
+				'token' => '%token',
+			),
+			'melipayamak' => array(
+				'label' => 'ملی‌پیامک (Melipayamak)',
+				'token' => '{0}',
+			),
+			'smsir'       => array(
+				'label' => 'اس‌ام‌اس دات آی‌آر (SMS.ir)',
+				'token' => '#' . $smsir_param . '#',
+			),
+			'farazsms'    => array(
+				'label' => 'فراز اس‌ام‌اس (FarazSMS)',
+				'token' => '%' . $faraz_param . '%',
+			),
+			'ippanel'     => array(
+				'label' => 'آی‌پی‌پنل (IPPanel)',
+				'token' => '%' . $ippanel_param . '%',
+			),
+			'msgway'      => array(
+				'label' => 'راه‌پیام (Msgway)',
+				'token' => 'کد_الگو',
+			),
+			'sandbox'     => array(
+				'label' => 'استاندارد عمومی WebOTP',
+				'token' => '12345',
+			),
+		);
+
+		$out = array();
+		foreach ( $specs as $gw_id => $spec ) {
+			$last_line     = '@' . $host . ' #' . $spec['token'];
+			$out[ $gw_id ] = array(
+				'label'     => $spec['label'],
+				'token'     => $spec['token'],
+				'last_line' => $last_line,
+				'sample'    => sprintf( "کد تایید ورود به %s:\n%s\n\n%s", $site_name, $spec['token'], $last_line ),
+			);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Validate an SMS pattern/template body against WebOTP origin-bound SMS rules.
+	 *
+	 * Spec requires the final non-empty line to match: `@<host> #<code_or_token>`
+	 * with no trailing text (such as "لغو ۱۱") beneath it and matching site host.
+	 *
+	 * @param string $template      Raw SMS pattern text.
+	 * @param string $expected_host Optional site origin host to enforce.
+	 * @return array{valid:bool,status:string,code:string,message:string,parsed_host:string,parsed_token:string}
+	 */
+	public static function validate_webotp_sms_template( $template, $expected_host = '' ) {
+		$raw_text = str_replace( array( "\r\n", "\r" ), "\n", trim( (string) $template ) );
+		$expected = self::sanitize_webotp_host( $expected_host );
+		if ( '' === $expected ) {
+			$expected = self::get_webotp_origin_host();
+		}
+
+		if ( '' === $raw_text ) {
+			return array(
+				'valid'        => false,
+				'status'       => 'error',
+				'code'         => 'empty',
+				'message'      => 'متن پیامک یا الگوی پترن را وارد کنید.',
+				'parsed_host'  => '',
+				'parsed_token' => '',
+			);
+		}
+
+		$lines     = explode( "\n", $raw_text );
+		$non_empty = array();
+		foreach ( $lines as $line ) {
+			$trimmed = trim( $line );
+			if ( '' !== $trimmed ) {
+				$non_empty[] = $trimmed;
+			}
+		}
+
+		$last_line      = end( $non_empty );
+		$earlier_lines  = array_slice( $non_empty, 0, -1 );
+		$earlier_webotp = false;
+		foreach ( $earlier_lines as $l ) {
+			if ( preg_match( '/^@[a-z0-9.-]+(?::\d{1,5})?\s+#\S+/iu', $l ) ) {
+				$earlier_webotp = true;
+				break;
+			}
+		}
+
+		if ( $earlier_webotp && ! preg_match( '/^@[a-z0-9.-]+(?::\d{1,5})?\s+#\S+$/iu', $last_line ) ) {
+			return array(
+				'valid'        => false,
+				'status'       => 'error',
+				'code'         => 'trailing_text',
+				'message'      => 'خط @دامنه #کد پیدا شد، اما بعد از آن متن یا عبارت دیگری (مثل «لغو ۱۱» یا امضا) قرار دارد. برای خواندن خودکار روی موبایل، @دامنه #کد باید دقیقاً آخرین خط پیامک باشد.',
+				'parsed_host'  => '',
+				'parsed_token' => '',
+			);
+		}
+
+		if ( preg_match( '#https?://#i', $last_line ) ) {
+			return array(
+				'valid'        => false,
+				'status'       => 'error',
+				'code'         => 'protocol_not_allowed',
+				'message'      => 'در خط آخر نباید http:// یا https:// وجود داشته باشد؛ فقط نام دامنه پس از @ بنویسید (مثال: @' . $expected . ').',
+				'parsed_host'  => '',
+				'parsed_token' => '',
+			);
+		}
+
+		if ( preg_match( '/^@[a-z0-9.-]+(?::\d{1,5})?\s+#\s+\S+/iu', $last_line ) ) {
+			return array(
+				'valid'        => false,
+				'status'       => 'error',
+				'code'         => 'space_after_hash',
+				'message'      => 'بعد از علامت # نباید فاصله وجود داشته باشد؛ کد یا متغیر را بدون فاصله به # بچسبانید (مثال: @' . $expected . ' #%token).',
+				'parsed_host'  => '',
+				'parsed_token' => '',
+			);
+		}
+
+		if ( ! preg_match( '/^@([a-z0-9.-]+(?::\d{1,5})?)\s+#([^\s]+)$/iu', $last_line, $matches ) ) {
+			return array(
+				'valid'        => false,
+				'status'       => 'error',
+				'code'         => 'invalid_last_line',
+				'message'      => 'آخرین خط پیامک با استاندارد WebOTP منطبق نیست. باید دقیقاً به شکل @' . $expected . ' #کد_یا_متغیر نوشته شود.',
+				'parsed_host'  => '',
+				'parsed_token' => '',
+			);
+		}
+
+		$parsed_host  = self::sanitize_webotp_host( $matches[1] );
+		$parsed_token = $matches[2];
+
+		if ( '' === $parsed_host ) {
+			return array(
+				'valid'        => false,
+				'status'       => 'error',
+				'code'         => 'invalid_host',
+				'message'      => 'فرمت دامنه در خط آخر معتبر نیست. مثال صحیح: @' . $expected . ' #12345',
+				'parsed_host'  => '',
+				'parsed_token' => $parsed_token,
+			);
+		}
+
+		if ( '' !== $expected && $parsed_host !== $expected ) {
+			$no_www_parsed   = preg_replace( '/^www\./i', '', $parsed_host );
+			$no_www_expected = preg_replace( '/^www\./i', '', $expected );
+			if ( $no_www_parsed === $no_www_expected ) {
+				return array(
+					'valid'        => false,
+					'status'       => 'error',
+					'code'         => 'www_mismatch',
+					'message'      => sprintf( 'مغایرت www: در پیامک «%s» نوشته شده اما دامنه سایت «%s» است. دقیقاً هر دو باید یکسان باشند.', $parsed_host, $expected ),
+					'parsed_host'  => $parsed_host,
+					'parsed_token' => $parsed_token,
+				);
+			}
+			return array(
+				'valid'        => false,
+				'status'       => 'error',
+				'code'         => 'host_mismatch',
+				'message'      => sprintf( 'دامنه پیامک (%s) با دامنه سایت (%s) برابر نیست؛ مرورگر کد را نمی‌خواند.', $parsed_host, $expected ),
+				'parsed_host'  => $parsed_host,
+				'parsed_token' => $parsed_token,
+			);
+		}
+
+		return array(
+			'valid'        => true,
+			'status'       => 'ok',
+			'code'         => 'valid',
+			'message'      => sprintf( 'ساختار پیامک ۱۰۰٪ استاندارد و آماده خواندن خودکار روی موبایل برای دامنه %s است.', $parsed_host ),
+			'parsed_host'  => $parsed_host,
+			'parsed_token' => $parsed_token,
+		);
+	}
+
+	/**
+	 * Sanitize the Telegram Bot OTP template, preserving only Telegram-safe inline HTML
+	 * tags without attributes and keeping line breaks intact.
+	 *
+	 * @param string $value Raw template text.
+	 * @return string
+	 */
+	public static function sanitize_telegram_template( $value ) {
+		$value = str_replace( array( "\r\n", "\r" ), "\n", (string) $value );
+		$value = preg_replace( '/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', '', $value );
+		$value = trim( $value );
+
+		$allowed_tags = array(
+			'b'      => array(),
+			'strong' => array(),
+			'i'      => array(),
+			'em'     => array(),
+			'u'      => array(),
+			'ins'    => array(),
+			's'      => array(),
+			'strike' => array(),
+			'del'    => array(),
+			'code'   => array(),
+			'pre'    => array(),
+		);
+
+		if ( function_exists( 'wp_kses' ) ) {
+			$value = wp_kses( $value, $allowed_tags );
+		} else {
+			$tag_list = '<' . implode( '><', array_keys( $allowed_tags ) ) . '>';
+			$value    = strip_tags( $value, $tag_list );
+			$value    = preg_replace_callback(
+				'/<(\/?)(' . implode( '|', array_keys( $allowed_tags ) ) . ')(?:\s[^>]*)?>/i',
+				static function ( $m ) {
+					return '<' . $m[1] . strtolower( $m[2] ) . '>';
+				},
+				$value
+			);
+		}
+
+		if ( function_exists( 'force_balance_tags' ) ) {
+			$value = force_balance_tags( $value );
+		}
+
+		return trim( $value );
 	}
 }
 
@@ -962,6 +1653,18 @@ class Ashna_IP {
 	const PROXY_HEADERS = array( 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_AR_REAL_IP', 'HTTP_X_REAL_IP' );
 
 	/**
+	 * Request headers trusted proxies use to pass the visitor country code (ISO 3166-1 alpha-2 or T1).
+	 */
+	const GEO_HEADERS = array( 'HTTP_CF_IPCOUNTRY', 'HTTP_AR_COUNTRY', 'HTTP_X_COUNTRY_CODE' );
+
+	/**
+	 * Lazily loaded offline binary IR IP interval tables keyed by binary address length (4 or 16).
+	 *
+	 * @var array<int, string|false>
+	 */
+	private static $ir_geo_blobs = array();
+
+	/**
 	 * The visitor's IP address.
 	 *
 	 * @return string
@@ -972,10 +1675,11 @@ class Ashna_IP {
 			$remote = '127.0.0.1';
 		}
 
-		$ip = $remote;
-		if ( Ashna_Helper::get_option( 'trust_proxy_headers', 1 ) && self::is_trusted_proxy( $remote ) ) {
+		$ip            = $remote;
+		$trust_headers = (bool) Ashna_Helper::get_option( 'trust_proxy_headers', 1 );
+		if ( $trust_headers && self::is_trusted_proxy( $remote ) ) {
 			$ip = self::from_proxy_headers( $remote );
-		} elseif ( self::has_proxy_headers() && ! self::is_private( $remote ) ) {
+		} elseif ( $trust_headers && self::has_proxy_headers() && ! self::is_private( $remote ) ) {
 			self::note_untrusted_proxy( $remote );
 		}
 
@@ -1266,6 +1970,9 @@ class Ashna_IP {
 	 * @return array|null
 	 */
 	public static function untrusted_proxy_hint() {
+		if ( ! Ashna_Helper::get_option( 'trust_proxy_headers', 1 ) ) {
+			return null; // Admin explicitly turned off reading proxy headers.
+		}
 		$hint = get_option( 'ashna_otp_proxy_hint', array() );
 		if ( ! is_array( $hint ) || empty( $hint['remote'] ) || time() - (int) $hint['seen'] > DAY_IN_SECONDS ) {
 			return null;
@@ -1296,6 +2003,170 @@ class Ashna_IP {
 			'trusted'  => '' !== $remote && self::is_trusted_proxy( $remote ),
 			'resolved' => self::client(),
 		);
+	}
+
+	/**
+	 * Resolve a visitor's two-letter country code safely without trusting spoofable headers.
+	 *
+	 * Priority:
+	 * 1. Private/loopback IP -> 'LOCAL'
+	 * 2. Trusted CDN/proxy country headers (only when proxy trust is on and REMOTE_ADDR is trusted)
+	 * 3. Built-in offline binary IR IPv4/IPv6 table ('IR' when inside Iran, 'XX' when outside)
+	 *
+	 * @param string      $ip     Optional IP to inspect (defaults to resolved visitor IP).
+	 * @param string|null $source Populated by reference with detection source slug.
+	 * @return string Two-letter ISO code ('IR', 'DE', 'T1', 'XX'), 'LOCAL', or ''.
+	 */
+	public static function country_code( $ip = '', &$source = null ) {
+		$explicit = trim( (string) $ip );
+		$target   = '' !== $explicit ? self::valid( $explicit ) : self::client();
+		$source   = 'unknown';
+		$code     = '';
+
+		if ( '' !== $target ) {
+			if ( self::is_private( $target ) ) {
+				$code   = 'LOCAL';
+				$source = 'private';
+			} else {
+				$is_current_visitor = ( '' === $explicit || $target === self::client() );
+				$remote             = self::valid( self::server( 'REMOTE_ADDR' ) );
+				$trust_headers      = (bool) Ashna_Helper::get_option( 'trust_proxy_headers', 1 );
+
+				if ( $is_current_visitor && $trust_headers && '' !== $remote && self::is_trusted_proxy( $remote ) ) {
+					foreach ( self::GEO_HEADERS as $header ) {
+						$raw = strtoupper( self::server( $header ) );
+						if ( 'XX' !== $raw && 1 === preg_match( '/^[A-Z0-9]{2}$/', $raw ) ) {
+							$code   = $raw;
+							$source = 'header:' . str_replace( '_', '-', substr( $header, 5 ) );
+							break;
+						}
+					}
+				}
+
+				if ( '' === $code ) {
+					$loaded = false;
+					if ( self::ip_in_ir_table( $target, $loaded ) ) {
+						$code   = 'IR';
+						$source = 'offline_ir';
+					} elseif ( $loaded ) {
+						$code   = 'XX';
+						$source = 'offline_ir';
+					} else {
+						$source = 'unavailable';
+					}
+				}
+			}
+		}
+
+		/**
+		 * Filter resolved visitor Geo country code.
+		 *
+		 * @param string $code   Resolved code ('IR', 'XX', 'T1', 'LOCAL', ISO2, or '').
+		 * @param string $target Target IP address.
+		 * @param string $source Detection source slug.
+		 */
+		$filtered = strtoupper( trim( (string) apply_filters( 'ashna_otp_geo_country', $code, $target, $source ) ) );
+		if ( 'LOCAL' === $filtered || 1 === preg_match( '/^[A-Z0-9]{2}$/', $filtered ) ) {
+			return $filtered;
+		}
+		return '';
+	}
+
+	/**
+	 * Whether an IP belongs to Iran ('IR').
+	 *
+	 * @param string $ip Optional IP address (defaults to current visitor).
+	 * @return bool
+	 */
+	public static function is_iran( $ip = '' ) {
+		return 'IR' === self::country_code( $ip );
+	}
+
+	/**
+	 * Whether a trusted proxy flagged the visitor as a Tor exit node ('T1').
+	 *
+	 * @param string $ip Optional IP address (defaults to current visitor).
+	 * @return bool
+	 */
+	public static function is_tor( $ip = '' ) {
+		return 'T1' === self::country_code( $ip );
+	}
+
+	/**
+	 * Structured Geo diagnostics for admin UI and logging.
+	 *
+	 * @param string $ip Optional IP address.
+	 * @return array{ip:string,country:string,source:string,is_iran:bool,is_local:bool,is_tor:bool}
+	 */
+	public static function geo_diagnostics( $ip = '' ) {
+		$resolved = '' !== trim( (string) $ip ) ? self::valid( $ip ) : self::client();
+		$source   = 'unknown';
+		$country  = self::country_code( $resolved, $source );
+		return array(
+			'ip'       => $resolved,
+			'country'  => $country,
+			'source'   => $source,
+			'is_iran'  => 'IR' === $country,
+			'is_local' => 'LOCAL' === $country,
+			'is_tor'   => 'T1' === $country,
+		);
+	}
+
+	/**
+	 * Binary-search an IPv4 or IPv6 address inside the compact offline Iran interval tables.
+	 *
+	 * @param string $ip           Normalized IP string.
+	 * @param bool   $table_loaded Set to true if the corresponding binary table was loaded validly.
+	 * @return bool
+	 */
+	private static function ip_in_ir_table( $ip, &$table_loaded = false ) {
+		$table_loaded = false;
+		$ip_bin       = @inet_pton( (string) $ip ); // phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged
+		if ( false === $ip_bin ) {
+			return false;
+		}
+
+		$addr_len = strlen( $ip_bin );
+		if ( 4 !== $addr_len && 16 !== $addr_len ) {
+			return false;
+		}
+
+		$rec_len = $addr_len * 2;
+		if ( ! array_key_exists( $addr_len, self::$ir_geo_blobs ) ) {
+			$file = defined( 'ASHNA_OTP_PATH' )
+				? ASHNA_OTP_PATH . 'includes/data/' . ( 4 === $addr_len ? 'ir-ipv4.bin' : 'ir-ipv6.bin' )
+				: '';
+			$blob = ( '' !== $file && is_file( $file ) && is_readable( $file ) ) ? @file_get_contents( $file ) : false; // phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged
+			self::$ir_geo_blobs[ $addr_len ] = ( is_string( $blob ) && '' !== $blob && 0 === strlen( $blob ) % $rec_len ) ? $blob : false;
+		}
+
+		$blob = self::$ir_geo_blobs[ $addr_len ];
+		if ( false === $blob ) {
+			return false;
+		}
+
+		$table_loaded = true;
+		$count        = intdiv( strlen( $blob ), $rec_len );
+		$lo           = 0;
+		$hi           = $count - 1;
+
+		while ( $lo <= $hi ) {
+			$mid   = ( $lo + $hi ) >> 1;
+			$off   = $mid * $rec_len;
+			$start = substr( $blob, $off, $addr_len );
+			if ( $ip_bin < $start ) {
+				$hi = $mid - 1;
+				continue;
+			}
+			$end = substr( $blob, $off + $addr_len, $addr_len );
+			if ( $ip_bin > $end ) {
+				$lo = $mid + 1;
+				continue;
+			}
+			return true;
+		}
+
+		return false;
 	}
 
 	/**
@@ -1604,6 +2475,25 @@ class Ashna_Logger {
 	}
 
 	/**
+	 * Ensure real-gateway OTP codes are never written to the logs table in plaintext.
+	 *
+	 * @param string $otp_code Submitted log code value.
+	 * @param string $gateway  Gateway slug.
+	 * @return string
+	 */
+	private static function normalize_log_otp_code( $otp_code, $gateway ) {
+		$otp_code = (string) $otp_code;
+		$gateway  = (string) $gateway;
+		if ( '' === $otp_code || 'PASSKEY' === $otp_code || 'sandbox' === $gateway ) {
+			return $otp_code;
+		}
+		if ( preg_match( '/^[*•]+$/u', $otp_code ) ) {
+			return $otp_code;
+		}
+		return '****';
+	}
+
+	/**
 	 * Insert a new OTP log/session entry
 	 *
 	 * @param array $data Log data.
@@ -1633,7 +2523,8 @@ class Ashna_Logger {
 			'created_at'       => $now_local,
 		);
 
-		$row = wp_parse_args( $data, $defaults );
+		$row             = wp_parse_args( $data, $defaults );
+		$row['otp_code'] = self::normalize_log_otp_code( $row['otp_code'], $row['gateway'] );
 		if ( '' === $row['ip_subnet'] ) {
 			$row['ip_subnet'] = Ashna_IP::subnet( $row['ip_address'] );
 		}
@@ -1749,6 +2640,15 @@ class Ashna_Logger {
 		$expiry_sec = absint( Ashna_Helper::get_option( 'otp_expiry', 120 ) );
 		$fields     = array_intersect_key( $data, array_flip( array( 'channel', 'gateway', 'otp_code', 'otp_hash', 'status', 'response_message' ) ) );
 
+		if ( isset( $fields['otp_code'] ) ) {
+			$log_gateway = isset( $fields['gateway'] ) ? (string) $fields['gateway'] : '';
+			if ( '' === $log_gateway && ! empty( $wpdb ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$log_gateway = (string) $wpdb->get_var( $wpdb->prepare( "SELECT gateway FROM {$table} WHERE id = %d", $id ) );
+			}
+			$fields['otp_code'] = self::normalize_log_otp_code( $fields['otp_code'], $log_gateway );
+		}
+
 		$fields['expires_at'] = gmdate( 'Y-m-d H:i:s', Ashna_Helper::local_now() + $expiry_sec );
 		return self::update( $id, $fields );
 	}
@@ -1835,6 +2735,108 @@ class Ashna_Logger {
 			)
 		);
 		// phpcs:enable
+	}
+
+	/**
+	 * Inspect recent SMS delivery health for a phone recipient within a lookback window.
+	 *
+	 * Scans newest non-pending records up to the most recent verified login so a later
+	 * successful verification resets any earlier failure streak.
+	 *
+	 * @param string $recipient Normalized recipient phone.
+	 * @param int    $hours     Lookback window in hours (default 24).
+	 * @return array{
+	 *     has_issue: bool,
+	 *     reason: string,
+	 *     last_status: string,
+	 *     last_channel: string,
+	 *     last_gateway: string,
+	 *     failed_count: int,
+	 *     unverified_count: int
+	 * }
+	 */
+	public static function get_sms_delivery_health( $recipient, $hours = 24 ) {
+		$empty = array(
+			'has_issue'        => false,
+			'reason'           => 'none',
+			'last_status'      => '',
+			'last_channel'     => '',
+			'last_gateway'     => '',
+			'failed_count'     => 0,
+			'unverified_count' => 0,
+		);
+
+		$recipient = (string) $recipient;
+		if ( '' === $recipient ) {
+			return $empty;
+		}
+
+		global $wpdb;
+		if ( empty( $wpdb ) ) {
+			return $empty;
+		}
+
+		$table     = self::table_name();
+		$hours     = max( 1, min( 168, absint( $hours ) ) );
+		$since     = gmdate( 'Y-m-d H:i:s', Ashna_Helper::local_now() - ( $hours * HOUR_IN_SECONDS ) );
+		$threshold = absint( Ashna_Helper::get_option( 'smart_route_unverified_threshold', 2 ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- uses fixed table name and recipient_time_idx.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT channel, gateway, status FROM {$table} WHERE recipient = %s AND created_at >= %s AND status <> 'pending' AND channel <> 'passkey' ORDER BY id DESC LIMIT 20",
+				$recipient,
+				$since
+			)
+		);
+		// phpcs:enable
+
+		if ( empty( $rows ) || ! is_array( $rows ) ) {
+			return $empty;
+		}
+
+		$last_status      = (string) $rows[0]->status;
+		$last_channel     = (string) $rows[0]->channel;
+		$last_gateway     = (string) $rows[0]->gateway;
+		$failed_count     = 0;
+		$unverified_count = 0;
+
+		foreach ( $rows as $row ) {
+			$st = (string) $row->status;
+			$ch = (string) $row->channel;
+			if ( 'verified' === $st ) {
+				break;
+			}
+			if ( in_array( $ch, array( 'sms', 'sms+bale' ), true ) ) {
+				if ( 'failed' === $st ) {
+					++$failed_count;
+				} elseif ( 'sms' === $ch && in_array( $st, array( 'sent', 'expired' ), true ) ) {
+					++$unverified_count;
+				}
+			}
+		}
+
+		$latest_sms_failed = ( 'failed' === $last_status && in_array( $last_channel, array( 'sms', 'sms+bale' ), true ) );
+		$has_issue         = false;
+		$reason            = 'none';
+
+		if ( $latest_sms_failed || $failed_count > 0 ) {
+			$has_issue = true;
+			$reason    = 'hard_fail';
+		} elseif ( $threshold > 0 && $unverified_count >= $threshold ) {
+			$has_issue = true;
+			$reason    = 'unverified_streak';
+		}
+
+		return array(
+			'has_issue'        => $has_issue,
+			'reason'           => $reason,
+			'last_status'      => $last_status,
+			'last_channel'     => $last_channel,
+			'last_gateway'     => $last_gateway,
+			'failed_count'     => $failed_count,
+			'unverified_count' => $unverified_count,
+		);
 	}
 
 	/**
@@ -2028,22 +3030,27 @@ class Ashna_Logger {
 	/**
 	 * Clear all logs or logs older than retention period
 	 *
-	 * @param bool $all Whether to truncate all logs.
+	 * @param bool     $all            Whether to truncate all logs.
+	 * @param int|null $retention_days Optional retention period override in days (1..365).
 	 * @return int Number of rows deleted.
 	 */
-	public static function clear_logs( $all = false ) {
+	public static function clear_logs( $all = false, $retention_days = null ) {
 		global $wpdb;
 		$table = self::table_name();
 
 		if ( $all ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$res = (int) $wpdb->query( "TRUNCATE TABLE {$table}" );
+			if ( class_exists( 'Ashna_Rate_Limiter' ) && method_exists( 'Ashna_Rate_Limiter', 'reset_attack_cursor' ) ) {
+				Ashna_Rate_Limiter::reset_attack_cursor();
+			}
 			self::flush_stats_cache();
 			return $res;
 		}
 
-		$days   = max( 1, absint( Ashna_Helper::get_option( 'log_retention_days', 30 ) ) );
-		$cutoff = gmdate( 'Y-m-d H:i:s', Ashna_Helper::local_now() - ( $days * DAY_IN_SECONDS ) );
+		$raw_days = null !== $retention_days ? $retention_days : Ashna_Helper::get_option( 'log_retention_days', 30 );
+		$days     = max( 1, min( 365, absint( $raw_days ) ) );
+		$cutoff   = gmdate( 'Y-m-d H:i:s', Ashna_Helper::local_now() - ( $days * DAY_IN_SECONDS ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$res = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", $cutoff ) );
@@ -2057,6 +3064,50 @@ class Ashna_Logger {
 	public static function run_scheduled_cleanup() {
 		self::clear_logs( false );
 		Ashna_Security::purge_used_captcha_tokens();
+	}
+
+	/**
+	 * Database & WP-Cron maintenance summary for the Tools & Backup admin tab
+	 *
+	 * @return array{total_logs: int, expired_logs: int, oldest_at: string, retention_days: int, cron_active: bool, next_cleanup: string}
+	 */
+	public static function maintenance_summary() {
+		global $wpdb;
+		$table  = self::table_name();
+		$days   = max( 1, min( 365, absint( Ashna_Helper::get_option( 'log_retention_days', 30 ) ) ) );
+		$cutoff = gmdate( 'Y-m-d H:i:s', Ashna_Helper::local_now() - ( $days * DAY_IN_SECONDS ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$agg = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT COUNT(*) AS total_rows,
+				        MIN(created_at) AS oldest_at,
+				        SUM(CASE WHEN created_at < %s THEN 1 ELSE 0 END) AS expired_rows
+				 FROM {$table}",
+				$cutoff
+			)
+		);
+		// phpcs:enable
+
+		if ( ! wp_next_scheduled( 'ashna_otp_daily_cleanup' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ashna_otp_daily_cleanup' );
+		}
+		$next_ts    = (int) wp_next_scheduled( 'ashna_otp_daily_cleanup' );
+		$next_label = '';
+		if ( $next_ts > 0 ) {
+			$next_label = function_exists( 'wp_date' )
+				? wp_date( 'Y/m/d H:i', $next_ts )
+				: date_i18n( 'Y/m/d H:i', $next_ts + (int) ( (float) get_option( 'gmt_offset' ) * HOUR_IN_SECONDS ), true );
+		}
+
+		return array(
+			'total_logs'     => $agg ? (int) $agg->total_rows : 0,
+			'expired_logs'   => $agg ? (int) $agg->expired_rows : 0,
+			'oldest_at'      => ( $agg && ! empty( $agg->oldest_at ) ) ? (string) $agg->oldest_at : '',
+			'retention_days' => $days,
+			'cron_active'    => $next_ts > 0,
+			'next_cleanup'   => $next_label,
+		);
 	}
 }
 
@@ -2272,6 +3323,14 @@ class Ashna_Passkey {
 			return;
 		}
 
+		if ( ! Ashna_Helper::get_option( 'enable_passkey', 1 ) ) {
+			wp_send_json_error( array( 'message' => 'ورود بیومتریک در حال حاضر غیرفعال است.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+		if ( ! $this->enforce_geo_access() ) {
+			return;
+		}
+
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'برای ثبت کلید بیومتریک ابتدا وارد حساب کاربری خود شوید.' ) );
 			return; // wp_send_json() ends the request: never continue past a response.
@@ -2332,6 +3391,14 @@ class Ashna_Passkey {
 	 */
 	public function ajax_register_verify() {
 		if ( true !== Ashna_Session::verify_request() ) {
+			return;
+		}
+
+		if ( ! Ashna_Helper::get_option( 'enable_passkey', 1 ) ) {
+			wp_send_json_error( array( 'message' => 'ورود بیومتریک در حال حاضر غیرفعال است.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+		if ( ! $this->enforce_geo_access() ) {
 			return;
 		}
 
@@ -2458,6 +3525,9 @@ class Ashna_Passkey {
 			wp_send_json_error( array( 'message' => 'ورود بیومتریک در حال حاضر غیرفعال است.' ) );
 			return; // wp_send_json() ends the request: never continue past a response.
 		}
+		if ( ! $this->enforce_geo_access() ) {
+			return;
+		}
 
 		$challenge = self::base64url_encode( random_bytes( 32 ) );
 		$token_key = 'ashna_pk_auth_' . md5( $challenge ); // 256-bit random challenge; not tied to an IP that may change mid-flow.
@@ -2505,6 +3575,9 @@ class Ashna_Passkey {
 		if ( ! Ashna_Helper::get_option( 'enable_passkey', 1 ) ) {
 			wp_send_json_error( array( 'message' => 'ورود بیومتریک غیرفعال است.' ) );
 			return; // wp_send_json() ends the request: never continue past a response.
+		}
+		if ( ! $this->enforce_geo_access() ) {
+			return;
 		}
 
 		$cred_id         = isset( $_POST['credential_id'] ) ? sanitize_text_field( wp_unslash( $_POST['credential_id'] ) ) : '';
@@ -2639,6 +3712,30 @@ class Ashna_Passkey {
 	}
 
 	/**
+	 * Enforce Geo access policy on Passkey authentication endpoints.
+	 *
+	 * @return bool
+	 */
+	private function enforce_geo_access() {
+		if ( ! class_exists( 'Ashna_Security', false ) || ! method_exists( 'Ashna_Security', 'check_geo_access' ) ) {
+			return true;
+		}
+		$ip  = Ashna_Helper::get_client_ip();
+		$geo = Ashna_Security::check_geo_access( 'passkey', '', $ip );
+		if ( is_wp_error( $geo ) ) {
+			Ashna_Rate_Limiter::record_block( $geo->get_error_code(), '', $ip );
+			wp_send_json_error(
+				array(
+					'message' => $geo->get_error_message(),
+					'code'    => $geo->get_error_code(),
+				)
+			);
+			return false;
+		}
+		return true;
+	}
+
+	/**
 	 * Output Passkey Manager Box in WooCommerce My Account Dashboard
 	 */
 	public function echo_passkey_manager_box() {
@@ -2736,8 +3833,12 @@ class Ashna_Rate_Limiter {
 	 * @return array
 	 */
 	public static function limits() {
+		$base_cooldown = absint( Ashna_Helper::get_option( 'resend_cooldown', 60 ) );
+		$backoff_max   = absint( Ashna_Helper::get_option( 'exponential_backoff_max', 600 ) );
 		return array(
-			'cooldown'       => absint( Ashna_Helper::get_option( 'resend_cooldown', 60 ) ),
+			'cooldown'        => $base_cooldown,
+			'backoff_enabled' => (bool) Ashna_Helper::get_option( 'exponential_backoff_enabled', 1 ),
+			'backoff_max'     => max( $base_cooldown, min( 1800, max( 60, $backoff_max ) ) ),
 			// 0 switches a window off (unlimited); any other value keeps the historical floor,
 			// so an accidental "1" cannot open a window wider than the old minimum.
 			'number_hour'    => self::window_limit( 'max_requests_per_hour', 5, 1 ),
@@ -2748,6 +3849,111 @@ class Ashna_Rate_Limiter {
 			'daily_cap'      => absint( Ashna_Helper::get_option( 'daily_send_cap', 0 ) ),
 			'attack_trigger' => absint( Ashna_Helper::get_option( 'attack_mode_threshold', 20 ) ),
 			'attack_minutes' => max( 5, absint( Ashna_Helper::get_option( 'attack_mode_minutes', 30 ) ) ),
+		);
+	}
+
+	/**
+	 * Compute effective resend cooldown (in seconds) given how many non-failed OTP sends
+	 * have already occurred for this recipient in the last hour.
+	 *
+	 * Send #1 & #2 use base cooldown (e.g. 60s) so normal users feel zero friction;
+	 * further sends within an hour double exponentially (60 -> 120 -> 240 ...) up to backoff_max.
+	 *
+	 * @param int $prior_hour_sends Number of completed/pending sends for recipient in last hour.
+	 * @return int Cooldown in seconds (0 when base cooldown is disabled).
+	 */
+	public static function effective_cooldown( $prior_hour_sends ) {
+		$limits = self::limits();
+		$base   = (int) $limits['cooldown'];
+		if ( $base <= 0 ) {
+			return 0;
+		}
+		$prior = max( 0, (int) $prior_hour_sends );
+		if ( empty( $limits['backoff_enabled'] ) || $prior <= 1 ) {
+			return $base;
+		}
+		$exp    = min( 6, $prior - 1 );
+		$scaled = $base * (int) pow( 2, $exp );
+		$cap    = max( $base, (int) $limits['backoff_max'] );
+		return min( $cap, max( $base, $scaled ) );
+	}
+
+	/**
+	 * Format a Persian human-readable cooldown wait message.
+	 *
+	 * @param int $remaining Seconds remaining.
+	 * @return string
+	 */
+	public static function format_cooldown_message( $remaining ) {
+		$remaining = max( 1, (int) $remaining );
+		if ( $remaining < 60 ) {
+			return sprintf( 'لطفاً %d ثانیه دیگر برای درخواست مجدد کد صبر کنید.', $remaining );
+		}
+		$mins = (int) floor( $remaining / 60 );
+		$secs = $remaining % 60;
+		if ( $secs > 0 ) {
+			return sprintf( 'لطفاً %d دقیقه و %d ثانیه دیگر برای درخواست مجدد کد صبر کنید.', $mins, $secs );
+		}
+		return sprintf( 'لطفاً %d دقیقه دیگر برای درخواست مجدد کد صبر کنید.', $mins );
+	}
+
+	/**
+	 * Count non-failed OTP sends for a recipient inside the rolling 1-hour window.
+	 *
+	 * @param string $recipient Normalized recipient.
+	 * @return int
+	 */
+	public static function recipient_hour_count( $recipient ) {
+		$recipient = trim( (string) $recipient );
+		if ( '' === $recipient ) {
+			return 0;
+		}
+		global $wpdb;
+		$table = Ashna_Logger::table_name();
+		$since = gmdate( 'Y-m-d H:i:s', Ashna_Helper::local_now() - HOUR_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return max(
+			0,
+			(int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$table} WHERE recipient = %s AND status <> 'failed' AND channel <> 'passkey' AND created_at >= %s",
+					$recipient,
+					$since
+				)
+			)
+		);
+	}
+
+	/**
+	 * Next resend cooldown for UI countdown after a successful OTP send.
+	 *
+	 * @param string $recipient Normalized recipient.
+	 * @param string $ip        Optional visitor IP (whitelisted visitors stay at base cooldown).
+	 * @return array{cooldown:int,escalated:bool,hour_count:int}
+	 */
+	public static function next_cooldown_info( $recipient, $ip = '' ) {
+		$limits = self::limits();
+		$base   = (int) $limits['cooldown'];
+		if ( $base <= 0 ) {
+			return array(
+				'cooldown'   => 0,
+				'escalated'  => false,
+				'hour_count' => 0,
+			);
+		}
+		if ( class_exists( 'Ashna_Security', false ) && Ashna_Security::is_whitelisted( (string) $recipient, '' !== $ip ? $ip : Ashna_Helper::get_client_ip() ) ) {
+			return array(
+				'cooldown'   => $base,
+				'escalated'  => false,
+				'hour_count' => 0,
+			);
+		}
+		$hour_count = self::recipient_hour_count( $recipient );
+		$cd         = self::effective_cooldown( $hour_count );
+		return array(
+			'cooldown'   => $cd,
+			'escalated'  => $cd > $base,
+			'hour_count' => $hour_count,
 		);
 	}
 
@@ -2866,7 +4072,11 @@ class Ashna_Rate_Limiter {
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
 
-		// Mobile number / e-mail: resend cooldown, per hour, per day (failed sends do not count).
+		$lookback_cooldown = ! empty( $limits['backoff_enabled'] )
+			? max( 1, (int) $limits['cooldown'], (int) $limits['backoff_max'] )
+			: max( 1, (int) $limits['cooldown'] );
+
+		// Mobile number / e-mail: resend cooldown (up to backoff max), per hour, per day (failed sends do not count).
 		// IP: per minute and per hour. Both windows travel in one UNION ALL round trip — the
 		// numbers are the same ones the two separate queries produced before.
 		$counts = $wpdb->get_results(
@@ -2887,7 +4097,7 @@ class Ashna_Rate_Limiter {
 				 FROM {$table}
 				 WHERE ip_address = %s AND channel <> 'passkey' AND created_at >= %s{$upto}",
 				$at( HOUR_IN_SECONDS ),
-				$at( max( 1, $limits['cooldown'] ) ),
+				$at( $lookback_cooldown ),
 				$soon,
 				$recipient,
 				$at( DAY_IN_SECONDS ),
@@ -2909,12 +4119,20 @@ class Ashna_Rate_Limiter {
 		}
 
 		if ( $limits['cooldown'] > 0 && $number && ! empty( $number->last_recent ) ) {
-			$remaining = min( $limits['cooldown'], max( 1, $limits['cooldown'] - ( $now - Ashna_Helper::local_ts( $number->last_recent ) ) ) );
-			return new WP_Error(
-				'ashna_cooldown',
-				sprintf( 'لطفاً %d ثانیه دیگر برای درخواست مجدد کد صبر کنید.', $remaining ),
-				array( 'remaining' => $remaining )
-			);
+			$prior_sends        = $upto_id ? max( 0, (int) $number->hour_count - 1 ) : (int) $number->hour_count;
+			$effective_cooldown = self::effective_cooldown( $prior_sends );
+			$elapsed            = max( 0, $now - Ashna_Helper::local_ts( $number->last_recent ) );
+			if ( $elapsed < $effective_cooldown ) {
+				$remaining = min( $effective_cooldown, max( 1, $effective_cooldown - $elapsed ) );
+				return new WP_Error(
+					'ashna_cooldown',
+					self::format_cooldown_message( $remaining ),
+					array(
+						'remaining' => $remaining,
+						'cooldown'  => $effective_cooldown,
+					)
+				);
+			}
 		}
 		if ( $limits['number_hour'] > 0 && $number && (int) $number->hour_count + $extra > $limits['number_hour'] ) {
 			return new WP_Error( 'ashna_rate_limit_recipient', 'تعداد درخواست‌های کد برای این شماره/ایمیل در یک ساعت گذشته بیش از حد مجاز است. لطفاً کمی بعد تلاش کنید.' );
@@ -2973,12 +4191,57 @@ class Ashna_Rate_Limiter {
 			return;
 		}
 		global $wpdb;
-		$table = Ashna_Logger::table_name();
-		$now   = Ashna_Helper::local_now();
-		$since = gmdate( 'Y-m-d H:i:s', $now - MINUTE_IN_SECONDS );
+		$table         = Ashna_Logger::table_name();
+		$now           = Ashna_Helper::local_now();
+		$since_ts      = $now - MINUTE_IN_SECONDS;
+		$state         = get_option( self::ATTACK_OPTION, array() );
+		$ended_last_id = is_array( $state ) && ! empty( $state['ended_last_id'] ) ? max( 0, (int) $state['ended_last_id'] ) : 0;
+		$ended_local   = is_array( $state ) && ! empty( $state['ended_local'] ) ? (int) $state['ended_local'] : 0;
+
+		if ( $ended_last_id > 0 ) {
+			// If the log table was truncated or reset (outside clear_logs(true) too), clear the stale cursor
+			// when empty or when MAX(id) dropped below the cursor and no pre-end rows remain.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$max_id = (int) $wpdb->get_var( "SELECT COALESCE(MAX(id), 0) FROM {$table}" );
+			if ( 0 === $max_id ) {
+				$ended_last_id = 0;
+				self::reset_attack_cursor();
+			} elseif ( $max_id < $ended_last_id ) {
+				$ended_dt = gmdate( 'Y-m-d H:i:s', $ended_local > 0 ? $ended_local : $now );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$has_pre_end = (bool) $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$table} WHERE created_at <= %s LIMIT 1", $ended_dt ) );
+				if ( ! $has_pre_end ) {
+					$ended_last_id = 0;
+					self::reset_attack_cursor();
+				}
+			}
+		} elseif ( $ended_local > 0 && $ended_local >= $since_ts ) {
+			// Legacy state without an ID cursor: clamp to ended_local without skipping the entire second.
+			$since_ts = $ended_local;
+		}
+
+		$since = gmdate( 'Y-m-d H:i:s', $since_ts );
 		$soon  = gmdate( 'Y-m-d H:i:s', $now + 5 ); // Rows from before a clock change are not "this minute".
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE channel <> 'passkey' AND created_at >= %s AND created_at <= %s", $since, $soon ) );
+		if ( $ended_last_id > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$count = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$table} WHERE channel <> 'passkey' AND id > %d AND created_at >= %s AND created_at <= %s",
+					$ended_last_id,
+					$since,
+					$soon
+				)
+			);
+		} else {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$count = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$table} WHERE channel <> 'passkey' AND created_at >= %s AND created_at <= %s",
+					$since,
+					$soon
+				)
+			);
+		}
 		if ( $count < $limits['attack_trigger'] ) {
 			return;
 		}
@@ -2990,9 +4253,12 @@ class Ashna_Rate_Limiter {
 		update_option(
 			self::ATTACK_OPTION,
 			array(
-				'since' => time(),
-				'until' => $until,
-				'peak'  => $count,
+				'since'         => time(),
+				'until'         => $until,
+				'peak'          => $count,
+				'ended_at'      => 0,
+				'ended_local'   => 0,
+				'ended_last_id' => 0,
 			),
 			true
 		);
@@ -3024,21 +4290,43 @@ class Ashna_Rate_Limiter {
 	}
 
 	/**
-	 * End attack mode now.
+	 * End attack mode now and record the current max log ID cursor so existing burst rows
+	 * cannot re-trigger attack mode, while new rows in the same second are still counted.
 	 *
 	 * The option keeps its "not active" value instead of being deleted: it is read on every
 	 * request, and an existing autoloaded option costs no query while a missing one does.
 	 */
 	public static function end_attack_mode() {
+		global $wpdb;
+		$table   = Ashna_Logger::table_name();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$last_id = ( isset( $wpdb ) && method_exists( $wpdb, 'get_var' ) ) ? (int) $wpdb->get_var( "SELECT COALESCE(MAX(id), 0) FROM {$table}" ) : 0;
 		update_option(
 			self::ATTACK_OPTION,
 			array(
-				'since' => 0,
-				'until' => 0,
-				'peak'  => 0,
+				'since'         => 0,
+				'until'         => 0,
+				'peak'          => 0,
+				'ended_at'      => time(),
+				'ended_local'   => Ashna_Helper::local_now(),
+				'ended_last_id' => max( 0, $last_id ),
 			),
 			true
 		);
+	}
+
+	/**
+	 * Clear the ended-attack log ID cursor (e.g. after log table truncation or ID reset).
+	 */
+	public static function reset_attack_cursor() {
+		$state = get_option( self::ATTACK_OPTION, array() );
+		if ( ! is_array( $state ) ) {
+			return;
+		}
+		$state['ended_at']      = 0;
+		$state['ended_local']   = 0;
+		$state['ended_last_id'] = 0;
+		update_option( self::ATTACK_OPTION, $state, true );
 	}
 
 	/**
@@ -3048,7 +4336,7 @@ class Ashna_Rate_Limiter {
 	 */
 	public static function captcha_required() {
 		$type = Ashna_Helper::get_option( 'captcha_type', 'none' );
-		return ( 'none' !== $type && '' !== $type ) || self::attack_mode_active();
+		return ( 'none' !== $type && '' !== $type ) || self::attack_mode_active() || Ashna_Security::geo_challenge_active();
 	}
 
 	/**
@@ -3072,30 +4360,65 @@ class Ashna_Rate_Limiter {
 	 * @param string $ip        IP.
 	 */
 	public static function record_block( $reason, $recipient = '', $ip = '' ) {
-		$today = gmdate( 'Y-m-d', Ashna_Helper::local_now() );
-		$stats = get_option( self::STATS_OPTION, array() );
-		if ( ! is_array( $stats ) || ! isset( $stats['day'] ) || $today !== $stats['day'] ) {
-			$stats = array(
-				'day'    => $today,
+		global $wpdb;
+		$locked = false;
+		if ( isset( $wpdb ) && isset( $wpdb->dbh ) && $wpdb->dbh && method_exists( $wpdb, 'get_var' ) ) {
+			// Serialize read-modify-write across parallel abusive bursts so counters are not lost.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$locked = '1' === (string) $wpdb->get_var( "SELECT GET_LOCK('ashna_otp_block_stats_lock', 1)" );
+			if ( function_exists( 'wp_cache_delete' ) ) {
+				wp_cache_delete( self::STATS_OPTION, 'options' );
+				wp_cache_delete( 'notoptions', 'options' );
+			}
+		}
+
+		try {
+			$today = gmdate( 'Y-m-d', Ashna_Helper::local_now() );
+			$stats = get_option( self::STATS_OPTION, array() );
+			if ( ! is_array( $stats ) || ! isset( $stats['day'] ) || $today !== $stats['day'] ) {
+				$stats = array(
+					'day'    => $today,
+					'total'  => 0,
+					'counts' => array(),
+					'recent' => array(),
+				);
+			}
+			$reason = sanitize_key( $reason );
+			++$stats['total'];
+			$stats['counts'][ $reason ] = isset( $stats['counts'][ $reason ] ) ? $stats['counts'][ $reason ] + 1 : 1;
+			array_unshift(
+				$stats['recent'],
+				array(
+					'time'      => current_time( 'mysql' ),
+					'reason'    => $reason,
+					'recipient' => '' !== $recipient ? Ashna_Helper::mask_identifier( $recipient ) : '',
+					'ip'        => $ip,
+				)
+			);
+			$stats['recent'] = array_slice( $stats['recent'], 0, 15 );
+			update_option( self::STATS_OPTION, $stats, false );
+		} finally {
+			if ( $locked && isset( $wpdb ) && method_exists( $wpdb, 'query' ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->query( "SELECT RELEASE_LOCK('ashna_otp_block_stats_lock')" );
+			}
+		}
+	}
+
+	/**
+	 * Reset today's refusal counter and recent blocked list (admin action).
+	 */
+	public static function clear_block_stats() {
+		update_option(
+			self::STATS_OPTION,
+			array(
+				'day'    => gmdate( 'Y-m-d', Ashna_Helper::local_now() ),
 				'total'  => 0,
 				'counts' => array(),
 				'recent' => array(),
-			);
-		}
-		$reason = sanitize_key( $reason );
-		++$stats['total'];
-		$stats['counts'][ $reason ] = isset( $stats['counts'][ $reason ] ) ? $stats['counts'][ $reason ] + 1 : 1;
-		array_unshift(
-			$stats['recent'],
-			array(
-				'time'      => current_time( 'mysql' ),
-				'reason'    => $reason,
-				'recipient' => '' !== $recipient ? Ashna_Helper::mask_identifier( $recipient ) : '',
-				'ip'        => $ip,
-			)
+			),
+			false
 		);
-		$stats['recent'] = array_slice( $stats['recent'], 0, 15 );
-		update_option( self::STATS_OPTION, $stats, false );
 	}
 
 	/**
@@ -3157,6 +4480,66 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Ashna_Security {
 
 	/**
+	 * Match an IP address against an exact IP, CIDR range, or wildcard rule.
+	 *
+	 * @param string $ip   Resolved client IP.
+	 * @param string $rule Rule from blocked_ips / whitelisted_identifiers.
+	 * @return bool
+	 */
+	private static function match_ip_rule( $ip, $rule ) {
+		$ip   = trim( (string) $ip );
+		$rule = trim( (string) $rule );
+		if ( '' === $ip || '' === $rule ) {
+			return false;
+		}
+		if ( false !== strpos( $rule, '/' ) ) {
+			return Ashna_IP::in_range( $ip, $rule );
+		}
+		$ip_low   = strtolower( $ip );
+		$rule_low = strtolower( $rule );
+		if ( $ip_low === $rule_low ) {
+			return true;
+		}
+		return false !== strpos( $rule_low, '*' ) && fnmatch( $rule_low, $ip_low );
+	}
+
+	/**
+	 * Match a recipient/account identifier against an exact or wildcard (*) rule.
+	 * Normalizes Iranian mobile variants (+98 / 98 / 0098 -> 09...) and ignores email case.
+	 *
+	 * @param string $recipient Target identifier.
+	 * @param string $rule      Rule from blocked_phones / whitelisted_identifiers.
+	 * @return bool
+	 */
+	private static function match_recipient_rule( $recipient, $rule ) {
+		$recipient = trim( (string) $recipient );
+		$rule      = trim( (string) $rule );
+		if ( '' === $recipient || '' === $rule ) {
+			return false;
+		}
+
+		$rec_norm = strtolower( $recipient );
+		if ( false === strpos( $rec_norm, '@' ) && Ashna_Helper::is_valid_phone( $rec_norm ) ) {
+			$rec_norm = Ashna_Helper::normalize_phone( $rec_norm );
+		}
+
+		$rule_norm = strtolower( $rule );
+		if ( false !== strpos( $rule_norm, '*' ) ) {
+			if ( false === strpos( $rule_norm, '@' ) ) {
+				$rule_norm = preg_replace( '/^(?:\+|00)98(?=9)/', '0', $rule_norm );
+				$rule_norm = preg_replace( '/^98(?=9\d{0,9}\*?)/', '0', $rule_norm );
+			}
+			return fnmatch( $rule_norm, $rec_norm );
+		}
+
+		if ( false === strpos( $rule_norm, '@' ) && Ashna_Helper::is_valid_phone( $rule_norm ) ) {
+			$rule_norm = Ashna_Helper::normalize_phone( $rule_norm );
+		}
+
+		return $rec_norm === $rule_norm;
+	}
+
+	/**
 	 * Check if a recipient or IP is whitelisted
 	 *
 	 * @param string $recipient Normalized phone or email.
@@ -3171,7 +4554,13 @@ class Ashna_Security {
 		if ( empty( $whitelist ) ) {
 			return false;
 		}
-		return in_array( $recipient, $whitelist, true ) || in_array( $ip, $whitelist, true );
+		foreach ( $whitelist as $rule ) {
+			if ( ( '' !== (string) $recipient && self::match_recipient_rule( $recipient, $rule ) )
+				|| ( '' !== (string) $ip && self::match_ip_rule( $ip, $rule ) ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -3186,19 +4575,29 @@ class Ashna_Security {
 			$ip = Ashna_Helper::get_client_ip();
 		}
 
-		// Check IP Blacklist
+		// Check IP Blacklist (exact, CIDR, wildcard)
 		$blocked_ips = Ashna_Helper::parse_list( Ashna_Helper::get_option( 'blocked_ips', '' ) );
 		foreach ( $blocked_ips as $rule_ip ) {
-			if ( $ip === $rule_ip || ( strpos( $rule_ip, '*' ) !== false && fnmatch( $rule_ip, $ip ) ) ) {
+			if ( self::match_ip_rule( $ip, $rule_ip ) ) {
 				return new WP_Error( 'ashna_blocked_ip', 'دسترسی آی‌پی شما توسط دیوار آتش سایت مسدود شده است.' );
 			}
 		}
 
-		// Check Phone / Identifier Blacklist
-		$blocked_phones = Ashna_Helper::parse_list( Ashna_Helper::get_option( 'blocked_phones', '' ) );
-		foreach ( $blocked_phones as $rule ) {
-			if ( $recipient === $rule || ( strpos( $rule, '*' ) !== false && fnmatch( $rule, $recipient ) ) || strpos( $recipient, $rule ) === 0 ) {
-				return new WP_Error( 'ashna_blocked_recipient', 'امکان ارسال کد به این شماره/شناسه وجود ندارد (مسدود شده).' );
+		// Check Phone / Identifier Blacklist (normalized phone/email or explicit * wildcard)
+		if ( '' !== (string) $recipient ) {
+			$blocked_phones = Ashna_Helper::parse_list( Ashna_Helper::get_option( 'blocked_phones', '' ) );
+			foreach ( $blocked_phones as $rule ) {
+				if ( self::match_recipient_rule( $recipient, $rule ) ) {
+					return new WP_Error( 'ashna_blocked_recipient', 'امکان ارسال کد به این شماره/شناسه وجود ندارد (مسدود شده).' );
+				}
+			}
+		}
+
+		// Check Temporary Expiring Auto-Blacklist (unless whitelisted)
+		if ( ! self::is_whitelisted( (string) $recipient, $ip ) ) {
+			$temp_hit = self::match_temp_blacklist( $recipient, $ip );
+			if ( is_wp_error( $temp_hit ) ) {
+				return $temp_hit;
 			}
 		}
 
@@ -3206,17 +4605,386 @@ class Ashna_Security {
 	}
 
 	/**
+	 * Normalize a target value for temporary auto-blacklist storage & lookup.
+	 *
+	 * @param string $type   Target type ('ip'|'recipient').
+	 * @param string $target Raw IP, phone, email, or username.
+	 * @return string Empty string when invalid/synthetic.
+	 */
+	private static function normalize_temp_blacklist_target( $type, $target ) {
+		$target = trim( (string) $target );
+		if ( '' === $target ) {
+			return '';
+		}
+		if ( 'ip' === $type ) {
+			$valid = Ashna_IP::valid( $target );
+			return '' !== $valid ? strtolower( $valid ) : '';
+		}
+		// Never escalate synthetic account lock keys ('user:...'): they are already covered by raw identifier/IP.
+		if ( 0 === strpos( $target, 'user:' ) ) {
+			return '';
+		}
+		if ( class_exists( 'Ashna_Helper', false ) ) {
+			$parsed = Ashna_Helper::parse_identifier( $target );
+			if ( is_array( $parsed ) && isset( $parsed['type'], $parsed['normalized'] ) && 'invalid' !== $parsed['type'] ) {
+				return strtolower( trim( (string) $parsed['normalized'] ) );
+			}
+		}
+		return strtolower( $target );
+	}
+
+	/**
+	 * Load temporary expiring blacklist and lazily prune expired entries.
+	 *
+	 * @param bool $changed Optional flag set to true when expired/excess entries were removed.
+	 * @return array<string,array>
+	 */
+	private static function load_temp_blacklist( &$changed = false ) {
+		$raw = get_option( 'ashna_temp_blacklist', array() );
+		if ( ! is_array( $raw ) || empty( $raw ) ) {
+			return array();
+		}
+
+		$now     = time();
+		$changed = false;
+		$active  = array();
+
+		foreach ( $raw as $key => $info ) {
+			if ( is_array( $info ) && isset( $info['expires_ts'] ) && (int) $info['expires_ts'] > $now ) {
+				$active[ (string) $key ] = $info;
+			} else {
+				$changed = true;
+			}
+		}
+
+		if ( count( $active ) > 500 ) {
+			$active  = array_slice( $active, -500, null, true );
+			$changed = true;
+		}
+
+		if ( $changed ) {
+			if ( empty( $active ) ) {
+				delete_option( 'ashna_temp_blacklist' );
+			} else {
+				update_option( 'ashna_temp_blacklist', $active, false );
+			}
+		}
+
+		return $active;
+	}
+
+	/**
+	 * Human-readable Persian duration summary for remaining temporary blacklist time.
+	 *
+	 * @param int $seconds Remaining seconds.
+	 * @return string
+	 */
+	private static function format_ban_duration_fa( $seconds ) {
+		$seconds = max( 60, (int) $seconds );
+		if ( $seconds >= DAY_IN_SECONDS ) {
+			$days = (int) ceil( $seconds / DAY_IN_SECONDS );
+			return sprintf( '%d روز', $days );
+		}
+		if ( $seconds >= HOUR_IN_SECONDS ) {
+			$hours = (int) ceil( $seconds / HOUR_IN_SECONDS );
+			return sprintf( '%d ساعت', $hours );
+		}
+		return sprintf( '%d دقیقه', (int) ceil( $seconds / MINUTE_IN_SECONDS ) );
+	}
+
+	/**
+	 * Check whether IP or recipient matches an active temporary auto-blacklist rule.
+	 *
+	 * @param string $recipient Identifier.
+	 * @param string $ip        Client IP.
+	 * @return WP_Error|false
+	 */
+	private static function match_temp_blacklist( $recipient, $ip ) {
+		$active = self::load_temp_blacklist();
+		if ( empty( $active ) ) {
+			return false;
+		}
+
+		$candidates = array();
+		$norm_ip    = self::normalize_temp_blacklist_target( 'ip', $ip );
+		if ( '' !== $norm_ip ) {
+			$candidates[] = 'ip:' . $norm_ip;
+		}
+		$norm_id = self::normalize_temp_blacklist_target( 'recipient', $recipient );
+		if ( '' !== $norm_id ) {
+			$candidates[] = 'id:' . $norm_id;
+		}
+
+		$now = time();
+		foreach ( $candidates as $key ) {
+			if ( isset( $active[ $key ]['expires_ts'] ) && (int) $active[ $key ]['expires_ts'] > $now ) {
+				$remaining = (int) $active[ $key ]['expires_ts'] - $now;
+				return new WP_Error(
+					'ashna_temp_blacklist',
+					sprintf( 'دسترسی شما به دلیل قفل‌های امنیتی مکرر به‌مدت %s محدود شده است.', self::format_ban_duration_fa( $remaining ) ),
+					array(
+						'remaining'  => $remaining,
+						'expires_ts' => (int) $active[ $key ]['expires_ts'],
+						'ban_key'    => $key,
+					)
+				);
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Add or extend an expiring entry in ashna_temp_blacklist.
+	 *
+	 * @param string $type         'ip' | 'recipient'.
+	 * @param string $target       Normalized target.
+	 * @param int    $duration_sec Ban duration in seconds.
+	 * @param int    $strikes      Strike count that triggered escalation.
+	 * @return string|false Created/updated storage key, or false on invalid input.
+	 */
+	private static function add_temp_blacklist( $type, $target, $duration_sec, $strikes ) {
+		$norm = self::normalize_temp_blacklist_target( $type, $target );
+		if ( '' === $norm ) {
+			return false;
+		}
+		if ( 'ip' === $type && self::is_whitelisted( '', $norm ) ) {
+			return false;
+		}
+		if ( 'recipient' === $type && self::is_whitelisted( $norm, '' ) ) {
+			return false;
+		}
+
+		$key        = ( 'ip' === $type ? 'ip:' : 'id:' ) . $norm;
+		$active     = self::load_temp_blacklist();
+		$now        = time();
+		$expires_ts = $now + max( HOUR_IN_SECONDS, (int) $duration_sec );
+		if ( isset( $active[ $key ]['expires_ts'] ) && (int) $active[ $key ]['expires_ts'] > $expires_ts ) {
+			$expires_ts = (int) $active[ $key ]['expires_ts'];
+		}
+
+		unset( $active[ $key ] );
+		$active[ $key ] = array(
+			'type'       => $type,
+			'target'     => $norm,
+			'strikes'    => max( 1, (int) $strikes ),
+			'reason'     => 'auto_lockout_escalation',
+			'blocked_at' => current_time( 'mysql' ),
+			'expires_ts' => $expires_ts,
+		);
+		if ( count( $active ) > 500 ) {
+			$active = array_slice( $active, -500, null, true );
+		}
+		update_option( 'ashna_temp_blacklist', $active, false );
+		return $key;
+	}
+
+	/**
+	 * Record a lockout strike within the configured lookback window and escalate when threshold is reached.
+	 *
+	 * @param string $type   'ip' | 'recipient'.
+	 * @param string $target Raw IP or identifier.
+	 */
+	private static function record_lockout_strike( $type, $target ) {
+		if ( ! (bool) Ashna_Helper::get_option( 'auto_blacklist_enabled', 1 ) ) {
+			return;
+		}
+		$scope = (string) Ashna_Helper::get_option( 'auto_blacklist_targets', 'ip_only' );
+		if ( 'recipient' === $type && 'both' !== $scope ) {
+			return;
+		}
+
+		$norm = self::normalize_temp_blacklist_target( $type, $target );
+		if ( '' === $norm ) {
+			return;
+		}
+		if ( 'ip' === $type && '' !== $norm && Ashna_IP::is_private( $norm ) ) {
+			return;
+		}
+		if ( ( 'ip' === $type && self::is_whitelisted( '', $norm ) ) || ( 'recipient' === $type && self::is_whitelisted( $norm, '' ) ) ) {
+			return;
+		}
+
+		$threshold    = max( 2, min( 20, absint( Ashna_Helper::get_option( 'auto_blacklist_threshold', 3 ) ) ) );
+		$window_sec   = max( 1, min( 168, absint( Ashna_Helper::get_option( 'auto_blacklist_window_hours', 24 ) ) ) ) * HOUR_IN_SECONDS;
+		$duration_sec = max( 1, min( 720, absint( Ashna_Helper::get_option( 'auto_blacklist_duration_hours', 24 ) ) ) ) * HOUR_IN_SECONDS;
+
+		$strike_key = 'ashna_lock_strikes_' . ( 'ip' === $type ? 'ip_' : 'id_' ) . md5( $norm );
+		$strikes    = (int) get_transient( $strike_key ) + 1;
+		set_transient( $strike_key, $strikes, $window_sec );
+
+		if ( $strikes >= $threshold ) {
+			delete_transient( $strike_key );
+			self::add_temp_blacklist( $type, $norm, $duration_sec, $strikes );
+		}
+	}
+
+	/**
+	 * Return all non-expired temporary auto-blacklist entries with remaining seconds populated.
+	 *
+	 * @return array<string,array>
+	 */
+	public static function get_active_temp_blacklist() {
+		$active = self::load_temp_blacklist();
+		if ( empty( $active ) ) {
+			return array();
+		}
+		$now = time();
+		foreach ( $active as $key => $info ) {
+			$active[ $key ]['remaining_sec'] = max( 0, (int) $info['expires_ts'] - $now );
+		}
+		return $active;
+	}
+
+	/**
+	 * Remove an active entry from temporary auto-blacklist and lift paired lockouts/strikes.
+	 * Accepts either storage key ('ip:1.2.3.4' / 'id:0912...') or raw IP/identifier.
+	 *
+	 * @param string $key Storage key or raw target.
+	 * @return bool True if an entry or strike existed/was cleared.
+	 */
+	public static function unblock_temp_blacklist( $key ) {
+		$key = trim( (string) $key );
+		if ( '' === $key ) {
+			return false;
+		}
+
+		$active = self::load_temp_blacklist();
+		$found  = false;
+		$keys   = array();
+
+		if ( isset( $active[ $key ] ) ) {
+			$keys[] = $key;
+		} else {
+			$norm_ip = self::normalize_temp_blacklist_target( 'ip', $key );
+			if ( '' !== $norm_ip ) {
+				$keys[] = 'ip:' . $norm_ip;
+			}
+			$norm_id = self::normalize_temp_blacklist_target( 'recipient', $key );
+			if ( '' !== $norm_id ) {
+				$keys[] = 'id:' . $norm_id;
+			}
+		}
+
+		foreach ( array_unique( $keys ) as $candidate ) {
+			if ( isset( $active[ $candidate ] ) ) {
+				$target = isset( $active[ $candidate ]['target'] ) ? (string) $active[ $candidate ]['target'] : substr( $candidate, 3 );
+				$type   = isset( $active[ $candidate ]['type'] ) ? (string) $active[ $candidate ]['type'] : ( 0 === strpos( $candidate, 'ip:' ) ? 'ip' : 'recipient' );
+				unset( $active[ $candidate ] );
+				$found = true;
+				delete_transient( 'ashna_lock_strikes_' . ( 'ip' === $type ? 'ip_' : 'id_' ) . md5( $target ) );
+				if ( 'ip' === $type ) {
+					delete_transient( 'ashna_lock_ip_' . md5( $target ) );
+					delete_transient( 'ashna_pw_try_ip_' . md5( $target ) );
+					delete_transient( 'ashna_capfail_' . md5( $target ) );
+				} else {
+					delete_transient( 'ashna_lock_' . md5( $target ) );
+					delete_transient( 'ashna_pw_try_' . md5( $target ) );
+				}
+			}
+		}
+
+		if ( $found ) {
+			if ( empty( $active ) ) {
+				delete_option( 'ashna_temp_blacklist' );
+			} else {
+				update_option( 'ashna_temp_blacklist', $active, false );
+			}
+		}
+
+		return $found;
+	}
+
+	/**
+	 * Whether an IP resolves explicitly to a non-Iranian or Tor address (private/local/unavailable fail-safe false).
+	 *
+	 * @param string $ip Optional IP address.
+	 * @return bool
+	 */
+	public static function is_foreign_or_tor( $ip = '' ) {
+		$code = Ashna_IP::country_code( $ip );
+		return '' !== $code && 'LOCAL' !== $code && 'IR' !== $code;
+	}
+
+	/**
+	 * Configured error message shown when a Geo block refuses access.
+	 *
+	 * @return string
+	 */
+	public static function geo_block_message() {
+		$msg = trim( (string) Ashna_Helper::get_option( 'geo_block_message', '' ) );
+		return '' !== $msg ? $msg : 'امکان ارسال کد یا ورود از موقعیت جغرافیایی فعلی شما محدود شده است.';
+	}
+
+	/**
+	 * Whether Geo Friction currently forces a CAPTCHA challenge for this visitor.
+	 *
+	 * @param string $recipient Optional identifier for whitelist exemption.
+	 * @param string $ip        Optional IP address.
+	 * @return bool
+	 */
+	public static function geo_challenge_active( $recipient = '', $ip = '' ) {
+		if ( 'captcha' !== Ashna_Helper::get_option( 'geo_protection_mode', 'off' ) ) {
+			return false;
+		}
+		$ip = '' !== trim( (string) $ip ) ? $ip : Ashna_Helper::get_client_ip();
+		if ( self::is_whitelisted( $recipient, $ip ) ) {
+			return false;
+		}
+		return self::is_foreign_or_tor( $ip );
+	}
+
+	/**
+	 * Enforce admin-selected Geo access control on OTP or full authentication surfaces.
+	 *
+	 * @param string $surface      Auth surface: otp | verify | register | password | sso | passkey.
+	 * @param string $recipient    Optional normalized phone/email/username.
+	 * @param string $ip           Optional visitor IP.
+	 * @param string $channel_type Optional identifier type ('phone'|'email'|'invalid').
+	 * @return true|WP_Error
+	 */
+	public static function check_geo_access( $surface = 'otp', $recipient = '', $ip = '', $channel_type = '' ) {
+		if ( 'block' !== Ashna_Helper::get_option( 'geo_protection_mode', 'off' ) ) {
+			return true;
+		}
+
+		$ip = '' !== trim( (string) $ip ) ? $ip : Ashna_Helper::get_client_ip();
+		if ( self::is_whitelisted( $recipient, $ip ) ) {
+			return true;
+		}
+		if ( ! self::is_foreign_or_tor( $ip ) ) {
+			return true;
+		}
+
+		$scope = (string) Ashna_Helper::get_option( 'geo_block_scope', 'otp_only' );
+		if ( 'all_auth' !== $scope && 'otp' !== $surface ) {
+			return true;
+		}
+
+		if ( 'otp' === $surface && 'email' === $channel_type && (bool) Ashna_Helper::get_option( 'geo_allow_email_otp', 0 ) ) {
+			return true;
+		}
+
+		return new WP_Error( 'ashna_geo_blocked', self::geo_block_message() );
+	}
+
+	/**
 	 * Captcha the form must pass right now: the configured one, or the built-in math captcha
-	 * when attack mode is on and nothing (usable) is configured.
+	 * when attack mode or Geo CAPTCHA challenge is on and nothing (usable) is configured.
 	 *
 	 * @return string none|math|arcaptcha|recaptcha_v3|turnstile
 	 */
 	public static function effective_captcha_type() {
 		$type = (string) Ashna_Helper::get_option( 'captcha_type', 'none' );
-		if ( in_array( $type, array( 'arcaptcha', 'recaptcha_v3', 'turnstile' ), true ) && '' === trim( (string) Ashna_Helper::get_option( 'captcha_secret_key', '' ) ) ) {
-			$type = 'none'; // Not configured yet: behaves like no captcha.
+		if ( in_array( $type, array( 'arcaptcha', 'recaptcha_v3', 'turnstile' ), true ) ) {
+			$site_key   = trim( (string) Ashna_Helper::get_option( 'captcha_site_key', '' ) );
+			$secret_key = trim( (string) Ashna_Helper::get_option( 'captcha_secret_key', '' ) );
+			if ( '' === $site_key || '' === $secret_key ) {
+				$type = 'none'; // Not fully configured yet: behaves like no captcha so users can still submit.
+			}
 		}
-		if ( ( '' === $type || 'none' === $type ) && class_exists( 'Ashna_Rate_Limiter' ) && Ashna_Rate_Limiter::attack_mode_active() ) {
+		$attack_on = class_exists( 'Ashna_Rate_Limiter' ) && Ashna_Rate_Limiter::attack_mode_active();
+		if ( ( '' === $type || 'none' === $type ) && ( $attack_on || self::geo_challenge_active() ) ) {
 			return 'math';
 		}
 		return '' === $type ? 'none' : $type;
@@ -3232,22 +5000,168 @@ class Ashna_Security {
 	}
 
 	/**
+	 * Whether any built-in offline captcha (math or alphanumeric SVG text) is active.
+	 *
+	 * @return bool
+	 */
+	public static function local_captcha_active() {
+		return in_array( self::effective_captcha_type(), array( 'math', 'text' ), true );
+	}
+
+	/**
+	 * Generate a local built-in captcha matching the current effective type ('text' or 'math').
+	 *
+	 * @return array{type?:string,question:string,image?:string,token:string}
+	 */
+	public static function generate_local_captcha() {
+		if ( 'text' === self::effective_captcha_type() ) {
+			return self::generate_text_captcha();
+		}
+		return self::generate_math_captcha();
+	}
+
+	/**
 	 * Generate a stateless HMAC Math Captcha challenge (single use, valid for one hour)
 	 *
-	 * @return array { question: string, token: string }
+	 * @return array { type: string, question: string, token: string }
 	 */
 	public static function generate_math_captcha() {
-		$a      = wp_rand( 11, 49 );
-		$b      = wp_rand( 2, 9 );
+		$a      = random_int( 11, 49 );
+		$b      = random_int( 2, 9 );
 		$answer = (string) ( $a + $b );
 		$ts     = time();
 		$rand   = bin2hex( random_bytes( 6 ) ); // two visitors in the same second must never share a token
 		$sig    = hash_hmac( 'sha256', $answer . '|' . $ts . '|' . $rand, wp_salt( 'auth' ) );
 
 		return array(
+			'type'     => 'math',
 			'question' => sprintf( 'حاصل جمع %d + %d چند می‌شود؟', $a, $b ),
 			'token'    => $ts . '.' . $rand . '.' . $sig,
 		);
+	}
+
+	/**
+	 * Generate an offline, GD-free vector SVG alphanumeric CAPTCHA (single use, HMAC signed).
+	 *
+	 * @return array { type: string, question: string, image: string, token: string }
+	 */
+	public static function generate_text_captcha() {
+		$alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+		$max_idx  = strlen( $alphabet ) - 1;
+		$code     = '';
+		for ( $i = 0; $i < 5; $i++ ) {
+			$code .= $alphabet[ random_int( 0, $max_idx ) ];
+		}
+
+		$ts   = time();
+		$rand = bin2hex( random_bytes( 6 ) );
+		$sig  = hash_hmac( 'sha256', 'txt|' . $code . '|' . $ts . '|' . $rand, wp_salt( 'auth' ) );
+
+		return array(
+			'type'     => 'text',
+			'question' => 'حروف و اعداد تصویر زیر را وارد کنید:',
+			'image'    => self::render_text_captcha_svg( $code ),
+			'token'    => $ts . '.' . $rand . '.' . $sig,
+		);
+	}
+
+	/**
+	 * Render a 5-character CAPTCHA string as a distorted pure-vector SVG data URI.
+	 * Uses randomized stroke polylines instead of ASCII `<text>` nodes so simple scrapers cannot parse it.
+	 *
+	 * @param string $code Uppercase alphanumeric code.
+	 * @return string Base64-encoded SVG data URI.
+	 */
+	private static function render_text_captcha_svg( $code ) {
+		// Each glyph is defined by stroke polylines on a 20x28 grid.
+		$glyphs = array(
+			'2' => array( array( array( 2, 5 ), array( 6, 1 ), array( 14, 1 ), array( 18, 6 ), array( 18, 12 ), array( 2, 26 ), array( 18, 26 ) ) ),
+			'3' => array( array( array( 2, 4 ), array( 7, 1 ), array( 14, 1 ), array( 18, 6 ), array( 14, 12 ), array( 8, 13 ), array( 15, 14 ), array( 18, 20 ), array( 14, 26 ), array( 6, 26 ), array( 2, 23 ) ) ),
+			'4' => array( array( array( 15, 26 ), array( 15, 1 ), array( 2, 18 ), array( 19, 18 ) ) ),
+			'5' => array( array( array( 17, 1 ), array( 4, 1 ), array( 3, 12 ), array( 13, 11 ), array( 18, 15 ), array( 18, 22 ), array( 13, 26 ), array( 5, 26 ), array( 2, 23 ) ) ),
+			'6' => array( array( array( 16, 3 ), array( 10, 1 ), array( 4, 5 ), array( 2, 16 ), array( 5, 25 ), array( 14, 26 ), array( 18, 20 ), array( 14, 14 ), array( 5, 14 ), array( 2, 18 ) ) ),
+			'7' => array( array( array( 2, 2 ), array( 18, 2 ), array( 7, 26 ) ) ),
+			'8' => array( array( array( 10, 13 ), array( 4, 9 ), array( 5, 2 ), array( 15, 2 ), array( 16, 9 ), array( 10, 13 ), array( 3, 18 ), array( 4, 25 ), array( 16, 25 ), array( 17, 18 ), array( 10, 13 ) ) ),
+			'9' => array( array( array( 17, 10 ), array( 14, 14 ), array( 5, 14 ), array( 2, 8 ), array( 6, 1 ), array( 14, 1 ), array( 18, 8 ), array( 16, 20 ), array( 10, 26 ), array( 4, 25 ) ) ),
+			'A' => array( array( array( 2, 26 ), array( 10, 1 ), array( 18, 26 ) ), array( array( 5, 17 ), array( 15, 17 ) ) ),
+			'B' => array( array( array( 3, 26 ), array( 3, 1 ), array( 13, 1 ), array( 17, 6 ), array( 13, 12 ), array( 3, 12 ), array( 14, 12 ), array( 18, 18 ), array( 14, 26 ), array( 3, 26 ) ) ),
+			'C' => array( array( array( 17, 5 ), array( 12, 1 ), array( 6, 2 ), array( 2, 10 ), array( 2, 18 ), array( 6, 25 ), array( 12, 26 ), array( 17, 22 ) ) ),
+			'D' => array( array( array( 3, 26 ), array( 3, 1 ), array( 12, 2 ), array( 18, 9 ), array( 18, 18 ), array( 12, 25 ), array( 3, 26 ) ) ),
+			'E' => array( array( array( 17, 1 ), array( 3, 1 ), array( 3, 26 ), array( 17, 26 ) ), array( array( 3, 13 ), array( 14, 13 ) ) ),
+			'F' => array( array( array( 17, 1 ), array( 3, 1 ), array( 3, 26 ) ), array( array( 3, 13 ), array( 14, 13 ) ) ),
+			'G' => array( array( array( 17, 5 ), array( 11, 1 ), array( 4, 4 ), array( 2, 14 ), array( 4, 24 ), array( 12, 26 ), array( 17, 22 ), array( 17, 15 ), array( 11, 15 ) ) ),
+			'H' => array( array( array( 3, 1 ), array( 3, 26 ) ), array( array( 17, 1 ), array( 17, 26 ) ), array( array( 3, 13 ), array( 17, 13 ) ) ),
+			'J' => array( array( array( 15, 1 ), array( 15, 20 ), array( 11, 26 ), array( 5, 25 ), array( 2, 21 ) ) ),
+			'K' => array( array( array( 3, 1 ), array( 3, 26 ) ), array( array( 17, 1 ), array( 4, 14 ), array( 18, 26 ) ) ),
+			'L' => array( array( array( 4, 1 ), array( 4, 26 ), array( 17, 26 ) ) ),
+			'M' => array( array( array( 2, 26 ), array( 2, 1 ), array( 10, 15 ), array( 18, 1 ), array( 18, 26 ) ) ),
+			'N' => array( array( array( 3, 26 ), array( 3, 1 ), array( 17, 26 ), array( 17, 1 ) ) ),
+			'P' => array( array( array( 3, 26 ), array( 3, 1 ), array( 14, 1 ), array( 18, 6 ), array( 14, 13 ), array( 3, 13 ) ) ),
+			'Q' => array( array( array( 10, 1 ), array( 3, 6 ), array( 2, 15 ), array( 6, 25 ), array( 14, 25 ), array( 18, 15 ), array( 16, 5 ), array( 10, 1 ) ), array( array( 12, 19 ), array( 19, 27 ) ) ),
+			'R' => array( array( array( 3, 26 ), array( 3, 1 ), array( 14, 1 ), array( 18, 6 ), array( 14, 13 ), array( 3, 13 ) ), array( array( 10, 13 ), array( 18, 26 ) ) ),
+			'S' => array( array( array( 17, 4 ), array( 11, 1 ), array( 4, 4 ), array( 4, 10 ), array( 16, 15 ), array( 17, 22 ), array( 11, 26 ), array( 3, 23 ) ) ),
+			'T' => array( array( array( 1, 2 ), array( 19, 2 ) ), array( array( 10, 2 ), array( 10, 26 ) ) ),
+			'U' => array( array( array( 3, 1 ), array( 3, 20 ), array( 7, 26 ), array( 13, 26 ), array( 17, 20 ), array( 17, 1 ) ) ),
+			'V' => array( array( array( 2, 1 ), array( 10, 26 ), array( 18, 1 ) ) ),
+			'W' => array( array( array( 1, 1 ), array( 5, 26 ), array( 10, 11 ), array( 15, 26 ), array( 19, 1 ) ) ),
+			'X' => array( array( array( 2, 1 ), array( 18, 26 ) ), array( array( 18, 1 ), array( 2, 26 ) ) ),
+			'Y' => array( array( array( 2, 1 ), array( 10, 14 ), array( 18, 1 ) ), array( array( 10, 14 ), array( 10, 26 ) ) ),
+			'Z' => array( array( array( 2, 2 ), array( 18, 2 ), array( 2, 25 ), array( 18, 25 ) ) ),
+		);
+
+		$palette = array( '#1e3a8a', '#312e81', '#0f766e', '#7c2d12', '#6b21a8', '#be123c' );
+		$w       = 188;
+		$h       = 56;
+		$out     = array();
+		$out[]   = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' . $w . ' ' . $h . '" width="' . $w . '" height="' . $h . '" role="img" aria-label="Security CAPTCHA">';
+		$out[]   = '<rect width="' . $w . '" height="' . $h . '" rx="10" fill="#f1f5f9"/>';
+
+		// Subtle background grid & noise waves to defeat simple OCR without hurting legibility.
+		for ( $gx = 16; $gx < $w; $gx += random_int( 18, 26 ) ) {
+			$out[] = '<line x1="' . $gx . '" y1="0" x2="' . ( $gx + random_int( -8, 8 ) ) . '" y2="' . $h . '" stroke="#cbd5e1" stroke-width="0.9" opacity="0.55"/>';
+		}
+		for ( $gy = 12; $gy < $h; $gy += random_int( 14, 20 ) ) {
+			$out[] = '<line x1="0" y1="' . $gy . '" x2="' . $w . '" y2="' . ( $gy + random_int( -5, 5 ) ) . '" stroke="#cbd5e1" stroke-width="0.9" opacity="0.5"/>';
+		}
+		for ( $n = 0; $n < 4; $n++ ) {
+			$y1    = random_int( 6, $h - 6 );
+			$cy    = random_int( 4, $h - 4 );
+			$y2    = random_int( 6, $h - 6 );
+			$col   = $palette[ random_int( 0, count( $palette ) - 1 ) ];
+			$out[] = '<path d="M 4 ' . $y1 . ' Q ' . random_int( 45, 145 ) . ' ' . $cy . ', ' . ( $w - 4 ) . ' ' . $y2 . '" fill="none" stroke="' . $col . '" stroke-width="1.35" opacity="0.34"/>';
+		}
+
+		$chars = str_split( (string) $code );
+		$step  = 31;
+		$baseX = 16;
+		foreach ( $chars as $idx => $ch ) {
+			$strokes = isset( $glyphs[ $ch ] ) ? $glyphs[ $ch ] : $glyphs['X'];
+			$ox      = $baseX + ( $idx * $step ) + random_int( -2, 3 );
+			$oy      = 13 + random_int( -3, 4 );
+			$rot     = random_int( -15, 15 );
+			$col     = $palette[ random_int( 0, count( $palette ) - 1 ) ];
+			$sw      = number_format( random_int( 26, 33 ) / 10, 1, '.', '' );
+			$cx      = $ox + 10;
+			$cy      = $oy + 14;
+			$out[]   = '<g transform="rotate(' . $rot . ' ' . $cx . ' ' . $cy . ')">';
+			foreach ( $strokes as $pts ) {
+				$d_parts = array();
+				foreach ( $pts as $p_idx => $pt ) {
+					$px        = $ox + $pt[0] + random_int( -1, 1 );
+					$py        = $oy + $pt[1] + random_int( -1, 1 );
+					$d_parts[] = ( 0 === $p_idx ? 'M ' : 'L ' ) . $px . ' ' . $py;
+				}
+				$out[] = '<path d="' . implode( ' ', $d_parts ) . '" fill="none" stroke="' . $col . '" stroke-width="' . $sw . '" stroke-linecap="round" stroke-linejoin="round"/>';
+			}
+			$out[] = '</g>';
+		}
+
+		for ( $d = 0; $d < 14; $d++ ) {
+			$out[] = '<circle cx="' . random_int( 6, $w - 6 ) . '" cy="' . random_int( 6, $h - 6 ) . '" r="' . number_format( random_int( 10, 18 ) / 10, 1, '.', '' ) . '" fill="#64748b" opacity="0.32"/>';
+		}
+		$out[] = '</svg>';
+
+		return 'data:image/svg+xml;base64,' . base64_encode( implode( '', $out ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 	}
 
 	/**
@@ -3258,10 +5172,13 @@ class Ashna_Security {
 	 * @return bool True the first time.
 	 */
 	private static function consume_captcha_token( $sig ) {
-		global $wpdb;
 		$name = 'ashna_otp_cap_' . substr( preg_replace( '/[^a-f0-9]/', '', strtolower( (string) $sig ) ), 0, 40 );
+		if ( function_exists( 'wp_using_ext_object_cache' ) && wp_using_ext_object_cache() ) {
+			return (bool) wp_cache_add( $name, 1, 'ashna_captcha', HOUR_IN_SECONDS );
+		}
+		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$inserted = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $name, (string) ( time() + 2 * HOUR_IN_SECONDS ) ) );
+		$inserted = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $name, (string) ( time() + HOUR_IN_SECONDS ) ) );
 		return 1 === (int) $inserted;
 	}
 
@@ -3278,7 +5195,10 @@ class Ashna_Security {
 	 * Count a wrong/missing captcha for this IP; 10 within 10 minutes lock the IP.
 	 */
 	private static function captcha_strike() {
-		$ip  = Ashna_Helper::get_client_ip();
+		$ip = Ashna_Helper::get_client_ip();
+		if ( '' === $ip || self::is_whitelisted( '', $ip ) ) {
+			return;
+		}
 		$key = 'ashna_capfail_' . md5( $ip );
 		$n   = (int) get_transient( $key ) + 1;
 		set_transient( $key, $n, 10 * MINUTE_IN_SECONDS );
@@ -3328,10 +5248,50 @@ class Ashna_Security {
 	 */
 	public static function verify_captcha( $post_data ) {
 		$result = self::check_captcha( $post_data );
-		if ( is_wp_error( $result ) ) {
+		if ( is_wp_error( $result ) && 'ashna_captcha_service_unavailable' !== $result->get_error_code() ) {
 			self::captcha_strike();
 		}
 		return $result;
+	}
+
+	/**
+	 * Validate an external CAPTCHA provider HTTP response strictly fail-closed.
+	 *
+	 * @param array|WP_Error $response     HTTP response from wp_remote_post().
+	 * @param string         $fail_code    Error code when provider explicitly rejects the token.
+	 * @param string         $fail_message Persian error message on explicit token rejection.
+	 * @return array|WP_Error Decoded JSON payload on success, or WP_Error on failure.
+	 */
+	private static function validate_external_captcha_response( $response, $fail_code, $fail_message ) {
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error(
+				'ashna_captcha_service_unavailable',
+				'ارتباط با سرویس تایید امنیتی برقرار نشد. لطفاً لحظاتی دیگر دوباره تلاش کنید.'
+			);
+		}
+
+		$http_code = (int) wp_remote_retrieve_response_code( $response );
+		if ( $http_code < 200 || $http_code >= 300 ) {
+			return new WP_Error(
+				'ashna_captcha_service_unavailable',
+				'سرویس تایید امنیتی پاسخ معتبر برنگرداند. لطفاً لحظاتی دیگر دوباره تلاش کنید.'
+			);
+		}
+
+		$raw_body = wp_remote_retrieve_body( $response );
+		$body     = json_decode( (string) $raw_body, true );
+		if ( ! is_array( $body ) || JSON_ERROR_NONE !== json_last_error() ) {
+			return new WP_Error(
+				'ashna_captcha_service_unavailable',
+				'پاسخ سرویس تایید امنیتی قابل پردازش نیست. لطفاً دوباره تلاش کنید.'
+			);
+		}
+
+		if ( true !== ( $body['success'] ?? null ) ) {
+			return new WP_Error( $fail_code, $fail_message );
+		}
+
+		return $body;
 	}
 
 	/**
@@ -3346,13 +5306,14 @@ class Ashna_Security {
 			return true;
 		}
 
-		// 1. Internal Math Captcha
-		if ( 'math' === $captcha_type ) {
-			$answer = isset( $post_data['captcha_answer'] ) ? Ashna_Helper::convert_digits( sanitize_text_field( $post_data['captcha_answer'] ) ) : '';
-			$token  = isset( $post_data['captcha_token'] ) ? sanitize_text_field( $post_data['captcha_token'] ) : '';
+		// 1. Internal Local Captcha (Math or Alphanumeric SVG Text)
+		if ( 'math' === $captcha_type || 'text' === $captcha_type ) {
+			$raw_answer = isset( $post_data['captcha_answer'] ) ? Ashna_Helper::convert_digits( sanitize_text_field( $post_data['captcha_answer'] ) ) : '';
+			$answer     = 'text' === $captcha_type ? strtoupper( preg_replace( '/\s+/', '', $raw_answer ) ) : trim( $raw_answer );
+			$token      = isset( $post_data['captcha_token'] ) ? sanitize_text_field( $post_data['captcha_token'] ) : '';
 
 			if ( '' === $answer || empty( $token ) ) {
-				return new WP_Error( 'ashna_captcha_empty', 'لطفاً به سوال امنیتی (کپچا) پاسخ دهید.' );
+				return new WP_Error( 'ashna_captcha_empty', 'لطفاً کد امنیتی (کپچا) را وارد کنید.' );
 			}
 
 			if ( strpos( $token, '.' ) === false ) {
@@ -3362,24 +5323,24 @@ class Ashna_Security {
 			$parts = explode( '.', $token );
 			if ( 3 === count( $parts ) ) {
 				list( $ts, $rand, $sig ) = $parts;
-				$signed                  = $answer . '|' . $ts . '|' . $rand;
+				$signed                  = ( 'text' === $captcha_type ? 'txt|' : '' ) . $answer . '|' . $ts . '|' . $rand;
 			} else {
 				// Tokens issued before the per-token random part (cached pages, at most one hour old).
 				list( $ts, $sig ) = explode( '.', $token, 2 );
-				$signed           = $answer . '|' . $ts;
+				$signed           = ( 'text' === $captcha_type ? 'txt|' : '' ) . $answer . '|' . $ts;
 			}
 			if ( time() - (int) $ts > HOUR_IN_SECONDS ) {
-				return new WP_Error( 'ashna_captcha_expired', 'سوال امنیتی منقضی شده است. لطفاً دوباره تلاش کنید.' );
+				return new WP_Error( 'ashna_captcha_expired', 'کد امنیتی منقضی شده است. لطفاً دوباره تلاش کنید.' );
 			}
 
 			// Single use, right or wrong: a solved (or brute-forced) token cannot be replayed.
 			if ( ! self::consume_captcha_token( $sig ) ) {
-				return new WP_Error( 'ashna_captcha_used', 'این سوال امنیتی قبلاً استفاده شده است. لطفاً به سوال جدید پاسخ دهید.' );
+				return new WP_Error( 'ashna_captcha_used', 'این کد امنیتی قبلاً استفاده شده است. لطفاً کد جدید را وارد کنید.' );
 			}
 
 			$expected_sig = hash_hmac( 'sha256', $signed, wp_salt( 'auth' ) );
 			if ( ! hash_equals( $expected_sig, $sig ) ) {
-				return new WP_Error( 'ashna_captcha_wrong', 'پاسخ سوال امنیتی (کپچا) اشتباه است.' );
+				return new WP_Error( 'ashna_captcha_wrong', 'کد امنیتی (کپچا) اشتباه است.' );
 			}
 
 			return true;
@@ -3393,8 +5354,15 @@ class Ashna_Security {
 			$user_token = sanitize_text_field( $post_data['arcaptcha-token'] );
 		}
 
+		if ( empty( $user_token ) && isset( $post_data['cf-turnstile-response'] ) ) {
+			$user_token = sanitize_text_field( $post_data['cf-turnstile-response'] );
+		}
+		if ( empty( $user_token ) && isset( $post_data['g-recaptcha-response'] ) ) {
+			$user_token = sanitize_text_field( $post_data['g-recaptcha-response'] );
+		}
+
 		if ( empty( $secret_key ) ) {
-			return true; // Skip if admin hasn't entered secret key yet
+			return new WP_Error( 'ashna_captcha_not_configured', 'پیکربندی کلید امنیتی کپچا کامل نیست.' );
 		}
 
 		if ( empty( $user_token ) ) {
@@ -3419,16 +5387,12 @@ class Ashna_Security {
 				)
 			);
 
-			if ( is_wp_error( $response ) ) {
-				return true;
-			}
-
-			$body = json_decode( wp_remote_retrieve_body( $response ), true );
-			if ( empty( $body['success'] ) ) {
-				return new WP_Error( 'ashna_arcaptcha_failed', 'تایید امنیتی آرکپچا ناموفق بود. لطفاً دوباره تلاش کنید.' );
-			}
-
-			return true;
+			$body = self::validate_external_captcha_response(
+				$response,
+				'ashna_arcaptcha_failed',
+				'تایید امنیتی آرکپچا ناموفق بود. لطفاً دوباره تلاش کنید.'
+			);
+			return is_wp_error( $body ) ? $body : true;
 		}
 
 		// 3. Google reCAPTCHA v3 or Cloudflare Turnstile
@@ -3448,13 +5412,27 @@ class Ashna_Security {
 			)
 		);
 
-		if ( is_wp_error( $response ) ) {
-			return true;
+		$body = self::validate_external_captcha_response(
+			$response,
+			'ashna_captcha_failed',
+			'تایید امنیتی ضد ربات ناموفق بود.'
+		);
+		if ( is_wp_error( $body ) ) {
+			return $body;
 		}
 
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( empty( $body['success'] ) ) {
-			return new WP_Error( 'ashna_captcha_failed', 'تایید امنیتی ضد ربات ناموفق بود.' );
+		if ( 'recaptcha_v3' === $captcha_type ) {
+			/**
+			 * Minimum reCAPTCHA v3 human confidence score (0.0 to 1.0).
+			 *
+			 * @param float $min_score Default threshold 0.5.
+			 */
+			$min_score = (float) apply_filters( 'ashna_otp_recaptcha_min_score', 0.5 );
+			$action    = isset( $body['action'] ) ? (string) $body['action'] : '';
+			$score     = isset( $body['score'] ) && is_numeric( $body['score'] ) ? (float) $body['score'] : null;
+			if ( 'ashna_otp_request' !== $action || null === $score || $score < $min_score ) {
+				return new WP_Error( 'ashna_captcha_failed', 'امتیاز امنیتی ضد ربات برای ادامه کافی نیست. لطفاً دوباره تلاش کنید.' );
+			}
 		}
 
 		return true;
@@ -3496,7 +5474,11 @@ class Ashna_Security {
 			return 0;
 		}
 
-		$cooldown = absint( Ashna_Helper::get_option( 'resend_cooldown', 60 ) );
+		if ( class_exists( 'Ashna_Rate_Limiter', false ) ) {
+			$cooldown = Ashna_Rate_Limiter::effective_cooldown( Ashna_Rate_Limiter::recipient_hour_count( $recipient ) );
+		} else {
+			$cooldown = absint( Ashna_Helper::get_option( 'resend_cooldown', 60 ) );
+		}
 		$created  = Ashna_Helper::local_ts( $latest->created_at );
 		$now      = Ashna_Helper::local_now();
 		$elapsed  = $now - $created;
@@ -3583,6 +5565,10 @@ class Ashna_Security {
 	 * @param string[] $account_keys account_lock_key() of the matching accounts.
 	 */
 	public static function record_failed_password_attempt( $identifier, $account_keys = array() ) {
+		$ip = Ashna_Helper::get_client_ip();
+		if ( self::is_whitelisted( (string) $identifier, $ip ) ) {
+			return;
+		}
 		$max_attempts = max( 2, absint( Ashna_Helper::get_option( 'max_verify_attempts', 5 ) ) );
 		$targets      = array_unique( array_merge( array( (string) $identifier ), array_map( 'strval', (array) $account_keys ) ) );
 
@@ -3592,10 +5578,13 @@ class Ashna_Security {
 		foreach ( $targets as $target ) {
 			$keys[] = 'ashna_pw_try_' . md5( $target );
 		}
-		$keys[] = 'ashna_pw_try_ip_' . md5( Ashna_Helper::get_client_ip() );
+		$keys[] = 'ashna_pw_try_ip_' . md5( $ip );
 		self::prime_transients( $keys );
 
 		foreach ( $targets as $target ) {
+			if ( self::is_whitelisted( $target, $ip ) ) {
+				continue;
+			}
 			$key      = 'ashna_pw_try_' . md5( $target );
 			$attempts = (int) get_transient( $key ) + 1;
 			set_transient( $key, $attempts, 15 * MINUTE_IN_SECONDS );
@@ -3605,8 +5594,7 @@ class Ashna_Security {
 			}
 		}
 
-		$ip = Ashna_Helper::get_client_ip();
-		if ( '' === $ip || self::is_whitelisted( (string) $identifier, $ip ) ) {
+		if ( '' === $ip ) {
 			return;
 		}
 		$ip_key      = 'ashna_pw_try_ip_' . md5( $ip );
@@ -3656,11 +5644,23 @@ class Ashna_Security {
 	 * @param string $recipient Recipient.
 	 */
 	public static function trigger_lockout( $recipient ) {
-		$duration = max( 60, absint( Ashna_Helper::get_option( 'lockout_duration', 900 ) ) );
-		$ip       = Ashna_Helper::get_client_ip();
+		$ip = Ashna_Helper::get_client_ip();
+		if ( self::is_whitelisted( (string) $recipient, $ip ) ) {
+			return;
+		}
+		$duration      = max( 60, absint( Ashna_Helper::get_option( 'lockout_duration', 900 ) ) );
+		$target_locked = (bool) get_transient( 'ashna_lock_' . md5( $recipient ) );
+		$ip_locked     = '' !== $ip && (bool) get_transient( 'ashna_lock_ip_' . md5( $ip ) );
 
 		self::write_lock_transient( 'ashna_lock_' . md5( $recipient ), $duration );
 		self::write_lock_transient( 'ashna_lock_ip_' . md5( $ip ), $duration );
+
+		if ( ! $target_locked ) {
+			self::record_lockout_strike( 'recipient', $recipient );
+		}
+		if ( '' !== $ip && ! $ip_locked ) {
+			self::record_lockout_strike( 'ip', $ip );
+		}
 
 		self::remember_lockout(
 			$recipient,
@@ -3706,8 +5706,16 @@ class Ashna_Security {
 	 * @param string $ip IP.
 	 */
 	public static function trigger_ip_lockout( $ip ) {
-		$duration = max( 60, absint( Ashna_Helper::get_option( 'lockout_duration', 900 ) ) );
+		if ( '' === $ip || self::is_whitelisted( '', $ip ) ) {
+			return;
+		}
+		$duration  = max( 60, absint( Ashna_Helper::get_option( 'lockout_duration', 900 ) ) );
+		$ip_locked = (bool) get_transient( 'ashna_lock_ip_' . md5( $ip ) );
 		self::write_lock_transient( 'ashna_lock_ip_' . md5( $ip ), $duration );
+
+		if ( ! $ip_locked ) {
+			self::record_lockout_strike( 'ip', $ip );
+		}
 
 		self::remember_lockout(
 			$ip,
@@ -3765,8 +5773,25 @@ class Ashna_Security {
 
 		delete_transient( 'ashna_lock_' . md5( $target ) );
 		delete_transient( 'ashna_pw_try_' . md5( $target ) );
-		if ( isset( $lockouts[ $target ]['ip'] ) ) {
-			delete_transient( 'ashna_lock_ip_' . md5( $lockouts[ $target ]['ip'] ) );
+		$norm_id = self::normalize_temp_blacklist_target( 'recipient', $target );
+		if ( '' !== $norm_id ) {
+			delete_transient( 'ashna_lock_strikes_id_' . md5( $norm_id ) );
+		}
+		$ip = isset( $lockouts[ $target ]['ip'] ) ? (string) $lockouts[ $target ]['ip'] : ( '' !== Ashna_IP::valid( $target ) ? (string) $target : '' );
+		if ( '' !== $ip ) {
+			$ip_hash = md5( $ip );
+			delete_transient( 'ashna_lock_ip_' . $ip_hash );
+			delete_transient( 'ashna_pw_try_ip_' . $ip_hash );
+			delete_transient( 'ashna_capfail_' . $ip_hash );
+			$norm_ip = self::normalize_temp_blacklist_target( 'ip', $ip );
+			if ( '' !== $norm_ip ) {
+				delete_transient( 'ashna_lock_strikes_ip_' . md5( $norm_ip ) );
+			}
+		}
+
+		self::unblock_temp_blacklist( $target );
+		if ( '' !== $ip ) {
+			self::unblock_temp_blacklist( $ip );
 		}
 
 		unset( $lockouts[ $target ] );
@@ -3787,6 +5812,12 @@ class Ashna_Security {
 
 		if ( empty( $code ) ) {
 			return new WP_Error( 'ashna_empty_code', 'لطفاً کد تایید را وارد کنید.' );
+		}
+
+		$blacklist = self::check_blacklist( $recipient );
+		if ( is_wp_error( $blacklist ) ) {
+			Ashna_Rate_Limiter::record_block( $blacklist->get_error_code(), $recipient, Ashna_Helper::get_client_ip() );
+			return $blacklist;
 		}
 
 		$lockout = self::check_lockout( $recipient );
@@ -4094,9 +6125,9 @@ class Ashna_Session {
 	public static function ajax_refresh() {
 		nocache_headers();
 		$data = self::client_state();
-		if ( ! is_user_logged_in() && class_exists( 'Ashna_Security' ) && Ashna_Security::math_captcha_active() ) {
+		if ( ! is_user_logged_in() && class_exists( 'Ashna_Security' ) && Ashna_Security::local_captcha_active() ) {
 			// One single-use question per form on the page (inline form + popup + checkout box).
-			$data['captchas'] = array( Ashna_Security::generate_math_captcha(), Ashna_Security::generate_math_captcha(), Ashna_Security::generate_math_captcha() );
+			$data['captchas'] = array( Ashna_Security::generate_local_captcha(), Ashna_Security::generate_local_captcha(), Ashna_Security::generate_local_captcha() );
 			$data['captcha']  = $data['captchas'][0];
 		}
 		self::send_json( true, $data );
@@ -4126,6 +6157,12 @@ class Ashna_Session {
 		);
 		$fallback  = home_url( '/' );
 		$requested = is_string( $requested ) && '' !== trim( $requested ) ? wp_validate_redirect( trim( $requested ), '' ) : '';
+
+		// Signing in from the Checkout Quick OTP box must keep the buyer on Checkout
+		// instead of letting role/admin redirects interrupt an in-progress order.
+		if ( 'wc-checkout' === $context['form'] && '' !== $requested ) {
+			return wp_validate_redirect( (string) apply_filters( 'ashna_otp_login_redirect', $requested, $user, $requested ), $fallback );
+		}
 
 		$pinned = self::pinned_redirect( $user );
 		if ( '' !== $pinned ) {
@@ -4534,6 +6571,188 @@ abstract class Ashna_Abstract_Gateway implements Ashna_Gateway_Interface {
 			'raw'  => $raw,
 		);
 	}
+
+	/**
+	 * Map an HTTP status code or explicit driver classification to a failover type.
+	 *
+	 * @param int    $http_code  HTTP response code.
+	 * @param string $extra_type Explicit driver-detected type (wins when non-empty).
+	 * @return string auth | account | server | input | ''
+	 */
+	protected function classify_http_failure( $http_code, $extra_type = '' ) {
+		$extra_type = (string) $extra_type;
+		if ( '' !== $extra_type ) {
+			return $extra_type;
+		}
+		$http_code = (int) $http_code;
+		if ( 401 === $http_code || 403 === $http_code ) {
+			return 'auth';
+		}
+		if ( 402 === $http_code ) {
+			return 'account';
+		}
+		if ( 408 === $http_code || 429 === $http_code || $http_code >= 500 ) {
+			return 'server';
+		}
+		if ( 422 === $http_code ) {
+			return 'input';
+		}
+		return '';
+	}
+
+	/**
+	 * Infer an Ashna failover type from a gateway API error message when no numeric code exists.
+	 *
+	 * @param string $message Gateway error message.
+	 * @return string auth | account | server | input | ''
+	 */
+	protected function classify_error_message( $message ) {
+		$text = strtolower( trim( (string) $message ) );
+		if ( '' === $text ) {
+			return '';
+		}
+
+		$groups = array(
+			'auth'    => array( 'api key', 'apikey', 'unauthorized', 'unauthenticated', 'authentication', 'invalid token', 'forbidden', 'کلید api', 'احراز هویت', 'دسترسی غیرمجاز', 'نام کاربری یا رمز' ),
+			'account' => array( 'insufficient credit', 'not enough credit', 'low balance', 'balance', 'credit', 'expired', 'suspended', 'pattern', 'template', 'اعتبار کافی', 'کمبود اعتبار', 'موجودی', 'شارژ', 'مسدود', 'پترن', 'الگو', 'تایید نشده' ),
+			'input'   => array( 'invalid mobile', 'invalid phone', 'invalid receptor', 'blacklist', 'recipient', 'شماره نامعتبر', 'شماره موبایل', 'لیست سیاه', 'گیرنده' ),
+			'server'  => array( 'too many requests', 'rate limit', 'server busy', 'service unavailable', 'در حال بروزرسانی', 'شلوغ' ),
+		);
+
+		foreach ( $groups as $type => $needles ) {
+			foreach ( $needles as $needle ) {
+				if ( false !== strpos( $text, $needle ) ) {
+					return $type;
+				}
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Build a WP_Error carrying ashna_error_type when classified.
+	 *
+	 * @param string $code       WP_Error code.
+	 * @param string $message    Error message.
+	 * @param int    $http_code  HTTP status code.
+	 * @param string $extra_type Explicit driver-detected error type.
+	 * @return WP_Error
+	 */
+	protected function classified_error( $code, $message, $http_code, $extra_type = '' ) {
+		$type = $this->classify_http_failure( $http_code, $extra_type );
+		return new WP_Error( $code, $message, '' !== $type ? array( 'ashna_error_type' => $type ) : null );
+	}
+
+	/**
+	 * Render an OTP message template with {code}, {site_name}, and {expiry} placeholders.
+	 *
+	 * @param string $template_option Settings key holding custom template text.
+	 * @param string $code            Generated OTP code.
+	 * @param string $default_tpl     Fallback template when option is empty.
+	 * @param bool   $html_escape     Escape substituted values for HTML parse_mode (Telegram).
+	 * @return string
+	 */
+	protected function format_otp_message( $template_option, $code, $default_tpl, $html_escape = false ) {
+		$tpl = (string) Ashna_Helper::get_option( $template_option, $default_tpl );
+		if ( '' === trim( $tpl ) ) {
+			$tpl = $default_tpl;
+		}
+		if ( $html_escape ) {
+			$tpl = Ashna_Helper::sanitize_telegram_template( $tpl );
+			$tpl = preg_replace( '/&(?!(?:#\d+|#x[0-9a-f]+|amp|lt|gt|quot);)/i', '&amp;', $tpl );
+		}
+		$site_name = wp_specialchars_decode( (string) get_bloginfo( 'name' ), ENT_QUOTES );
+		$code_str  = (string) $code;
+		$expiry    = (string) Ashna_Helper::get_option( 'otp_expiry', 120 );
+		if ( $html_escape ) {
+			$site_name = htmlspecialchars( $site_name, ENT_COMPAT, 'UTF-8' );
+			$code_str  = htmlspecialchars( $code_str, ENT_COMPAT, 'UTF-8' );
+			$expiry    = htmlspecialchars( $expiry, ENT_COMPAT, 'UTF-8' );
+		}
+		return str_replace(
+			array( '{code}', '{site_name}', '{expiry}' ),
+			array( $code_str, $site_name, $expiry ),
+			$tpl
+		);
+	}
+
+	/**
+	 * Find a messenger user chat ID stored in user meta for a given recipient phone.
+	 *
+	 * @param string $recipient Normalized phone.
+	 * @param string $meta_key  User meta key holding the platform chat ID.
+	 * @return string
+	 */
+	protected function lookup_user_chat_id( $recipient, $meta_key ) {
+		$candidates = array_values(
+			array_unique(
+				array_filter(
+					array(
+						Ashna_Helper::normalize_phone( $recipient ),
+						Ashna_Helper::to_international_phone( $recipient, false ),
+						Ashna_Helper::to_international_phone( $recipient, true ),
+					)
+				)
+			)
+		);
+
+		foreach ( $candidates as $phone_val ) {
+			$users = get_users(
+				array(
+					'meta_key'   => 'ashna_phone', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- single lookup by recipient phone.
+					'meta_value' => $phone_val, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'number'     => 1,
+					'fields'     => 'ID',
+				)
+			);
+			if ( ! empty( $users ) ) {
+				$chat_id = trim( (string) get_user_meta( (int) $users[0], $meta_key, true ) );
+				if ( '' !== $chat_id ) {
+					return $chat_id;
+				}
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * POST a JSON message to a Bot API endpoint following standard { ok: true } semantics.
+	 *
+	 * @param string $url        Full bot sendMessage endpoint URL.
+	 * @param array  $payload    JSON payload array.
+	 * @param string $err_prefix Error code prefix (e.g. 'telegram_bot').
+	 * @param string $label      Human-readable gateway title for error messages.
+	 * @return true|WP_Error
+	 */
+	protected function send_bot_ok_message( $url, array $payload, $err_prefix, $label ) {
+		$res = $this->post_json( $url, $payload );
+		if ( is_wp_error( $res ) ) {
+			return new WP_Error( $err_prefix . '_http_error', sprintf( 'خطای ارتباط با %s: %s', $label, $res->get_error_message() ) );
+		}
+
+		$http_code = (int) $res['code'];
+		$body      = is_array( $res['body'] ) ? $res['body'] : array();
+		if ( $http_code >= 200 && $http_code < 300 && ( ! empty( $body['ok'] ) || ( isset( $body['status'] ) && 'OK' === strtoupper( (string) $body['status'] ) ) ) ) {
+			return true;
+		}
+
+		$err = 'خطا در ارسال از طریق ' . $label . ' (کد HTTP: ' . $http_code . ')';
+		if ( ! empty( $body['description'] ) ) {
+			$err = (string) $body['description'];
+		} elseif ( ! empty( $body['message'] ) ) {
+			$err = (string) $body['message'];
+		} elseif ( ! empty( $body['status_det'] ) ) {
+			$err = (string) $body['status_det'];
+		}
+
+		$type = $this->classify_error_message( $err );
+		if ( '' === $type && preg_match( '/chat not found|user is deactivated|bot was blocked|chat_id/i', $err ) ) {
+			$type = 'api';
+		}
+		return $this->classified_error( $err_prefix . '_api_error', $err, $http_code, $type );
+	}
 }
 
 
@@ -4605,6 +6824,20 @@ class Ashna_Gateway_Msgway extends Ashna_Abstract_Gateway {
 	}
 
 	/**
+	 * Send OTP via MsgWay using an explicit messenger route (reused by Eitaa/Rubika adapters).
+	 *
+	 * @param string $method      sms | messenger | smart.
+	 * @param int    $template_id Template ID.
+	 * @param int    $provider    Provider ID.
+	 * @param string $recipient   Recipient phone.
+	 * @param string $code        OTP code.
+	 * @return true|WP_Error
+	 */
+	public function send_messenger_route( $method, $template_id, $provider, $recipient, $code ) {
+		return $this->request( $method, $template_id, $provider, $recipient, $code );
+	}
+
+	/**
 	 * Call POST /send.
 	 *
 	 * @param string $method      sms | messenger | smart.
@@ -4646,15 +6879,25 @@ class Ashna_Gateway_Msgway extends Ashna_Abstract_Gateway {
 			return new WP_Error( 'msgway_http_error', 'خطای ارتباط با راه‌پیام: ' . $response->get_error_message() );
 		}
 
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( isset( $body['status'] ) && 'success' === $body['status'] && ! empty( $body['referenceID'] ) ) {
+		$http_code = (int) wp_remote_retrieve_response_code( $response );
+		$body      = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ( 200 === $http_code || 201 === $http_code ) && isset( $body['status'] ) && 'success' === $body['status'] && ! empty( $body['referenceID'] ) ) {
 			return true;
 		}
 
-		$err = isset( $body['error']['message'] ) && '' !== (string) $body['error']['message']
+		$err      = isset( $body['error']['message'] ) && '' !== (string) $body['error']['message']
 			? (string) $body['error']['message']
-			: 'خطا در ارسال از طریق راه‌پیام (کد HTTP: ' . (int) wp_remote_retrieve_response_code( $response ) . ')';
-		return new WP_Error( 'msgway_api_error', $err );
+			: 'خطا در ارسال از طریق راه‌پیام (کد HTTP: ' . $http_code . ')';
+		$err_code = isset( $body['error']['code'] ) ? (int) $body['error']['code'] : 0;
+		$type     = '';
+		if ( 401 === $err_code || 403 === $err_code ) {
+			$type = 'auth';
+		} elseif ( 402 === $err_code ) {
+			$type = 'account';
+		} elseif ( in_array( $http_code, array( 200, 400, 422 ), true ) ) {
+			$type = $this->classify_error_message( $err );
+		}
+		return $this->classified_error( 'msgway_api_error', $err, $http_code, $type );
 	}
 }
 
@@ -4756,6 +6999,465 @@ class Ashna_Gateway_Msgway_Messenger extends Ashna_Gateway_Msgway {
 		}
 
 		return $this->request( 'messenger', $template_id, $provider, $recipient, $code );
+	}
+}
+
+
+// ---- Source: includes/gateways/class-ashna-gateway-eitaa.php ----
+/**
+ * Eitaa Messenger OTP Gateway (MsgWay Phone Route or Direct Eitaayar Bot API)
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Gateway_Eitaa extends Ashna_Abstract_Gateway {
+
+	public function get_id() {
+		return 'eitaa';
+	}
+
+	public function get_title() {
+		return 'پیام‌رسان ایتا (Eitaa)';
+	}
+
+	public function get_channel() {
+		return 'eitaa';
+	}
+
+	public function get_probe_url() {
+		return 'bot' === Ashna_Helper::get_option( 'eitaa_mode', 'msgway' ) ? 'https://eitaayar.ir/' : 'https://api.msgway.com/';
+	}
+
+	public function send( $recipient, $code ) {
+		if ( 'bot' === Ashna_Helper::get_option( 'eitaa_mode', 'msgway' ) ) {
+			$token = trim( (string) Ashna_Helper::get_option( 'eitaa_bot_token' ) );
+			if ( '' === $token ) {
+				return new WP_Error( 'eitaa_bot_config', 'توکن ایتایار (Eitaayar Token) تنظیم نشده است.', array( 'ashna_error_type' => 'auth' ) );
+			}
+			$chat_id = $this->lookup_user_chat_id( $recipient, 'ashna_eitaa_chat_id' );
+			if ( '' === $chat_id ) {
+				return new WP_Error( 'eitaa_no_chat_id', 'شناسه چت ایتا (Chat ID) برای این شماره یافت نشد.', array( 'ashna_error_type' => 'api' ) );
+			}
+			$msg = $this->format_otp_message(
+				'eitaa_message_template',
+				$code,
+				"کد تایید ورود شما به {site_name}:\n{code}\nاین کد تا {expiry} ثانیه معتبر است."
+			);
+			return $this->send_bot_ok_message(
+				sprintf( 'https://eitaayar.ir/api/%s/sendMessage', rawurlencode( $token ) ),
+				array(
+					'chat_id' => $chat_id,
+					'text'    => $msg,
+				),
+				'eitaa_bot',
+				'ایتا'
+			);
+		}
+
+		$provider    = absint( Ashna_Helper::get_option( 'eitaa_msgway_provider', 0 ) );
+		$template_id = absint( Ashna_Helper::get_option( 'eitaa_template_id', 0 ) );
+		if ( $template_id <= 0 ) {
+			$template_id = absint( Ashna_Helper::get_option( 'msgway_messenger_template_id', 0 ) );
+		}
+		if ( $provider <= 0 ) {
+			return new WP_Error( 'eitaa_msgway_config', 'شناسه سرویس‌دهنده ایتا در راه‌پیام تنظیم نشده است.' );
+		}
+
+		$msgway = new Ashna_Gateway_Msgway();
+		return $msgway->send_messenger_route( 'messenger', $template_id, $provider, $recipient, $code );
+	}
+}
+
+
+// ---- Source: includes/gateways/class-ashna-gateway-rubika.php ----
+/**
+ * Rubika Messenger OTP Gateway (MsgWay Phone Route or Official Rubika Bot API v3)
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Gateway_Rubika extends Ashna_Abstract_Gateway {
+
+	public function get_id() {
+		return 'rubika';
+	}
+
+	public function get_title() {
+		return 'پیام‌رسان روبیکا (Rubika)';
+	}
+
+	public function get_channel() {
+		return 'rubika';
+	}
+
+	public function get_probe_url() {
+		return 'bot' === Ashna_Helper::get_option( 'rubika_mode', 'msgway' ) ? 'https://botapi.rubika.ir/' : 'https://api.msgway.com/';
+	}
+
+	public function send( $recipient, $code ) {
+		if ( 'bot' === Ashna_Helper::get_option( 'rubika_mode', 'msgway' ) ) {
+			$token = trim( (string) Ashna_Helper::get_option( 'rubika_bot_token' ) );
+			if ( '' === $token ) {
+				return new WP_Error( 'rubika_bot_config', 'توکن ربات روبیکا تنظیم نشده است.', array( 'ashna_error_type' => 'auth' ) );
+			}
+			$chat_id = $this->lookup_user_chat_id( $recipient, 'ashna_rubika_chat_id' );
+			if ( '' === $chat_id ) {
+				return new WP_Error( 'rubika_no_chat_id', 'شناسه چت روبیکا (Chat ID) برای این شماره یافت نشد.', array( 'ashna_error_type' => 'api' ) );
+			}
+			$msg = $this->format_otp_message(
+				'rubika_message_template',
+				$code,
+				"کد تایید ورود شما به {site_name}:\n{code}\nاین کد تا {expiry} ثانیه معتبر است."
+			);
+			return $this->send_bot_ok_message(
+				sprintf( 'https://botapi.rubika.ir/v3/%s/sendMessage', rawurlencode( $token ) ),
+				array(
+					'chat_id' => $chat_id,
+					'text'    => $msg,
+				),
+				'rubika_bot',
+				'روبیکا'
+			);
+		}
+
+		$provider    = absint( Ashna_Helper::get_option( 'rubika_msgway_provider', 0 ) );
+		$template_id = absint( Ashna_Helper::get_option( 'rubika_template_id', 0 ) );
+		if ( $template_id <= 0 ) {
+			$template_id = absint( Ashna_Helper::get_option( 'msgway_messenger_template_id', 0 ) );
+		}
+		if ( $provider <= 0 ) {
+			return new WP_Error( 'rubika_msgway_config', 'شناسه سرویس‌دهنده روبیکا در راه‌پیام تنظیم نشده است.' );
+		}
+
+		$msgway = new Ashna_Gateway_Msgway();
+		return $msgway->send_messenger_route( 'messenger', $template_id, $provider, $recipient, $code );
+	}
+}
+
+
+// ---- Source: includes/gateways/class-ashna-gateway-telegram.php ----
+/**
+ * Telegram OTP Gateway (Official Telegram Gateway API + Free Bot API)
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Gateway_Telegram extends Ashna_Abstract_Gateway {
+
+	/** Official Telegram Gateway API endpoint. */
+	const GATEWAY_URL = 'https://gatewayapi.telegram.org/sendVerificationMessage';
+
+	public function get_id() {
+		return 'telegram';
+	}
+
+	public function get_title() {
+		return 'تلگرام (Telegram)';
+	}
+
+	public function get_channel() {
+		return 'telegram';
+	}
+
+	public function get_probe_url() {
+		return 'bot' === Ashna_Helper::get_option( 'telegram_mode', 'gateway' ) ? 'https://api.telegram.org/' : 'https://gatewayapi.telegram.org/';
+	}
+
+	public function send( $recipient, $code ) {
+		if ( 'bot' === Ashna_Helper::get_option( 'telegram_mode', 'gateway' ) ) {
+			return $this->send_via_bot( $recipient, $code );
+		}
+		return $this->send_via_gateway( $recipient, $code );
+	}
+
+	/**
+	 * Send phone verification code via Telegram Gateway API.
+	 *
+	 * @param string $recipient Normalized phone number.
+	 * @param string $code      OTP code.
+	 * @return true|WP_Error
+	 */
+	private function send_via_gateway( $recipient, $code ) {
+		$token = trim( (string) Ashna_Helper::get_option( 'telegram_gateway_token' ) );
+		if ( '' === $token ) {
+			return new WP_Error( 'telegram_gateway_config', 'توکن سرویس Telegram Gateway تنظیم نشده است.', array( 'ashna_error_type' => 'auth' ) );
+		}
+
+		$ttl = max( 30, min( 3600, absint( Ashna_Helper::get_option( 'telegram_gateway_ttl', 120 ) ) ) );
+		$res = $this->post_json(
+			self::GATEWAY_URL,
+			array(
+				'phone_number' => Ashna_Helper::to_international_phone( $recipient, true ),
+				'code'         => (string) $code,
+				'ttl'          => $ttl,
+				'payload'      => 'ashna_otp',
+			),
+			array(
+				'Authorization' => 'Bearer ' . $token,
+			)
+		);
+
+		if ( is_wp_error( $res ) ) {
+			return new WP_Error( 'telegram_gateway_http_error', 'خطای ارتباط با Telegram Gateway: ' . $res->get_error_message() );
+		}
+
+		$http_code = (int) $res['code'];
+		$body      = is_array( $res['body'] ) ? $res['body'] : array();
+		if ( $http_code >= 200 && $http_code < 300 && ! empty( $body['ok'] ) && ! empty( $body['result']['request_id'] ) ) {
+			return true;
+		}
+
+		$raw_err = isset( $body['error'] ) && is_string( $body['error'] )
+			? trim( $body['error'] )
+			: 'خطا در ارسال پیام تلگرام (کد HTTP: ' . $http_code . ')';
+
+		$type = self::classify_gateway_error( $raw_err );
+		return $this->classified_error( 'telegram_gateway_api_error', $raw_err, $http_code, $type );
+	}
+
+	/**
+	 * Send OTP via Telegram Bot API for users who linked their Telegram ID / chat.
+	 *
+	 * @param string $recipient Normalized phone number.
+	 * @param string $code      OTP code.
+	 * @return true|WP_Error
+	 */
+	private function send_via_bot( $recipient, $code ) {
+		$token = trim( (string) Ashna_Helper::get_option( 'telegram_bot_token' ) );
+		if ( '' === $token ) {
+			return new WP_Error( 'telegram_bot_config', 'توکن ربات تلگرام (Bot Token) وارد نشده است.', array( 'ashna_error_type' => 'auth' ) );
+		}
+
+		$chat_id = $this->lookup_user_chat_id( $recipient, 'ashna_telegram_chat_id' );
+		if ( '' === $chat_id && class_exists( 'Ashna_SSO' ) ) {
+			$chat_id = $this->lookup_sso_telegram_subject( $recipient );
+		}
+		if ( '' === $chat_id ) {
+			return new WP_Error( 'telegram_no_chat_id', 'شناسه چت تلگرام برای این شماره یافت نشد.', array( 'ashna_error_type' => 'api' ) );
+		}
+
+		$msg = $this->format_otp_message(
+			'telegram_message_template',
+			$code,
+			"کد تایید ورود شما به {site_name}:\n<code>{code}</code>\nاین کد تا {expiry} ثانیه معتبر است.",
+			true
+		);
+
+		return $this->send_bot_ok_message(
+			sprintf( 'https://api.telegram.org/bot%s/sendMessage', rawurlencode( $token ) ),
+			array(
+				'chat_id'    => $chat_id,
+				'text'       => $msg,
+				'parse_mode' => 'HTML',
+			),
+			'telegram_bot',
+			'ربات تلگرام'
+		);
+	}
+
+	/**
+	 * Reuse linked Telegram SSO subject ID as DM chat ID when available.
+	 *
+	 * @param string $recipient Normalized phone.
+	 * @return string
+	 */
+	private function lookup_sso_telegram_subject( $recipient ) {
+		global $wpdb;
+		if ( empty( $wpdb ) ) {
+			return '';
+		}
+		$users = get_users(
+			array(
+				'meta_key'   => 'ashna_phone', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value' => Ashna_Helper::normalize_phone( $recipient ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'number'     => 1,
+				'fields'     => 'ID',
+			)
+		);
+		if ( empty( $users ) ) {
+			return '';
+		}
+		$table   = $wpdb->prefix . 'ashna_sso_identities';
+		$subject = $wpdb->get_var(
+			$wpdb->prepare( "SELECT subject FROM {$table} WHERE user_id = %d AND provider = 'telegram' LIMIT 1", (int) $users[0] ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+		return $subject ? trim( (string) $subject ) : '';
+	}
+
+	/**
+	 * Map documented Telegram Gateway API error codes to failover types.
+	 *
+	 * @param string $code Error string returned by gatewayapi.telegram.org.
+	 * @return string
+	 */
+	private static function classify_gateway_error( $code ) {
+		$upper = strtoupper( (string) $code );
+		if ( in_array( $upper, array( 'ACCESS_TOKEN_INVALID', 'UNAUTHORIZED' ), true ) ) {
+			return 'auth';
+		}
+		if ( in_array( $upper, array( 'BALANCE_NOT_ENOUGH', 'PAYMENT_REQUIRED' ), true ) ) {
+			return 'account';
+		}
+		if ( in_array( $upper, array( 'PHONE_NUMBER_INVALID', 'PHONE_NUMBER_NOT_FOUND', 'PHONE_NUMBER_MISMATCH', 'RECIPIENT_INVALID' ), true ) ) {
+			return 'input';
+		}
+		if ( 0 === strpos( $upper, 'FLOOD_WAIT' ) ) {
+			return 'server';
+		}
+		return '';
+	}
+}
+
+
+// ---- Source: includes/gateways/class-ashna-gateway-whatsapp.php ----
+/**
+ * WhatsApp Cloud API OTP Gateway (Meta Authentication Templates)
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Gateway_Whatsapp extends Ashna_Abstract_Gateway {
+
+	public function get_id() {
+		return 'whatsapp';
+	}
+
+	public function get_title() {
+		return 'واتساپ (WhatsApp Cloud)';
+	}
+
+	public function get_channel() {
+		return 'whatsapp';
+	}
+
+	public function get_probe_url() {
+		return 'https://graph.facebook.com/';
+	}
+
+	public function send( $recipient, $code ) {
+		$token         = trim( (string) Ashna_Helper::get_option( 'whatsapp_access_token' ) );
+		$phone_num_id  = trim( (string) Ashna_Helper::get_option( 'whatsapp_phone_number_id' ) );
+		$api_version   = trim( (string) Ashna_Helper::get_option( 'whatsapp_api_version', 'v21.0' ) );
+		$template_name = trim( (string) Ashna_Helper::get_option( 'whatsapp_template_name', 'auth_otp' ) );
+		$lang_code     = trim( (string) Ashna_Helper::get_option( 'whatsapp_template_lang', 'en_US' ) );
+
+		if ( '' === $token || '' === $phone_num_id || '' === $template_name ) {
+			return new WP_Error( 'whatsapp_config', 'توکن دسترسی، شناسه شماره (Phone Number ID) یا نام قالب واتساپ تنظیم نشده است.' );
+		}
+
+		if ( ! preg_match( '/^v\d+\.\d+$/', $api_version ) ) {
+			$api_version = 'v21.0';
+		}
+		if ( '' === $lang_code ) {
+			$lang_code = 'en_US';
+		}
+
+		$components = array(
+			array(
+				'type'       => 'body',
+				'parameters' => array(
+					array(
+						'type' => 'text',
+						'text' => (string) $code,
+					),
+				),
+			),
+		);
+
+		if ( ! empty( Ashna_Helper::get_option( 'whatsapp_include_copy_btn', 1 ) ) ) {
+			$components[] = array(
+				'type'       => 'button',
+				'sub_type'   => 'url',
+				'index'      => '0',
+				'parameters' => array(
+					array(
+						'type' => 'text',
+						'text' => (string) $code,
+					),
+				),
+			);
+		}
+
+		$endpoint = sprintf( 'https://graph.facebook.com/%s/%s/messages', $api_version, rawurlencode( $phone_num_id ) );
+		$res      = $this->post_json(
+			$endpoint,
+			array(
+				'messaging_product' => 'whatsapp',
+				'recipient_type'    => 'individual',
+				'to'                => Ashna_Helper::to_international_phone( $recipient, false ),
+				'type'              => 'template',
+				'template'          => array(
+					'name'       => $template_name,
+					'language'   => array( 'code' => $lang_code ),
+					'components' => $components,
+				),
+			),
+			array(
+				'Authorization' => 'Bearer ' . $token,
+			)
+		);
+
+		if ( is_wp_error( $res ) ) {
+			return new WP_Error( 'whatsapp_http_error', 'خطای ارتباط با WhatsApp Cloud API: ' . $res->get_error_message() );
+		}
+
+		$http_code = (int) $res['code'];
+		$body      = is_array( $res['body'] ) ? $res['body'] : array();
+		if ( $http_code >= 200 && $http_code < 300 && ! empty( $body['messages'][0]['id'] ) ) {
+			return true;
+		}
+
+		$err       = 'خطا در ارسال پیام واتساپ (کد HTTP: ' . $http_code . ')';
+		$meta_code = isset( $body['error']['code'] ) ? (int) $body['error']['code'] : 0;
+		if ( ! empty( $body['error']['message'] ) ) {
+			$err = (string) $body['error']['message'];
+		}
+
+		$type = self::classify_meta_error( $meta_code );
+		if ( '' === $type ) {
+			$type = $this->classify_error_message( $err );
+		}
+
+		return $this->classified_error( 'whatsapp_api_error', $err, $http_code, $type );
+	}
+
+	/**
+	 * Map Meta Cloud API numeric error codes to Ashna failover types.
+	 *
+	 * @param int $code Graph API error code.
+	 * @return string
+	 */
+	private static function classify_meta_error( $code ) {
+		$map = array(
+			190    => 'auth',    // Invalid/expired OAuth token.
+			10     => 'auth',    // Permission denied.
+			200    => 'auth',    // Permission error.
+			130429 => 'server',  // Rate limit hit.
+			80007  => 'server',  // Business API rate limits.
+			131048 => 'server',  // Spam rate limit hit.
+			131030 => 'input',   // Recipient phone number not in allowed list / invalid.
+			131026 => 'input',   // Message undeliverable / no WhatsApp account.
+			131047 => 'api',     // Re-engagement / window issue.
+			132000 => 'account', // Template parameter count mismatch.
+			132001 => 'account', // Template does not exist / unapproved.
+		);
+		return isset( $map[ $code ] ) ? $map[ $code ] : '';
 	}
 }
 
@@ -5067,7 +7769,7 @@ class Ashna_Gateway_Email extends Ashna_Abstract_Gateway {
 		);
 
 		$heading   = Ashna_Helper::get_option( 'email_heading', 'کد یکبارمصرف ورود به حساب کاربری' );
-		$raw_body  = Ashna_Helper::get_option( 'email_body_text', 'برای ورود به حساب کاربری خود در {site_name}، کد تایید زیر را در فرم ورود وارد نمایید:' );
+		$raw_body  = Ashna_Helper::get_option( 'email_body_text', 'کد تایید برای ورود به حساب کاربری در {site_name} عبارت است از: {code}' );
 		$body_text = str_replace(
 			array( '{site_name}', '{code}', '{expiry}' ),
 			array( (string) $site_name, (string) $code, (string) $expiry_seconds ),
@@ -5188,13 +7890,17 @@ class Ashna_Gateway_Farazsms extends Ashna_Abstract_Gateway {
 			return new WP_Error( 'farazsms_http_error', 'خطای ارتباط با فراز اس‌ام‌اس: ' . $response->get_error_message() );
 		}
 
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( isset( $body['status'] ) && 'success' === $body['status'] ) {
+		$http_code = (int) wp_remote_retrieve_response_code( $response );
+		$body      = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ( 200 === $http_code || 201 === $http_code ) && isset( $body['status'] ) && 'success' === $body['status'] ) {
 			return true;
 		}
 
-		$err = isset( $body['message'] ) && is_string( $body['message'] ) ? $body['message'] : 'خطا در ارسال پیامک پترن فراز اس‌ام‌اس (کد HTTP: ' . (int) wp_remote_retrieve_response_code( $response ) . ')';
-		return new WP_Error( 'farazsms_api_error', $err );
+		$err  = isset( $body['message'] ) && is_string( $body['message'] ) && '' !== $body['message']
+			? $body['message']
+			: 'خطا در ارسال پیامک پترن فراز اس‌ام‌اس (کد HTTP: ' . $http_code . ')';
+		$type = in_array( $http_code, array( 200, 400, 422 ), true ) ? $this->classify_error_message( $err ) : '';
+		return $this->classified_error( 'farazsms_api_error', $err, $http_code, $type );
 	}
 }
 
@@ -5291,8 +7997,14 @@ class Ashna_Gateway_Ippanel extends Ashna_Abstract_Gateway {
 			return true;
 		}
 
-		$err = isset( $body['meta']['message'] ) ? $body['meta']['message'] : 'خطا در ارسال پیامک از طریق آی‌پی‌پنل (کد HTTP: ' . $http_code . ')';
-		return new WP_Error( 'ippanel_api_error', $err );
+		$err = 'خطا در ارسال پیامک از طریق آی‌پی‌پنل (کد HTTP: ' . $http_code . ')';
+		if ( isset( $body['meta']['message'] ) && is_string( $body['meta']['message'] ) && '' !== $body['meta']['message'] ) {
+			$err = $body['meta']['message'];
+		} elseif ( isset( $body['message'] ) && is_string( $body['message'] ) && '' !== $body['message'] ) {
+			$err = $body['message'];
+		}
+		$type = in_array( $http_code, array( 200, 400, 422 ), true ) ? $this->classify_error_message( $err ) : '';
+		return $this->classified_error( 'ippanel_api_error', $err, $http_code, $type );
 	}
 }
 
@@ -5470,6 +8182,37 @@ class Ashna_Gateway_Manager {
 	}
 
 	/**
+	 * Check whether an SMS gateway has its required credentials/template configured.
+	 *
+	 * @param string $gw_id Gateway ID.
+	 * @return bool
+	 */
+	public static function is_sms_gateway_configured( $gw_id ) {
+		$val = function ( $key ) {
+			return trim( (string) Ashna_Helper::get_option( $key, '' ) );
+		};
+
+		switch ( (string) $gw_id ) {
+			case 'sandbox':
+				return true;
+			case 'smsir':
+				return '' !== $val( 'smsir_api_key' ) && '' !== $val( 'smsir_template_id' );
+			case 'kavenegar':
+				return '' !== $val( 'kavenegar_api_key' ) && '' !== $val( 'kavenegar_template' );
+			case 'melipayamak':
+				return ( '' !== $val( 'melipayamak_api_key' ) || ( '' !== $val( 'melipayamak_username' ) && '' !== $val( 'melipayamak_password' ) ) ) && '' !== $val( 'melipayamak_body_id' );
+			case 'farazsms':
+				return '' !== $val( 'farazsms_api_key' ) && '' !== $val( 'farazsms_pattern_code' );
+			case 'ippanel':
+				return '' !== $val( 'ippanel_api_key' ) && '' !== $val( 'ippanel_pattern_code' );
+			case 'msgway':
+				return '' !== $val( 'msgway_api_key' ) && '' !== $val( 'msgway_sms_template_id' );
+			default:
+				return true;
+		}
+	}
+
+	/**
 	 * Get ordered list of configured backup SMS gateway instances (up to 3 priorities)
 	 *
 	 * @return array<int, Ashna_Gateway_Interface>
@@ -5478,13 +8221,19 @@ class Ashna_Gateway_Manager {
 		$gateways  = self::get_sms_gateways();
 		$active_id = Ashna_Helper::get_option( 'active_sms_gateway', 'sandbox' );
 
-		$b1 = Ashna_Helper::get_option( 'backup_sms_gateway_1', Ashna_Helper::get_option( 'backup_sms_gateway', 'none' ) );
+		$b1 = Ashna_Helper::get_option( 'backup_sms_gateway_1', 'none' );
+		if ( 'none' === $b1 || '' === $b1 ) {
+			$b1 = Ashna_Helper::get_option( 'backup_sms_gateway', 'none' );
+		}
 		$b2 = Ashna_Helper::get_option( 'backup_sms_gateway_2', 'none' );
 		$b3 = Ashna_Helper::get_option( 'backup_sms_gateway_3', 'none' );
 
 		$candidates = array( $b1, $b2, $b3 );
 		$backups    = array();
-		$seen       = array( $active_id => true );
+		$seen       = array(
+			$active_id => true,
+			'sandbox'  => true,
+		);
 
 		foreach ( $candidates as $gw_id ) {
 			if ( ! empty( $gw_id ) && 'none' !== $gw_id && empty( $seen[ $gw_id ] ) && isset( $gateways[ $gw_id ] ) ) {
@@ -5494,6 +8243,335 @@ class Ashna_Gateway_Manager {
 		}
 
 		return $backups;
+	}
+
+	/**
+	 * Registry of all supported messenger OTP gateway instances.
+	 *
+	 * @return array<string, Ashna_Gateway_Interface>
+	 */
+	public static function get_messenger_gateways() {
+		$gateways = array(
+			'bale'             => new Ashna_Gateway_Bale(),
+			'eitaa'            => new Ashna_Gateway_Eitaa(),
+			'rubika'           => new Ashna_Gateway_Rubika(),
+			'msgway_messenger' => new Ashna_Gateway_Msgway_Messenger(),
+			'telegram'         => new Ashna_Gateway_Telegram(),
+			'whatsapp'         => new Ashna_Gateway_Whatsapp(),
+		);
+		return apply_filters( 'ashna_otp_messenger_gateways', $gateways );
+	}
+
+	/**
+	 * Whether a messenger gateway is enabled and holds its required credentials.
+	 *
+	 * @param string $gw_id Gateway ID.
+	 * @return bool
+	 */
+	public static function is_messenger_gateway_configured( $gw_id ) {
+		$val = function ( $key ) {
+			return trim( (string) Ashna_Helper::get_option( $key, '' ) );
+		};
+
+		switch ( (string) $gw_id ) {
+			case 'bale':
+				return 'bot' === $val( 'bale_mode' )
+					? '' !== $val( 'bale_bot_token' )
+					: ( '' !== $val( 'bale_api_key' ) && '' !== $val( 'bale_bot_id' ) );
+			case 'eitaa':
+				if ( empty( Ashna_Helper::get_option( 'eitaa_enabled', 0 ) ) ) {
+					return false;
+				}
+				return 'bot' === $val( 'eitaa_mode' )
+					? '' !== $val( 'eitaa_bot_token' )
+					: ( '' !== $val( 'msgway_api_key' ) && (int) Ashna_Helper::get_option( 'eitaa_msgway_provider', 0 ) > 0 );
+			case 'rubika':
+				if ( empty( Ashna_Helper::get_option( 'rubika_enabled', 0 ) ) ) {
+					return false;
+				}
+				return 'bot' === $val( 'rubika_mode' )
+					? '' !== $val( 'rubika_bot_token' )
+					: ( '' !== $val( 'msgway_api_key' ) && (int) Ashna_Helper::get_option( 'rubika_msgway_provider', 0 ) > 0 );
+			case 'msgway_messenger':
+				return '' !== $val( 'msgway_api_key' ) && '' !== $val( 'msgway_messenger_template_id' );
+			case 'telegram':
+				if ( empty( Ashna_Helper::get_option( 'telegram_enabled', 0 ) ) ) {
+					return false;
+				}
+				return 'bot' === $val( 'telegram_mode' )
+					? '' !== $val( 'telegram_bot_token' )
+					: '' !== $val( 'telegram_gateway_token' );
+			case 'whatsapp':
+				if ( empty( Ashna_Helper::get_option( 'whatsapp_enabled', 0 ) ) ) {
+					return false;
+				}
+				return '' !== $val( 'whatsapp_access_token' ) && '' !== $val( 'whatsapp_phone_number_id' ) && '' !== $val( 'whatsapp_template_name' );
+			default:
+				return false;
+		}
+	}
+
+	/**
+	 * Build an ordered chain of configured messenger gateways based on user priority.
+	 *
+	 * @param string $scope 'all' (Iranian + Intl) | 'intl' (Telegram + WhatsApp).
+	 * @return array<int, Ashna_Gateway_Interface>
+	 */
+	public static function get_messenger_chain( $scope = 'all' ) {
+		$all_gateways = self::get_messenger_gateways();
+		$order_str    = Ashna_Helper::sanitize_messenger_priority_order( Ashna_Helper::get_option( 'messenger_priority_order', '' ) );
+		$order        = explode( ',', $order_str );
+		$allowed      = 'intl' === $scope ? array( 'telegram', 'whatsapp' ) : array_keys( $all_gateways );
+		$chain        = array();
+
+		foreach ( $order as $gw_id ) {
+			if ( ! in_array( $gw_id, $allowed, true ) || ! isset( $all_gateways[ $gw_id ] ) ) {
+				continue;
+			}
+			if ( self::is_messenger_gateway_configured( $gw_id ) ) {
+				$chain[] = $all_gateways[ $gw_id ];
+			}
+		}
+
+		if ( empty( $chain ) ) {
+			return 'intl' === $scope
+				? array( new Ashna_Gateway_Telegram(), new Ashna_Gateway_Whatsapp() )
+				: array( new Ashna_Gateway_Msgway_Messenger() );
+		}
+
+		return $chain;
+	}
+
+	/**
+	 * Get configured/ready messenger gateway slugs in user priority order.
+	 * Unlike get_messenger_chain(), never substitutes unconfigured placeholder gateways.
+	 *
+	 * @param string $scope 'all' | 'intl' | 'domestic'.
+	 * @return array<int, string>
+	 */
+	public static function get_ready_messenger_slugs( $scope = 'all' ) {
+		$order_str = Ashna_Helper::sanitize_messenger_priority_order( Ashna_Helper::get_option( 'messenger_priority_order', '' ) );
+		$order     = explode( ',', $order_str );
+
+		if ( 'intl' === $scope ) {
+			$allowed = array( 'telegram', 'whatsapp' );
+		} elseif ( 'domestic' === $scope ) {
+			$allowed = array( 'bale', 'eitaa', 'rubika', 'msgway_messenger' );
+		} else {
+			$allowed = Ashna_Helper::canonical_messenger_order();
+		}
+
+		$ready = array();
+		foreach ( $order as $gw_id ) {
+			if ( in_array( $gw_id, $allowed, true ) && self::is_messenger_gateway_configured( $gw_id ) ) {
+				$ready[] = $gw_id;
+			}
+		}
+		return $ready;
+	}
+
+	/**
+	 * Whether at least one messenger gateway in the given scope is configured & enabled.
+	 *
+	 * @param string $scope 'all' | 'intl' | 'domestic'.
+	 * @return bool
+	 */
+	public static function has_ready_messenger( $scope = 'all' ) {
+		return count( self::get_ready_messenger_slugs( $scope ) ) > 0;
+	}
+
+	/**
+	 * Determine Smart Routing action before/around OTP dispatch for foreign phones or SMS delivery issues.
+	 *
+	 * @param string $identifier Normalized phone or email.
+	 * @param string $type       'phone' | 'email' | 'invalid'.
+	 * @param array  $context    Optional { is_resend: bool, prefer_channel: ''|'messenger'|'email' }.
+	 * @return array{
+	 *     action: 'normal'|'route_channel'|'switch_form',
+	 *     forced_channel: string,
+	 *     target: string,
+	 *     reason: string,
+	 *     warning: string,
+	 *     fallback_target: string,
+	 *     health: array
+	 * }
+	 */
+	public static function resolve_smart_route( $identifier, $type, $context = array() ) {
+		$normal = array(
+			'action'          => 'normal',
+			'forced_channel'  => '',
+			'target'          => '',
+			'reason'          => 'normal',
+			'warning'         => '',
+			'fallback_target' => '',
+			'health'          => array(),
+		);
+
+		if ( ! Ashna_Helper::is_smart_routing_active() || 'phone' !== $type || '' === (string) $identifier ) {
+			return $normal;
+		}
+
+		$is_resend      = ! empty( $context['is_resend'] );
+		$prefer_channel = isset( $context['prefer_channel'] ) ? sanitize_key( (string) $context['prefer_channel'] ) : '';
+
+		// Branch A: Non-Iranian phone number (+E.164 outside +98 / 09...).
+		if ( Ashna_Helper::is_foreign_phone( $identifier ) ) {
+			$foreign_mode = (string) Ashna_Helper::get_option( 'smart_route_foreign_mode', 'auto_intl_then_email' );
+			if ( 'off' === $foreign_mode && '' === $prefer_channel ) {
+				return $normal;
+			}
+
+			$intl_ready = self::has_ready_messenger( 'intl' );
+
+			if ( 'switch_email' === $foreign_mode || 'email' === $prefer_channel ) {
+				return array_merge(
+					$normal,
+					array(
+						'action'  => 'switch_form',
+						'target'  => 'email',
+						'reason'  => 'foreign_phone',
+						'warning' => 'شماره غیرایرانی تشخیص داده شد؛ برای دریافت مطمئن کد تایید، با آدرس ایمیل خود ادامه دهید.',
+					)
+				);
+			}
+
+			if ( 'intl_messenger' === $foreign_mode || 'messenger' === $prefer_channel ) {
+				if ( $intl_ready ) {
+					return array_merge(
+						$normal,
+						array(
+							'action'         => 'route_channel',
+							'forced_channel' => 'intl',
+							'reason'         => 'foreign_phone',
+							'warning'        => 'شماره غیرایرانی تشخیص داده شد؛ کد تایید از طریق تلگرام یا واتساپ ارسال می‌شود.',
+						)
+					);
+				}
+				return $normal;
+			}
+
+			// Default ('auto_intl_then_email'): try Telegram/WhatsApp first if configured, otherwise switch to Email.
+			if ( $intl_ready && ! $is_resend ) {
+				return array_merge(
+					$normal,
+					array(
+						'action'          => 'route_channel',
+						'forced_channel'  => 'intl',
+						'reason'          => 'foreign_phone',
+						'warning'         => 'شماره غیرایرانی تشخیص داده شد؛ کد تایید از طریق تلگرام یا واتساپ ارسال می‌شود.',
+						'fallback_target' => 'email',
+					)
+				);
+			}
+
+			return array_merge(
+				$normal,
+				array(
+					'action'  => 'switch_form',
+					'target'  => 'email',
+					'reason'  => $intl_ready ? 'foreign_messenger_retry' : 'foreign_phone_no_intl',
+					'warning' => $intl_ready
+						? 'کد تایید روی پیام‌رسان تایید نشد؟ لطفاً برای دریافت آنی کد از آدرس ایمیل خود استفاده کنید.'
+						: 'شماره غیرایرانی تشخیص داده شد و پیام‌رسان بین‌المللی آماده نیست؛ لطفاً با ایمیل خود وارد شوید.',
+				)
+			);
+		}
+
+		// Branch B: Iranian phone number (09...) with previous SMS delivery failure or explicit alt request.
+		$fail_mode = (string) Ashna_Helper::get_option( 'smart_route_sms_fail_mode', 'messenger_then_email' );
+		if ( 'off' === $fail_mode && '' === $prefer_channel ) {
+			return $normal;
+		}
+
+		$hours  = max( 1, min( 168, absint( Ashna_Helper::get_option( 'smart_route_lookback_hours', 24 ) ) ) );
+		$health = Ashna_Logger::get_sms_delivery_health( $identifier, $hours );
+
+		$explicit_alt       = in_array( $prefer_channel, array( 'messenger', 'email' ), true );
+		$sms_channels       = array( 'sms', 'sms+bale' );
+		$resend_after_sms   = $is_resend && in_array( $health['last_channel'], $sms_channels, true ) && 'verified' !== $health['last_status'];
+		$already_messenger  = $is_resend && ! in_array( $health['last_channel'], array( '', 'sms', 'sms+bale', 'email', 'passkey', 'pending' ), true ) && 'verified' !== $health['last_status'];
+		$triggered          = $explicit_alt || ! empty( $health['has_issue'] ) || $resend_after_sms;
+
+		if ( ! $triggered ) {
+			return $normal;
+		}
+
+		if ( 'hard_fail' === $health['reason'] ) {
+			$warn_prefix = 'هشدار تحویل: ارسال پیامک قبلی به این شماره ناموفق بود';
+		} elseif ( 'unverified_streak' === $health['reason'] || $resend_after_sms ) {
+			$warn_prefix = 'هشدار تحویل: احتمالاً دریافت پیامک در خط شما محدود است (یا پیامک تبلیغاتی / لغو ۱۱ بسته است)';
+		} else {
+			$warn_prefix = 'مسیر جایگزین ارسال کد فعال شد';
+		}
+
+		$messenger_ready = self::has_ready_messenger( 'all' );
+
+		if ( 'email' === $prefer_channel || 'switch_email' === $fail_mode ) {
+			return array_merge(
+				$normal,
+				array(
+					'action'  => 'switch_form',
+					'target'  => 'email',
+					'reason'  => 'sms_delivery_failed',
+					'warning' => $warn_prefix . '؛ لطفاً با آدرس ایمیل خود ادامه دهید.',
+					'health'  => $health,
+				)
+			);
+		}
+
+		if ( 'messenger' === $prefer_channel || 'switch_messenger' === $fail_mode ) {
+			if ( $messenger_ready ) {
+				return array_merge(
+					$normal,
+					array(
+						'action'         => 'route_channel',
+						'forced_channel' => 'messenger',
+						'reason'         => 'sms_delivery_failed',
+						'warning'        => $warn_prefix . '؛ کد این بار از طریق پیام‌رسان ارسال می‌شود.',
+						'health'         => $health,
+					)
+				);
+			}
+			if ( 'messenger' === $prefer_channel ) {
+				return array_merge(
+					$normal,
+					array(
+						'action'  => 'switch_form',
+						'target'  => 'email',
+						'reason'  => 'sms_failure_no_messenger',
+						'warning' => $warn_prefix . '؛ پیام‌رسانی پیکربندی نشده است، لطفاً با ایمیل ادامه دهید.',
+						'health'  => $health,
+					)
+				);
+			}
+			return $normal;
+		}
+
+		// Default ('messenger_then_email'): try configured messengers first, escalate to Email if none or retry failed.
+		if ( $messenger_ready && ! $already_messenger ) {
+			return array_merge(
+				$normal,
+				array(
+					'action'          => 'route_channel',
+					'forced_channel'  => 'messenger',
+					'reason'          => 'sms_delivery_failed',
+					'warning'         => $warn_prefix . '؛ کد تایید این بار از طریق پیام‌رسان ارسال می‌شود.',
+					'fallback_target' => 'email',
+					'health'          => $health,
+				)
+			);
+		}
+
+		return array_merge(
+			$normal,
+			array(
+				'action'  => 'switch_form',
+				'target'  => 'email',
+				'reason'  => $already_messenger ? 'messenger_retry_to_email' : 'sms_failure_no_messenger',
+				'warning' => $warn_prefix . '؛ لطفاً برای دریافت آنی کد تایید، آدرس ایمیل خود را وارد کنید.',
+				'health'  => $health,
+			)
+		);
 	}
 
 	/**
@@ -5512,17 +8590,23 @@ class Ashna_Gateway_Manager {
 	 */
 	public static function has_fallback() {
 		$strategy = Ashna_Helper::get_option( 'mobile_delivery_channel', 'sms' );
-		if ( in_array( $strategy, array( 'bale_fallback_sms', 'sms_fallback_bale', 'both', 'messenger_fallback_sms' ), true ) ) {
+		if ( in_array( $strategy, array( 'bale_fallback_sms', 'sms_fallback_bale', 'both', 'messenger_fallback_sms', 'intl_fallback_sms' ), true ) ) {
 			return true;
 		}
-		return ! in_array( $strategy, array( 'bale', 'messenger' ), true ) && count( self::get_backup_sms_gateways() ) > 0;
+		if ( 'messenger' === $strategy ) {
+			return count( self::get_messenger_chain( 'all' ) ) > 1;
+		}
+		if ( 'intl' === $strategy ) {
+			return count( self::get_messenger_chain( 'intl' ) ) > 1;
+		}
+		return 'bale' !== $strategy && count( self::get_backup_sms_gateways() ) > 0;
 	}
 
 	/**
 	 * Delivery channel a gateway belongs to.
 	 *
 	 * @param Ashna_Gateway_Interface $gateway Gateway.
-	 * @return string sms | bale | messenger | email
+	 * @return string sms | bale | messenger | eitaa | rubika | telegram | whatsapp | email
 	 */
 	public static function channel_of( $gateway ) {
 		return method_exists( $gateway, 'get_channel' ) ? (string) $gateway->get_channel() : 'sms';
@@ -5534,23 +8618,32 @@ class Ashna_Gateway_Manager {
 	 * @return array<int, Ashna_Gateway_Interface>
 	 */
 	public static function probe_targets() {
-		$strategy = Ashna_Helper::get_option( 'mobile_delivery_channel', 'sms' );
-		$targets  = array();
-		if ( ! in_array( $strategy, array( 'bale', 'messenger' ), true ) ) {
+		$strategy  = Ashna_Helper::get_option( 'mobile_delivery_channel', 'sms' );
+		$active_id = self::get_active_sms_gateway()->get_id();
+		$targets   = array();
+		if ( ! in_array( $strategy, array( 'bale', 'messenger', 'intl' ), true ) ) {
 			$targets = self::get_sms_chain();
 		}
 		if ( in_array( $strategy, array( 'bale', 'bale_fallback_sms', 'sms_fallback_bale', 'both' ), true ) ) {
 			$targets[] = new Ashna_Gateway_Bale();
 		}
 		if ( in_array( $strategy, array( 'messenger', 'messenger_fallback_sms' ), true ) ) {
-			$targets[] = new Ashna_Gateway_Msgway_Messenger();
+			$targets = array_merge( $targets, self::get_messenger_chain( 'all' ) );
+		}
+		if ( in_array( $strategy, array( 'intl', 'intl_fallback_sms' ), true ) ) {
+			$targets = array_merge( $targets, self::get_messenger_chain( 'intl' ) );
 		}
 
 		$unique = array();
 		foreach ( $targets as $gateway ) {
-			if ( 'sandbox' !== $gateway->get_id() ) {
-				$unique[ $gateway->get_id() ] = $gateway;
+			$id = $gateway->get_id();
+			if ( 'sandbox' === $id ) {
+				continue;
 			}
+			if ( $id !== $active_id && 'sms' === self::channel_of( $gateway ) && ! self::is_sms_gateway_configured( $id ) ) {
+				continue;
+			}
+			$unique[ $id ] = $gateway;
 		}
 		return array_values( $unique );
 	}
@@ -5566,7 +8659,12 @@ class Ashna_Gateway_Manager {
 			return new Ashna_Gateway_Bale();
 		}
 		if ( in_array( $strategy, array( 'messenger', 'messenger_fallback_sms' ), true ) ) {
-			return new Ashna_Gateway_Msgway_Messenger();
+			$chain = self::get_messenger_chain( 'all' );
+			return $chain[0];
+		}
+		if ( in_array( $strategy, array( 'intl', 'intl_fallback_sms' ), true ) ) {
+			$chain = self::get_messenger_chain( 'intl' );
+			return $chain[0];
 		}
 		return self::get_active_sms_gateway();
 	}
@@ -5674,7 +8772,7 @@ class Ashna_Gateway_Manager {
 
 			$trace  = $gateway instanceof Ashna_Abstract_Gateway ? Ashna_Abstract_Gateway::get_trace() : null;
 			$type   = Ashna_Failover::classify( $result, $trace );
-			$opened = 'budget' !== $type && Ashna_Failover::record_failure( $id, $type, $result->get_error_message(), $ms );
+			$opened = ! $force && 'budget' !== $type && Ashna_Failover::record_failure( $id, $type, $result->get_error_message(), $ms );
 
 			$steps[] = array(
 				'id'      => $id,
@@ -5801,11 +8899,21 @@ class Ashna_Gateway_Manager {
 	 * @param string $forced_gateway_id Forced SMS gateway ID.
 	 * @return array{result: true|WP_Error, channel: string, gateway: string, message: string, steps: array}
 	 */
-	private static function deliver( $recipient, $code, $identifier_type, $forced_channel, $forced_gateway_id ) {
+	private static function deliver( $recipient, $code, $identifier_type, $forced_channel, $forced_gateway_id, $respect_circuit = false ) {
 		// Admin tests always reach the requested gateway, even while it is sidelined.
-		$force = '' !== (string) $forced_channel || '' !== (string) $forced_gateway_id;
+		// Live Smart Routing passes $respect_circuit = true so open circuit breakers stay skipped.
+		$force = ( ! $respect_circuit ) && ( '' !== (string) $forced_channel || '' !== (string) $forced_gateway_id );
 
-		if ( 'email' === $identifier_type || 'email' === $forced_channel ) {
+		if ( 'email' === $forced_channel || ( '' === (string) $forced_channel && 'email' === $identifier_type ) ) {
+			if ( 'email' !== $identifier_type ) {
+				return array(
+					'result'  => new WP_Error( 'ashna_test_recipient_mismatch', 'برای ارسال از طریق ایمیل، لطفاً یک آدرس ایمیل معتبر وارد کنید.' ),
+					'channel' => 'email',
+					'gateway' => 'email',
+					'message' => 'برای ارسال از طریق ایمیل، لطفاً یک آدرس ایمیل معتبر وارد کنید.',
+					'steps'   => array(),
+				);
+			}
 			$run = self::send_via_chain( array( new Ashna_Gateway_Email() ), $recipient, $code, true );
 			return array(
 				'result'  => $run['result'],
@@ -5813,6 +8921,16 @@ class Ashna_Gateway_Manager {
 				'gateway' => 'email',
 				'message' => is_wp_error( $run['result'] ) ? $run['result']->get_error_message() : 'ارسال موفق به ایمیل',
 				'steps'   => $run['steps'],
+			);
+		}
+
+		if ( 'email' === $identifier_type ) {
+			return array(
+				'result'  => new WP_Error( 'ashna_test_recipient_mismatch', 'برای کانال انتخاب‌شده، لطفاً شماره موبایل معتبر وارد کنید.' ),
+				'channel' => (string) $forced_channel,
+				'gateway' => '',
+				'message' => 'برای کانال انتخاب‌شده، لطفاً شماره موبایل معتبر وارد کنید.',
+				'steps'   => array(),
 			);
 		}
 
@@ -5827,8 +8945,7 @@ class Ashna_Gateway_Manager {
 			return self::deliver_both( $sms, $bale, $recipient, $code, $force );
 		}
 
-		$messenger = new Ashna_Gateway_Msgway_Messenger();
-
+		$messenger_gateways = self::get_messenger_gateways();
 		switch ( $strategy ) {
 			case 'bale':
 				$chain = array( $bale );
@@ -5840,10 +8957,22 @@ class Ashna_Gateway_Manager {
 				$chain = array_merge( $sms, array( $bale ) );
 				break;
 			case 'messenger':
-				$chain = array( $messenger );
+				$chain = self::get_messenger_chain( 'all' );
 				break;
 			case 'messenger_fallback_sms':
-				$chain = array_merge( array( $messenger ), $sms );
+				$chain = array_merge( self::get_messenger_chain( 'all' ), $sms );
+				break;
+			case 'intl':
+				$chain = self::get_messenger_chain( 'intl' );
+				break;
+			case 'intl_fallback_sms':
+				$chain = array_merge( self::get_messenger_chain( 'intl' ), $sms );
+				break;
+			case 'eitaa':
+			case 'rubika':
+			case 'telegram':
+			case 'whatsapp':
+				$chain = array( $messenger_gateways[ $strategy ] );
 				break;
 			case 'sms':
 			default:
@@ -5856,18 +8985,26 @@ class Ashna_Gateway_Manager {
 		$channel = self::channel_of( $gateway );
 		$first   = self::channel_of( $chain[0] );
 
+		$channel_names = array(
+			'bale'      => 'پیام‌رسان بله',
+			'eitaa'     => 'پیام‌رسان ایتا',
+			'rubika'    => 'پیام‌رسان روبیکا',
+			'telegram'  => 'تلگرام',
+			'whatsapp'  => 'واتساپ',
+			'messenger' => 'پیام‌رسان‌های ایرانی',
+		);
+
 		if ( is_wp_error( $run['result'] ) ) {
 			$message = $run['result']->get_error_message();
-		} elseif ( 'bale' === $channel ) {
-			$message = 'bale' === $first ? 'ارسال موفق از طریق پیام‌رسان بله' : 'ارسال از طریق بله پس از عدم موفقیت پیامک';
-		} elseif ( 'messenger' === $channel ) {
-			$message = 'ارسال موفق از طریق ' . $gateway->get_title();
+		} elseif ( isset( $channel_names[ $channel ] ) ) {
+			if ( 'bale' === $channel && 'bale' !== $first ) {
+				$message = 'ارسال از طریق بله پس از عدم موفقیت پیامک';
+			} else {
+				$message = 'ارسال موفق از طریق ' . $gateway->get_title();
+			}
 		} elseif ( 'sms' !== $first ) {
-			$message = sprintf(
-				'ارسال از طریق پیامک با %s، پس از عدم موفقیت %s',
-				$gateway->get_title(),
-				'bale' === $first ? 'بله' : 'پیام‌رسان‌های ایرانی'
-			);
+			$first_label = isset( $channel_names[ $first ] ) ? $channel_names[ $first ] : 'پیام‌رسان';
+			$message     = sprintf( 'ارسال از طریق پیامک با %s، پس از عدم موفقیت %s', $gateway->get_title(), $first_label );
 		} else {
 			$message = self::summarize( $run, $sms );
 		}
@@ -5951,17 +9088,20 @@ class Ashna_Gateway_Manager {
 	 * @param string $forced_channel    Optional forced channel ('sms', 'bale', 'email').
 	 * @param string $forced_gateway_id Optional forced SMS gateway ID for testing.
 	 * @param int    $reservation_id    Log row reserved by Ashna_Rate_Limiter::reserve() (0 = none, e.g. admin tests).
+	 * @param array  $options           Optional { respect_circuit: bool, smart_note: string }.
 	 * @return array|WP_Error { code, channel, gateway, log_id, response, elapsed_ms, trace }
 	 */
-	public static function dispatch_otp( $recipient, $identifier_type = 'phone', $forced_channel = '', $forced_gateway_id = '', $reservation_id = 0 ) {
-		$length   = absint( Ashna_Helper::get_option( 'otp_length', 5 ) );
-		$code     = Ashna_Helper::generate_otp_code( $length );
-		$otp_hash = wp_hash_password( $code );
+	public static function dispatch_otp( $recipient, $identifier_type = 'phone', $forced_channel = '', $forced_gateway_id = '', $reservation_id = 0, $options = array() ) {
+		$length          = absint( Ashna_Helper::get_option( 'otp_length', 5 ) );
+		$code            = Ashna_Helper::generate_otp_code( $length );
+		$otp_hash        = wp_hash_password( $code );
+		$respect_circuit = ! empty( $options['respect_circuit'] );
+		$smart_note      = isset( $options['smart_note'] ) ? trim( (string) $options['smart_note'] ) : '';
 
 		$started = microtime( true );
 		Ashna_Failover::begin();
 		try {
-			$outcome = self::deliver( $recipient, $code, $identifier_type, (string) $forced_channel, (string) $forced_gateway_id );
+			$outcome = self::deliver( $recipient, $code, $identifier_type, (string) $forced_channel, (string) $forced_gateway_id, $respect_circuit );
 		} finally {
 			Ashna_Failover::end();
 		}
@@ -5971,6 +9111,10 @@ class Ashna_Gateway_Manager {
 		$is_error     = is_wp_error( $send_result );
 		$response_msg = $is_error ? $send_result->get_error_message() : $outcome['message'];
 		$trace        = Ashna_Failover::describe( $outcome['steps'] );
+		$full_msg     = '' !== $trace ? $response_msg . ' | مسیر: ' . $trace : $response_msg;
+		if ( '' !== $smart_note ) {
+			$full_msg .= ' | مسیریابی هوشمند: ' . $smart_note;
+		}
 
 		$log_data = array(
 			'recipient'        => $recipient,
@@ -5980,7 +9124,7 @@ class Ashna_Gateway_Manager {
 			'otp_code'         => 'sandbox' === $outcome['gateway'] ? $code : str_repeat( '•', strlen( $code ) ),
 			'otp_hash'         => $otp_hash,
 			'status'           => $is_error ? 'failed' : 'sent',
-			'response_message' => '' !== $trace ? $response_msg . ' | مسیر: ' . $trace : $response_msg,
+			'response_message' => $full_msg,
 		);
 		if ( $reservation_id > 0 ) {
 			Ashna_Logger::complete( $reservation_id, $log_data );
@@ -6111,16 +9255,24 @@ class Ashna_Gateway_Melipayamak extends Ashna_Abstract_Gateway {
 			return new WP_Error( 'melipayamak_http_error', 'خطای ارتباط با ملی‌پیامک: ' . $response->get_error_message() );
 		}
 
-		$body   = json_decode( wp_remote_retrieve_body( $response ), true );
-		$rec_id = isset( $body['recId'] ) ? $body['recId'] : 0;
-		if ( is_numeric( $rec_id ) && (float) $rec_id > 0 ) {
+		$http_code = (int) wp_remote_retrieve_response_code( $response );
+		$body      = json_decode( wp_remote_retrieve_body( $response ), true );
+		$rec_id    = isset( $body['recId'] ) ? $body['recId'] : 0;
+		if ( ( 200 === $http_code || 201 === $http_code ) && is_numeric( $rec_id ) && (float) $rec_id > 0 ) {
 			return true;
 		}
 
-		$err = isset( $body['status'] ) && is_string( $body['status'] ) && '' !== $body['status']
+		$err  = isset( $body['status'] ) && is_string( $body['status'] ) && '' !== $body['status']
 			? $body['status']
-			: 'خطای وب‌سرویس ملی‌پیامک (کد HTTP: ' . (int) wp_remote_retrieve_response_code( $response ) . ')';
-		return new WP_Error( 'melipayamak_api_error', $err );
+			: 'خطای وب‌سرویس ملی‌پیامک (کد HTTP: ' . $http_code . ')';
+		$type = '';
+		if ( is_numeric( $rec_id ) && (float) $rec_id < 0 ) {
+			$type = self::legacy_error_type( (int) $rec_id );
+		}
+		if ( '' === $type && in_array( $http_code, array( 200, 400, 422 ), true ) ) {
+			$type = $this->classify_error_message( $err );
+		}
+		return $this->classified_error( 'melipayamak_api_error', $err, $http_code, $type );
 	}
 
 	/**
@@ -6156,13 +9308,45 @@ class Ashna_Gateway_Melipayamak extends Ashna_Abstract_Gateway {
 			return new WP_Error( 'melipayamak_http_error', 'خطای ارتباط با ملی‌پیامک: ' . $response->get_error_message() );
 		}
 
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( isset( $body['RetStatus'] ) && 1 === (int) $body['RetStatus'] ) {
+		$http_code = (int) wp_remote_retrieve_response_code( $response );
+		$body      = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ( 200 === $http_code || 201 === $http_code ) && isset( $body['RetStatus'] ) && 1 === (int) $body['RetStatus'] ) {
 			return true;
 		}
 
-		$error_msg = isset( $body['StrRetStatus'] ) ? $body['StrRetStatus'] : 'خطای وب‌سرویس ملی‌پیامک (کد: ' . ( isset( $body['Value'] ) ? $body['Value'] : 'نامشخص' ) . ')';
-		return new WP_Error( 'melipayamak_api_error', $error_msg );
+		$error_msg  = isset( $body['StrRetStatus'] ) && '' !== (string) $body['StrRetStatus']
+			? (string) $body['StrRetStatus']
+			: 'خطای وب‌سرویس ملی‌پیامک (کد: ' . ( isset( $body['Value'] ) ? $body['Value'] : 'نامشخص' ) . ')';
+		$ret_status = isset( $body['RetStatus'] ) && is_numeric( $body['RetStatus'] ) ? (int) $body['RetStatus'] : null;
+		$type       = null !== $ret_status ? self::legacy_error_type( $ret_status ) : '';
+		if ( '' === $type && in_array( $http_code, array( 200, 400, 422 ), true ) ) {
+			$type = $this->classify_error_message( $error_msg );
+		}
+		return $this->classified_error( 'melipayamak_api_error', $error_msg, $http_code, $type );
+	}
+
+	/**
+	 * Failover type for documented Melipayamak status / RetStatus codes.
+	 *
+	 * @param int $ret_status Returned status or negative recId code.
+	 * @return string
+	 */
+	private static function legacy_error_type( $ret_status ) {
+		$map = array(
+			0    => 'auth',    // Invalid username, password or API key.
+			-108 => 'auth',    // API key required.
+			-109 => 'auth',    // Allowed IP not configured.
+			-110 => 'auth',    // IP temporarily blocked.
+			2    => 'account', // Insufficient credit.
+			3    => 'account', // Invalid sender line.
+			4    => 'account', // Invalid or unapproved bodyId.
+			5    => 'account', // Template parameters mismatch.
+			7    => 'account', // Filtered keywords in template/args.
+			12   => 'account', // Incomplete user documents.
+			6    => 'server',  // System updating.
+			35   => 'input',   // Recipient number in blacklist.
+		);
+		return isset( $map[ $ret_status ] ) ? $map[ $ret_status ] : '';
 	}
 }
 
@@ -6298,15 +9482,51 @@ class Ashna_Gateway_Smsir extends Ashna_Abstract_Gateway {
 			return new WP_Error( 'smsir_http_error', 'خطای ارتباط با SMS.ir: ' . $response->get_error_message() );
 		}
 
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		$code_http = wp_remote_retrieve_response_code( $response );
+		$body      = json_decode( wp_remote_retrieve_body( $response ), true );
+		$code_http = (int) wp_remote_retrieve_response_code( $response );
 
 		if ( 200 === $code_http && isset( $body['status'] ) && 1 === (int) $body['status'] ) {
 			return true;
 		}
 
-		$error_msg = isset( $body['message'] ) ? $body['message'] : 'خطای نامشخص از وب‌سرویس SMS.ir (کد HTTP: ' . $code_http . ')';
-		return new WP_Error( 'smsir_api_error', $error_msg );
+		$error_msg = isset( $body['message'] ) && '' !== (string) $body['message']
+			? (string) $body['message']
+			: 'خطای نامشخص از وب‌سرویس SMS.ir (کد HTTP: ' . $code_http . ')';
+		$status    = isset( $body['status'] ) && is_numeric( $body['status'] ) ? (int) $body['status'] : 0;
+		$type      = $status > 0 ? self::error_type( $status ) : '';
+		if ( '' === $type && in_array( $code_http, array( 200, 400, 422 ), true ) ) {
+			$type = $this->classify_error_message( $error_msg );
+		}
+		return $this->classified_error( 'smsir_api_error', $error_msg, $code_http, $type );
+	}
+
+	/**
+	 * Failover type for documented SMS.ir status codes.
+	 *
+	 * @param int $status Value of response body status.
+	 * @return string
+	 */
+	private static function error_type( $status ) {
+		$map = array(
+			10  => 'auth',    // Invalid API key.
+			11  => 'auth',    // Inactive API key.
+			12  => 'account', // IP restricted.
+			13  => 'account', // Account disabled.
+			14  => 'account', // Account suspended.
+			15  => 'account', // Plan upgrade required.
+			16  => 'account', // Bad template parameter structure.
+			20  => 'server',  // Rate limit exceeded.
+			101 => 'account', // Invalid sender line.
+			102 => 'account', // Insufficient credit.
+			103 => 'account', // Empty text/parameters.
+			104 => 'input',   // Invalid mobile number.
+			105 => 'account', // Too many mobiles.
+			113 => 'account', // Template not found or inactive.
+			114 => 'account', // Parameter length exceeds limit.
+			115 => 'input',   // Mobile blacklisted.
+			116 => 'account', // Missing template parameter.
+		);
+		return isset( $map[ $status ] ) ? $map[ $status ] : '';
 	}
 }
 
@@ -6762,9 +9982,25 @@ final class Ashna_Failover {
 	 * Remove the probe schedule.
 	 */
 	public static function unschedule_probe() {
+		if ( ! function_exists( 'wp_next_scheduled' ) ) {
+			return;
+		}
 		$timestamp = wp_next_scheduled( self::PROBE_HOOK );
 		if ( $timestamp ) {
 			wp_unschedule_event( $timestamp, self::PROBE_HOOK );
+		}
+	}
+
+	/**
+	 * Sync the background probe WP-Cron schedule with the gateway_probe setting.
+	 *
+	 * @param bool|int $enabled Whether background health probing is enabled.
+	 */
+	public static function sync_probe_schedule( $enabled ) {
+		if ( ! empty( $enabled ) ) {
+			self::ensure_probe_scheduled();
+		} else {
+			self::unschedule_probe();
 		}
 	}
 
@@ -7032,6 +10268,1210 @@ final class Ashna_Failover {
 }
 
 
+// ---- Source: includes/services/class-ashna-migrator.php ----
+/**
+ * One-Click Migration Wizard Engine (Digits, MihanPanel & WordPress Users -> Ashna).
+ *
+ * Designed for large databases: cursor-paginated over wp_users.ID, collision-safe,
+ * staff-protected, dry-run inspectable, and cleanly reversible via per-user snapshots.
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Migrator {
+
+	const LAST_RUN_OPTION         = 'ashna_otp_migration_last_run';
+	const BANNER_DISMISSED_OPTION = 'ashna_otp_migration_banner_dismissed';
+	const DETECT_TRANSIENT        = 'ashna_migration_legacy_detect';
+	const SNAP_META_KEY           = '_ashna_migration_snap';
+	const MAX_SAMPLE_ROWS         = 50;
+	const MAX_META_MAPPINGS       = 8;
+
+	/** Default known Digits user meta keys. */
+	private static $digits_keys = array( 'digits_phone', 'digits_phone_no', 'digt_countrycode' );
+
+	/** Common MihanPanel / Iranian OTP user meta keys. */
+	private static $mihan_keys = array(
+		'mihanpanel_mobile',
+		'mihanpanel_phone',
+		'mwp_phone_number',
+		'mwp_mobile',
+		'mw_mobile',
+		'mobile_number',
+		'user_phone',
+		'phone_number',
+		'mobile',
+	);
+
+	/** Sensitive WordPress / WooCommerce / Ashna keys blocked as mapping targets. */
+	private static $blocked_target_keys = array(
+		'user_pass',
+		'user_activation_key',
+		'session_tokens',
+		'dismissed_wp_pointers',
+		'ashna_passkey_credentials',
+		'ashna_passkey_cred_index',
+		'_ashna_migration_snap',
+		'ashna_sso_phone_prompt_muted',
+	);
+
+	/**
+	 * Sanitize a WordPress usermeta key preserving case, underscores, and hyphens.
+	 *
+	 * @param string $key Raw meta key.
+	 * @return string
+	 */
+	public static function sanitize_meta_key_name( $key ) {
+		return substr( preg_replace( '/[^a-zA-Z0-9_\-]/', '', (string) $key ), 0, 128 );
+	}
+
+	/**
+	 * Prevent mapping extra metadata into WordPress security, capability, or session keys.
+	 *
+	 * @param string $key Target meta key.
+	 * @return bool
+	 */
+	public static function is_safe_target_meta_key( $key ) {
+		$key = self::sanitize_meta_key_name( $key );
+		if ( '' === $key ) {
+			return false;
+		}
+		$lower = strtolower( $key );
+		if ( in_array( $lower, self::$blocked_target_keys, true ) ) {
+			return false;
+		}
+		// Block wp_capabilities, wp_2_capabilities, *_user_level, and *_autosave keys.
+		if ( preg_match( '/(^|_)capabilities$|(^|_)user_level$|capabilities|session_tokens/i', $lower ) ) {
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Discover any custom mobile meta_key saved inside MihanPanel options (best-effort).
+	 *
+	 * @return string[]
+	 */
+	public static function discover_mihanpanel_option_keys() {
+		$found = array();
+		foreach ( array( 'mihanpanel_options', 'mwp_options', 'mwp_settings', 'mihan_panel_options' ) as $opt_name ) {
+			$opt = get_option( $opt_name, null );
+			if ( ! is_array( $opt ) ) {
+				continue;
+			}
+			foreach ( array( 'mobile_meta_key', 'phone_meta_key', 'mobile_field', 'phone_field', 'otp_meta_key' ) as $candidate ) {
+				if ( ! empty( $opt[ $candidate ] ) && is_string( $opt[ $candidate ] ) ) {
+					$k = self::sanitize_meta_key_name( $opt[ $candidate ] );
+					if ( '' !== $k && self::is_safe_target_meta_key( $k ) ) {
+						$found[] = $k;
+					}
+				}
+			}
+		}
+		return array_values( array_unique( array_merge( $found, self::$mihan_keys ) ) );
+	}
+
+	/**
+	 * Return candidate phone/extra usermeta keys present in wp_usermeta with user counts.
+	 *
+	 * @return array<int, array{meta_key:string, users_count:int}>
+	 */
+	public static function discover_custom_meta_keys() {
+		global $wpdb;
+
+		if ( ! isset( $wpdb->usermeta ) ) {
+			return array();
+		}
+
+		$excluded = array(
+			'ashna_phone',
+			'ashna_phone_verified',
+			'ashna_passkey_credentials',
+			'ashna_passkey_cred_index',
+			'_ashna_migration_snap',
+			'billing_phone',
+			'digits_phone',
+			'digits_phone_no',
+			'digt_countrycode',
+			'shipping_phone',
+		);
+
+		$patterns = array( '%phone%', '%mobile%', '%cell%', '%tel%', '%codemeli%', '%melli%', '%national%', '%birth%' );
+		$likes    = implode( ' OR ', array_fill( 0, count( $patterns ), 'meta_key LIKE %s' ) );
+		$not_in   = implode( ', ', array_fill( 0, count( $excluded ), '%s' ) );
+		$params   = array_merge( $patterns, $excluded );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT meta_key, COUNT(DISTINCT user_id) AS users_count
+				 FROM {$wpdb->usermeta}
+				 WHERE ({$likes}) AND meta_value <> '' AND meta_key NOT IN ({$not_in})
+				 GROUP BY meta_key
+				 ORDER BY users_count DESC
+				 LIMIT 25",
+				$params
+			),
+			ARRAY_A
+		);
+
+		$results = array();
+		foreach ( (array) $rows as $row ) {
+			$k = self::sanitize_meta_key_name( isset( $row['meta_key'] ) ? $row['meta_key'] : '' );
+			if ( '' === $k || ! self::is_safe_target_meta_key( $k ) ) {
+				continue;
+			}
+			$results[] = array(
+				'meta_key'    => $k,
+				'users_count' => isset( $row['users_count'] ) ? absint( $row['users_count'] ) : 0,
+			);
+		}
+		return $results;
+	}
+
+	/**
+	 * Extract and validate an Iranian phone from Digits meta rows for a single user.
+	 *
+	 * @param array<string, string> $meta Associative map of meta_key => meta_value.
+	 * @return array{status:string, phone:string, raw:string} status: ok|foreign|invalid|empty
+	 */
+	public static function extract_digits_phone( array $meta ) {
+		$digits_phone = isset( $meta['digits_phone'] ) ? trim( (string) $meta['digits_phone'] ) : '';
+		$phone_no     = isset( $meta['digits_phone_no'] ) ? trim( (string) $meta['digits_phone_no'] ) : '';
+		$country      = isset( $meta['digt_countrycode'] ) ? trim( (string) $meta['digt_countrycode'] ) : '';
+
+		if ( '' === $digits_phone && '' === $phone_no ) {
+			return array( 'status' => 'empty', 'phone' => '', 'raw' => '' );
+		}
+
+		// Explicitly guard non-Iranian country codes so +19125550100 isn't misread as 09125550100.
+		if ( '' !== $country ) {
+			$country_digits = preg_replace( '/[^0-9]/', '', Ashna_Helper::convert_digits( $country ) );
+			if ( '' !== $country_digits && ! in_array( $country_digits, array( '98', '0098' ), true ) ) {
+				return array(
+					'status' => 'foreign',
+					'phone'  => '',
+					'raw'    => $country . $phone_no,
+				);
+			}
+		}
+
+		// Try digits_phone first, then fallback to digt_countrycode + digits_phone_no.
+		$candidates = array();
+		if ( '' !== $digits_phone ) {
+			$candidates[] = $digits_phone;
+		}
+		if ( '' !== $phone_no ) {
+			$candidates[] = ( '' !== $country ? $country : '+98' ) . ltrim( $phone_no, '0' );
+			$candidates[] = $phone_no;
+		}
+
+		foreach ( $candidates as $raw ) {
+			$conv = trim( (string) Ashna_Helper::convert_digits( $raw ) );
+			// Reject explicit foreign international prefix (+other than +98).
+			if ( 0 === strpos( $conv, '+' ) && 0 !== strpos( $conv, '+98' ) && 0 !== strpos( $conv, '+0098' ) ) {
+				return array( 'status' => 'foreign', 'phone' => '', 'raw' => $raw );
+			}
+			$normalized = Ashna_Helper::normalize_phone( $conv );
+			if ( Ashna_Helper::is_valid_phone( $normalized ) ) {
+				return array( 'status' => 'ok', 'phone' => $normalized, 'raw' => $raw );
+			}
+		}
+
+		return array(
+			'status' => 'invalid',
+			'phone'  => '',
+			'raw'    => '' !== $digits_phone ? $digits_phone : $phone_no,
+		);
+	}
+
+	/**
+	 * Extract and validate an Iranian phone from an ordered list of user meta keys.
+	 *
+	 * @param array<string, string> $meta User meta map.
+	 * @param string[]              $keys Ordered candidate keys.
+	 * @return array{status:string, phone:string, raw:string, matched_key:string}
+	 */
+	public static function extract_phone_from_keys( array $meta, array $keys ) {
+		$first_non_empty_raw = '';
+		$first_non_empty_key = '';
+
+		foreach ( $keys as $key ) {
+			if ( ! isset( $meta[ $key ] ) ) {
+				continue;
+			}
+			$raw = trim( (string) $meta[ $key ] );
+			if ( '' === $raw ) {
+				continue;
+			}
+			if ( '' === $first_non_empty_raw ) {
+				$first_non_empty_raw = $raw;
+				$first_non_empty_key = $key;
+			}
+			$conv = trim( (string) Ashna_Helper::convert_digits( $raw ) );
+			if ( 0 === strpos( $conv, '+' ) && 0 !== strpos( $conv, '+98' ) && 0 !== strpos( $conv, '+0098' ) ) {
+				continue;
+			}
+			$normalized = Ashna_Helper::normalize_phone( $conv );
+			if ( Ashna_Helper::is_valid_phone( $normalized ) ) {
+				return array(
+					'status'      => 'ok',
+					'phone'       => $normalized,
+					'raw'         => $raw,
+					'matched_key' => $key,
+				);
+			}
+		}
+
+		if ( '' !== $first_non_empty_raw ) {
+			$conv_raw = trim( (string) Ashna_Helper::convert_digits( $first_non_empty_raw ) );
+			$is_intl  = ( 0 === strpos( $conv_raw, '+' ) && 0 !== strpos( $conv_raw, '+98' ) );
+			return array(
+				'status'      => $is_intl ? 'foreign' : 'invalid',
+				'phone'       => '',
+				'raw'         => $first_non_empty_raw,
+				'matched_key' => $first_non_empty_key,
+			);
+		}
+
+		return array( 'status' => 'empty', 'phone' => '', 'raw' => '', 'matched_key' => '' );
+	}
+
+	/**
+	 * Try extracting an Iranian phone directly from user_login (e.g. 0912..., 98912..., u_0912...).
+	 *
+	 * @param string $user_login WordPress user_login.
+	 * @return string Normalized phone or empty string.
+	 */
+	public static function extract_user_login_phone( $user_login ) {
+		$raw = trim( (string) $user_login );
+		if ( '' === $raw || false !== strpos( $raw, '@' ) ) {
+			return '';
+		}
+		$raw = preg_replace( '/^(?:u_|user_|usr_)/i', '', $raw );
+		$custom_prefix = sanitize_key( Ashna_Helper::get_option( 'username_prefix', '' ) );
+		if ( '' !== $custom_prefix && 0 === stripos( $raw, $custom_prefix ) ) {
+			$raw = substr( $raw, strlen( $custom_prefix ) );
+		}
+		if ( ! preg_match( '/^\+?[\d\x{06F0}-\x{06F9}\x{0660}-\x{0669}\s\-\(\)]+$/u', $raw ) ) {
+			return '';
+		}
+		$normalized = Ashna_Helper::normalize_phone( $raw );
+		return Ashna_Helper::is_valid_phone( $normalized ) ? $normalized : '';
+	}
+
+	/**
+	 * Resolve a candidate phone for one user according to ordered source rules.
+	 *
+	 * @param int                   $user_id            User ID.
+	 * @param string                $user_login         User login.
+	 * @param array<string, string> $meta               User meta map.
+	 * @param string[]              $sources            Ordered sources (digits, mihanpanel, custom, woocommerce, user_login).
+	 * @param string[]              $mihan_keys         MihanPanel keys to inspect.
+	 * @param string[]              $custom_phone_keys  Custom keys selected by admin.
+	 * @return array{status:string, phone:string, source:string, raw:string, is_unverified_source:bool}
+	 */
+	public static function resolve_user_candidate( $user_id, $user_login, array $meta, array $sources, array $mihan_keys, array $custom_phone_keys = array() ) {
+		$bad_hit = null;
+
+		foreach ( $sources as $src ) {
+			if ( 'digits' === $src ) {
+				$res = self::extract_digits_phone( $meta );
+				if ( 'ok' === $res['status'] ) {
+					return array(
+						'status'               => 'ok',
+						'phone'                => $res['phone'],
+						'source'               => 'digits',
+						'raw'                  => $res['raw'],
+						'is_unverified_source' => false,
+					);
+				}
+				if ( null === $bad_hit && ( 'foreign' === $res['status'] || 'invalid' === $res['status'] ) ) {
+					$bad_hit = array(
+						'status'               => $res['status'],
+						'phone'                => '',
+						'source'               => 'digits',
+						'raw'                  => $res['raw'],
+						'is_unverified_source' => false,
+					);
+				}
+			} elseif ( 'mihanpanel' === $src ) {
+				$keys = array_values( array_unique( array_merge( $custom_phone_keys, $mihan_keys ) ) );
+				$res  = self::extract_phone_from_keys( $meta, $keys );
+				if ( 'ok' === $res['status'] ) {
+					return array(
+						'status'               => 'ok',
+						'phone'                => $res['phone'],
+						'source'               => 'mihanpanel:' . $res['matched_key'],
+						'raw'                  => $res['raw'],
+						'is_unverified_source' => false,
+					);
+				}
+				if ( null === $bad_hit && ( 'foreign' === $res['status'] || 'invalid' === $res['status'] ) ) {
+					$bad_hit = array(
+						'status'               => $res['status'],
+						'phone'                => '',
+						'source'               => 'mihanpanel:' . $res['matched_key'],
+						'raw'                  => $res['raw'],
+						'is_unverified_source' => false,
+					);
+				}
+			} elseif ( 'custom' === $src && ! empty( $custom_phone_keys ) ) {
+				$res = self::extract_phone_from_keys( $meta, $custom_phone_keys );
+				if ( 'ok' === $res['status'] ) {
+					return array(
+						'status'               => 'ok',
+						'phone'                => $res['phone'],
+						'source'               => 'custom:' . $res['matched_key'],
+						'raw'                  => $res['raw'],
+						'is_unverified_source' => false,
+					);
+				}
+				if ( null === $bad_hit && ( 'foreign' === $res['status'] || 'invalid' === $res['status'] ) ) {
+					$bad_hit = array(
+						'status'               => $res['status'],
+						'phone'                => '',
+						'source'               => 'custom:' . $res['matched_key'],
+						'raw'                  => $res['raw'],
+						'is_unverified_source' => false,
+					);
+				}
+			} elseif ( 'woocommerce' === $src ) {
+				$res = self::extract_phone_from_keys( $meta, array( 'billing_phone' ) );
+				if ( 'ok' === $res['status'] ) {
+					return array(
+						'status'               => 'ok',
+						'phone'                => $res['phone'],
+						'source'               => 'woocommerce',
+						'raw'                  => $res['raw'],
+						'is_unverified_source' => true,
+					);
+				}
+				if ( null === $bad_hit && ( 'foreign' === $res['status'] || 'invalid' === $res['status'] ) ) {
+					$bad_hit = array(
+						'status'               => $res['status'],
+						'phone'                => '',
+						'source'               => 'woocommerce',
+						'raw'                  => $res['raw'],
+						'is_unverified_source' => true,
+					);
+				}
+			} elseif ( 'user_login' === $src ) {
+				$phone = self::extract_user_login_phone( $user_login );
+				if ( '' !== $phone ) {
+					return array(
+						'status'               => 'ok',
+						'phone'                => $phone,
+						'source'               => 'user_login',
+						'raw'                  => $user_login,
+						'is_unverified_source' => true,
+					);
+				}
+			}
+		}
+
+		if ( null !== $bad_hit ) {
+			return $bad_hit;
+		}
+
+		return array(
+			'status'               => 'empty',
+			'phone'                => '',
+			'source'               => '',
+			'raw'                  => '',
+			'is_unverified_source' => false,
+		);
+	}
+
+	/**
+	 * Count distinct users having any non-empty meta value among a list of keys.
+	 *
+	 * @param string[] $keys Meta keys.
+	 * @return int
+	 */
+	private static function count_users_with_meta_keys( array $keys ) {
+		global $wpdb;
+
+		if ( empty( $keys ) || ! isset( $wpdb->usermeta ) ) {
+			return 0;
+		}
+		$holders = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT user_id) FROM {$wpdb->usermeta} WHERE meta_key IN ({$holders}) AND meta_value <> ''",
+				$keys
+			)
+		);
+	}
+
+	/**
+	 * Read-Only Dry-Run environment scan for the Migration Wizard Step 1.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function scan_environment() {
+		global $wpdb;
+
+		$mihan_keys  = self::discover_mihanpanel_option_keys();
+		$custom_keys = self::discover_custom_meta_keys();
+
+		$total_users = isset( $wpdb->users )
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			? (int) $wpdb->get_var( "SELECT COUNT(ID) FROM {$wpdb->users}" )
+			: 0;
+
+		$ashna_count   = self::count_users_with_meta_keys( array( 'ashna_phone' ) );
+		$digits_count  = self::count_users_with_meta_keys( array( 'digits_phone', 'digits_phone_no' ) );
+		$mihan_count   = self::count_users_with_meta_keys( $mihan_keys );
+		$billing_count = self::count_users_with_meta_keys( array( 'billing_phone' ) );
+
+		$digits_active = class_exists( 'Digits' ) || defined( 'DIGITS_VERSION' );
+		$mihan_active  = class_exists( 'MihanPanel' ) || defined( 'MWP_VERSION' ) || defined( 'MIHANPANEL_VERSION' );
+
+		// Sample up to 8 users who have Digits / MihanPanel / billing_phone for dry-run preview.
+		$preview_rows  = array();
+		$all_scan_keys = array_values( array_unique( array_merge( self::$digits_keys, $mihan_keys, array( 'billing_phone', 'ashna_phone' ) ) ) );
+		if ( $total_users > 0 && isset( $wpdb->users ) && isset( $wpdb->usermeta ) ) {
+			$priority_keys = array_values( array_unique( array_merge( array( 'digits_phone', 'digits_phone_no' ), $mihan_keys, array( 'billing_phone' ) ) ) );
+			$p_holders     = implode( ', ', array_fill( 0, count( $priority_keys ), '%s' ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			$sample_users = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT u.ID, u.user_login
+					 FROM {$wpdb->users} u
+					 INNER JOIN {$wpdb->usermeta} um ON um.user_id = u.ID
+					 WHERE um.meta_key IN ({$p_holders}) AND um.meta_value <> ''
+					 GROUP BY u.ID
+					 ORDER BY u.ID ASC
+					 LIMIT 8",
+					$priority_keys
+				),
+				ARRAY_A
+			);
+
+			if ( ! empty( $sample_users ) ) {
+				$sample_ids = array_map( 'absint', wp_list_pluck( $sample_users, 'ID' ) );
+				$id_holders = implode( ', ', array_fill( 0, count( $sample_ids ), '%d' ) );
+				$k_holders  = implode( ', ', array_fill( 0, count( $all_scan_keys ), '%s' ) );
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+				$meta_rows = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT user_id, meta_key, meta_value FROM {$wpdb->usermeta} WHERE user_id IN ({$id_holders}) AND meta_key IN ({$k_holders})",
+						array_merge( $sample_ids, $all_scan_keys )
+					),
+					ARRAY_A
+				);
+
+				$meta_by_user = array();
+				foreach ( (array) $meta_rows as $mr ) {
+					$uid = absint( $mr['user_id'] );
+					if ( ! isset( $meta_by_user[ $uid ] ) ) {
+						$meta_by_user[ $uid ] = array();
+					}
+					$meta_by_user[ $uid ][ (string) $mr['meta_key'] ] = (string) $mr['meta_value'];
+				}
+
+				foreach ( $sample_users as $su ) {
+					$uid    = absint( $su['ID'] );
+					$u_meta = isset( $meta_by_user[ $uid ] ) ? $meta_by_user[ $uid ] : array();
+					$cand   = self::resolve_user_candidate( $uid, (string) $su['user_login'], $u_meta, array( 'digits', 'mihanpanel', 'woocommerce' ), $mihan_keys );
+					$has_ap = ! empty( $u_meta['ashna_phone'] ) && Ashna_Helper::is_valid_phone( $u_meta['ashna_phone'] );
+
+					$preview_rows[] = array(
+						'user_id'      => $uid,
+						'user_login'   => (string) $su['user_login'],
+						'source'       => $cand['source'],
+						'raw_masked'   => '' !== $cand['raw'] ? Ashna_Helper::mask_identifier( $cand['raw'] ) : '—',
+						'mapped_phone' => '' !== $cand['phone'] ? Ashna_Helper::mask_identifier( $cand['phone'] ) : '—',
+						'status'       => $has_ap ? 'already_in_ashna' : $cand['status'],
+					);
+				}
+			}
+		}
+
+		$last_run = get_option( self::LAST_RUN_OPTION, null );
+		$last_run = is_array( $last_run ) ? $last_run : null;
+
+		$legacy_detected = ( $digits_count > 0 || $mihan_count > 0 || $digits_active || $mihan_active );
+		set_transient(
+			self::DETECT_TRANSIENT,
+			array(
+				'has_legacy'    => $legacy_detected,
+				'digits_count'  => $digits_count,
+				'mihan_count'   => $mihan_count,
+				'billing_count' => $billing_count,
+				'ashna_count'   => $ashna_count,
+				'total_users'   => $total_users,
+				'checked_at'    => time(),
+			),
+			12 * HOUR_IN_SECONDS
+		);
+
+		return array(
+			'total_users'     => $total_users,
+			'ashna_count'     => $ashna_count,
+			'digits_count'    => $digits_count,
+			'mihan_count'     => $mihan_count,
+			'billing_count'   => $billing_count,
+			'digits_active'   => $digits_active,
+			'mihan_active'    => $mihan_active,
+			'mihan_keys'      => $mihan_keys,
+			'custom_keys'     => $custom_keys,
+			'preview_rows'    => $preview_rows,
+			'last_run'        => $last_run,
+			'legacy_detected' => $legacy_detected,
+		);
+	}
+
+	/**
+	 * Lightweight dashboard callout state for first-time onboarding & legacy site detection.
+	 *
+	 * @return array{show:bool, has_legacy:bool, legacy_count:int, headline:string, description:string}
+	 */
+	public static function get_dashboard_callout_context() {
+		$hidden_resp = array(
+			'show'         => false,
+			'has_legacy'   => false,
+			'legacy_count' => 0,
+			'headline'     => '',
+			'description'  => '',
+		);
+
+		if ( '1' === (string) get_option( self::BANNER_DISMISSED_OPTION, '0' ) ) {
+			return $hidden_resp;
+		}
+
+		$last_run = get_option( self::LAST_RUN_OPTION, null );
+		if ( is_array( $last_run ) && ! empty( $last_run['completed'] ) && empty( $last_run['rolled_back'] ) ) {
+			return $hidden_resp;
+		}
+
+		$cached = get_transient( self::DETECT_TRANSIENT );
+		if ( ! is_array( $cached ) ) {
+			$mihan_keys    = self::discover_mihanpanel_option_keys();
+			$digits_count  = self::count_users_with_meta_keys( array( 'digits_phone', 'digits_phone_no' ) );
+			$mihan_count   = self::count_users_with_meta_keys( $mihan_keys );
+			$billing_count = self::count_users_with_meta_keys( array( 'billing_phone' ) );
+			$has_legacy    = ( $digits_count > 0 || $mihan_count > 0 || class_exists( 'Digits' ) || class_exists( 'MihanPanel' ) );
+
+			$cached = array(
+				'has_legacy'    => $has_legacy,
+				'digits_count'  => $digits_count,
+				'mihan_count'   => $mihan_count,
+				'billing_count' => $billing_count,
+				'checked_at'    => time(),
+			);
+			set_transient( self::DETECT_TRANSIENT, $cached, 12 * HOUR_IN_SECONDS );
+		}
+
+		$has_legacy   = ! empty( $cached['has_legacy'] );
+		$digits_c     = isset( $cached['digits_count'] ) ? (int) $cached['digits_count'] : 0;
+		$mihan_c      = isset( $cached['mihan_count'] ) ? (int) $cached['mihan_count'] : 0;
+		$billing_c    = isset( $cached['billing_count'] ) ? (int) $cached['billing_count'] : 0;
+		$legacy_total = max( $digits_c, $mihan_c );
+
+		if ( $has_legacy && $legacy_total > 0 ) {
+			$headline    = sprintf( 'داده‌های کاربران قبلی (%s رکورد در Digits / MihanPanel) شناسایی شد', number_format_i18n( $legacy_total ) );
+			$description = 'با ویزارد مهاجرت یک‌کلیکی، شماره موبایل و متادیتای کاربران قدیمی را بدون نیاز به ثبت‌نام مجدد به آشنا منتقل کنید.';
+		} elseif ( $billing_c > 0 ) {
+			$headline    = 'مهاجرت یک‌کلیکی از Digits، MihanPanel و ووکامرس آماده است';
+			$description = sprintf( 'اگر قبلاً از Digits یا MihanPanel استفاده می‌کردید (یا %s شماره صورتحساب ووکامرس دارید)، با یک کلیک به آشنا منتقلشان کنید.', number_format_i18n( $billing_c ) );
+		} else {
+			$headline    = 'ویزارد مهاجرت یک‌کلیکی از Digits و MihanPanel';
+			$description = 'اگر پیش‌تر کاربران سایت با افزونه‌های Digits یا MihanPanel ثبت‌نام کرده‌اند، می‌توانید با یک کلیک شماره‌ها و متادیتای آن‌ها را به آشنا منتقل کنید.';
+		}
+
+		return array(
+			'show'         => true,
+			'has_legacy'   => $has_legacy,
+			'legacy_count' => $legacy_total,
+			'headline'     => $headline,
+			'description'  => $description,
+		);
+	}
+
+	/**
+	 * Permanently hide the dashboard onboarding migration callout banner.
+	 *
+	 * @return bool
+	 */
+	public static function dismiss_dashboard_banner() {
+		return (bool) update_option( self::BANNER_DISMISSED_OPTION, '1', false );
+	}
+
+	/**
+	 * Sanitize and normalize batch migration arguments.
+	 *
+	 * @param array<string, mixed> $raw Raw input array.
+	 * @return array<string, mixed>
+	 */
+	public static function sanitize_batch_args( array $raw ) {
+		$allowed_sources = array( 'digits', 'mihanpanel', 'custom', 'woocommerce', 'user_login' );
+		$sources         = array();
+		if ( ! empty( $raw['sources'] ) && is_array( $raw['sources'] ) ) {
+			foreach ( $raw['sources'] as $src ) {
+				$s = sanitize_key( (string) $src );
+				if ( in_array( $s, $allowed_sources, true ) && ! in_array( $s, $sources, true ) ) {
+					$sources[] = $s;
+				}
+			}
+		}
+		if ( empty( $sources ) ) {
+			$sources = array( 'digits', 'mihanpanel' );
+		}
+
+		$custom_phone_keys = array();
+		if ( ! empty( $raw['custom_phone_keys'] ) ) {
+			$raw_keys = is_array( $raw['custom_phone_keys'] )
+				? $raw['custom_phone_keys']
+				: preg_split( '/[\s,]+/', (string) $raw['custom_phone_keys'] );
+			foreach ( (array) $raw_keys as $rk ) {
+				$k = self::sanitize_meta_key_name( (string) $rk );
+				if ( '' !== $k && self::is_safe_target_meta_key( $k ) && ! in_array( $k, $custom_phone_keys, true ) ) {
+					$custom_phone_keys[] = $k;
+				}
+			}
+		}
+
+		$meta_mappings = array();
+		if ( ! empty( $raw['meta_mappings'] ) && is_array( $raw['meta_mappings'] ) ) {
+			foreach ( $raw['meta_mappings'] as $pair ) {
+				if ( ! is_array( $pair ) ) {
+					continue;
+				}
+				$src_key = self::sanitize_meta_key_name( isset( $pair['source'] ) ? $pair['source'] : '' );
+				$dst_key = self::sanitize_meta_key_name( isset( $pair['target'] ) ? $pair['target'] : '' );
+				if ( '' === $src_key || '' === $dst_key || $src_key === $dst_key ) {
+					continue;
+				}
+				if ( ! self::is_safe_target_meta_key( $dst_key ) ) {
+					continue;
+				}
+				$meta_mappings[] = array(
+					'source' => $src_key,
+					'target' => $dst_key,
+				);
+				if ( count( $meta_mappings ) >= self::MAX_META_MAPPINGS ) {
+					break;
+				}
+			}
+		}
+
+		$batch_size = isset( $raw['batch_size'] ) ? absint( $raw['batch_size'] ) : 100;
+		$batch_size = max( 20, min( 250, $batch_size ) );
+
+		$run_id = isset( $raw['run_id'] ) ? preg_replace( '/[^a-zA-Z0-9_\-]/', '', (string) $raw['run_id'] ) : '';
+		if ( '' === $run_id ) {
+			$run_id = 'mig_' . gmdate( 'YmdHis' ) . '_' . wp_generate_password( 6, false, false );
+		}
+
+		return array(
+			'run_id'                 => substr( $run_id, 0, 48 ),
+			'last_user_id'           => isset( $raw['last_user_id'] ) ? absint( $raw['last_user_id'] ) : 0,
+			'batch_size'             => $batch_size,
+			'sources'                => $sources,
+			'custom_phone_keys'      => array_slice( $custom_phone_keys, 0, 10 ),
+			'meta_mappings'          => $meta_mappings,
+			'sync_billing_phone'     => ! isset( $raw['sync_billing_phone'] ) || ! empty( $raw['sync_billing_phone'] ),
+			'mark_verified'          => ! isset( $raw['mark_verified'] ) || ! empty( $raw['mark_verified'] ),
+			'overwrite_existing'     => ! empty( $raw['overwrite_existing'] ),
+			'allow_staff_unverified' => ! empty( $raw['allow_staff_unverified'] ),
+			'cumulative'             => ! empty( $raw['cumulative'] ) && is_array( $raw['cumulative'] ) ? $raw['cumulative'] : array(),
+		);
+	}
+
+	/**
+	 * Load usermeta map [user_id][meta_key] => value for a slice of user IDs in one query.
+	 *
+	 * @param int[]    $user_ids Batch user IDs.
+	 * @param string[] $keys     Meta keys to retrieve.
+	 * @return array<int, array<string, string>>
+	 */
+	private static function load_users_meta_batch( array $user_ids, array $keys ) {
+		global $wpdb;
+
+		if ( empty( $user_ids ) || empty( $keys ) || ! isset( $wpdb->usermeta ) ) {
+			return array();
+		}
+
+		$id_holders = implode( ', ', array_fill( 0, count( $user_ids ), '%d' ) );
+		$k_holders  = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT user_id, meta_key, meta_value FROM {$wpdb->usermeta} WHERE user_id IN ({$id_holders}) AND meta_key IN ({$k_holders})",
+				array_merge( $user_ids, $keys )
+			),
+			ARRAY_A
+		);
+
+		$map = array();
+		foreach ( (array) $rows as $row ) {
+			$uid = absint( $row['user_id'] );
+			if ( ! isset( $map[ $uid ] ) ) {
+				$map[ $uid ] = array();
+			}
+			$map[ $uid ][ (string) $row['meta_key'] ] = (string) $row['meta_value'];
+		}
+		return $map;
+	}
+
+	/**
+	 * Find another user ID that already owns the same normalized ashna_phone.
+	 *
+	 * @param string $normalized_phone Normalized 09XXXXXXXXX phone.
+	 * @param int    $exclude_user_id  User being evaluated.
+	 * @return int Existing owner user ID, or 0 if unique.
+	 */
+	private static function find_other_phone_owner( $normalized_phone, $exclude_user_id ) {
+		global $wpdb;
+
+		if ( '' === $normalized_phone || ! isset( $wpdb->usermeta ) ) {
+			return 0;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$owner_id = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = 'ashna_phone' AND meta_value = %s AND user_id <> %d ORDER BY user_id ASC LIMIT 1",
+				$normalized_phone,
+				absint( $exclude_user_id )
+			)
+		);
+		return $owner_id > 0 ? $owner_id : 0;
+	}
+
+	/**
+	 * Copy configured extra metadata fields for one user and record prior state for rollback.
+	 *
+	 * @param int                   $user_id      User ID.
+	 * @param array<string, string> $user_meta    Prefetched meta map.
+	 * @param array<int, array>     $mappings     Sanitized mapping pairs.
+	 * @param bool                  $overwrite    Allow overwriting non-empty targets.
+	 * @return array<string, array{existed:bool, value:string}> Snapshot of modified target keys.
+	 */
+	private static function apply_extra_meta_mappings( $user_id, array $user_meta, array $mappings, $overwrite ) {
+		$snap = array();
+		foreach ( $mappings as $pair ) {
+			$src_key = $pair['source'];
+			$dst_key = $pair['target'];
+			$src_val = isset( $user_meta[ $src_key ] ) ? trim( (string) $user_meta[ $src_key ] ) : (string) get_user_meta( $user_id, $src_key, true );
+			$src_val = trim( $src_val );
+			if ( '' === $src_val ) {
+				continue;
+			}
+
+			$dst_exists = metadata_exists( 'user', $user_id, $dst_key );
+			$prev_val   = $dst_exists ? (string) get_user_meta( $user_id, $dst_key, true ) : '';
+			if ( ! $overwrite && '' !== trim( $prev_val ) ) {
+				continue;
+			}
+
+			$snap[ $dst_key ] = array(
+				'existed' => (bool) $dst_exists,
+				'value'   => $prev_val,
+			);
+			update_user_meta( $user_id, $dst_key, $src_val );
+		}
+		return $snap;
+	}
+
+	/**
+	 * Detect whether a user holds WordPress staff capabilities safely.
+	 *
+	 * @param int                   $user_id   User ID.
+	 * @param array<string, string> $user_meta Prefetched meta map containing wp_capabilities if present.
+	 * @return bool
+	 */
+	private static function user_is_staff( $user_id, array $user_meta ) {
+		$user = get_user_by( 'id', $user_id );
+		if ( $user ) {
+			return Ashna_Auth::is_staff_account( $user );
+		}
+		foreach ( $user_meta as $mk => $mv ) {
+			if ( false !== strpos( $mk, 'capabilities' ) && is_string( $mv ) ) {
+				if ( false !== stripos( $mv, 'administrator' ) || false !== stripos( $mv, 'shop_manager' ) || false !== stripos( $mv, 'editor' ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Execute one cursor-paginated batch of the migration wizard.
+	 *
+	 * @param array<string, mixed> $raw_args Batch parameters.
+	 * @return array<string, mixed>
+	 */
+	public static function run_batch( array $raw_args ) {
+		global $wpdb;
+
+		$t0         = microtime( true );
+		$args       = self::sanitize_batch_args( $raw_args );
+		$mihan_keys = self::discover_mihanpanel_option_keys();
+		$cap_key    = isset( $wpdb->prefix ) ? $wpdb->prefix . 'capabilities' : 'wp_capabilities';
+
+		$cum = array(
+			'scanned'          => isset( $args['cumulative']['scanned'] ) ? absint( $args['cumulative']['scanned'] ) : 0,
+			'migrated'         => isset( $args['cumulative']['migrated'] ) ? absint( $args['cumulative']['migrated'] ) : 0,
+			'skipped_existing' => isset( $args['cumulative']['skipped_existing'] ) ? absint( $args['cumulative']['skipped_existing'] ) : 0,
+			'skipped_empty'    => isset( $args['cumulative']['skipped_empty'] ) ? absint( $args['cumulative']['skipped_empty'] ) : 0,
+			'skipped_staff'    => isset( $args['cumulative']['skipped_staff'] ) ? absint( $args['cumulative']['skipped_staff'] ) : 0,
+			'conflicts'        => isset( $args['cumulative']['conflicts'] ) ? absint( $args['cumulative']['conflicts'] ) : 0,
+			'invalid'          => isset( $args['cumulative']['invalid'] ) ? absint( $args['cumulative']['invalid'] ) : 0,
+			'extra_mapped'     => isset( $args['cumulative']['extra_mapped'] ) ? absint( $args['cumulative']['extra_mapped'] ) : 0,
+		);
+
+		$users = isset( $wpdb->users )
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			? $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT ID, user_login FROM {$wpdb->users} WHERE ID > %d ORDER BY ID ASC LIMIT %d",
+					$args['last_user_id'],
+					$args['batch_size']
+				),
+				ARRAY_A
+			)
+			: array();
+
+		$conflict_samples = array();
+		$invalid_samples  = array();
+		$next_last_id     = $args['last_user_id'];
+		$batch_processed  = 0;
+
+		if ( ! empty( $users ) ) {
+			$user_ids = array_map( 'absint', wp_list_pluck( $users, 'ID' ) );
+			if ( function_exists( 'cache_users' ) ) {
+				cache_users( $user_ids );
+			}
+			if ( function_exists( 'update_meta_cache' ) ) {
+				update_meta_cache( 'user', $user_ids );
+			}
+
+			$fetch_keys = array_merge(
+				self::$digits_keys,
+				$mihan_keys,
+				$args['custom_phone_keys'],
+				array( 'ashna_phone', 'ashna_phone_verified', 'billing_phone', $cap_key )
+			);
+			foreach ( $args['meta_mappings'] as $mp ) {
+				$fetch_keys[] = $mp['source'];
+				$fetch_keys[] = $mp['target'];
+			}
+			$fetch_keys = array_values( array_unique( $fetch_keys ) );
+			$meta_map   = self::load_users_meta_batch( $user_ids, $fetch_keys );
+
+			$batch_seen_phones = array();
+			$digits_touched    = false;
+
+			foreach ( $users as $u ) {
+				$uid   = absint( $u['ID'] );
+				$login = (string) $u['user_login'];
+				$next_last_id = max( $next_last_id, $uid );
+				++$batch_processed;
+				++$cum['scanned'];
+
+				$u_meta       = isset( $meta_map[ $uid ] ) ? $meta_map[ $uid ] : array();
+				$existing_ap  = isset( $u_meta['ashna_phone'] ) ? trim( (string) $u_meta['ashna_phone'] ) : '';
+				$has_valid_ap = ( '' !== $existing_ap && Ashna_Helper::is_valid_phone( $existing_ap ) );
+
+				$extra_snap = array();
+				if ( ! empty( $args['meta_mappings'] ) ) {
+					$extra_snap = self::apply_extra_meta_mappings( $uid, $u_meta, $args['meta_mappings'], $args['overwrite_existing'] );
+					if ( ! empty( $extra_snap ) ) {
+						$cum['extra_mapped'] += count( $extra_snap );
+					}
+				}
+
+				if ( $has_valid_ap && ! $args['overwrite_existing'] ) {
+					++$cum['skipped_existing'];
+					if ( ! empty( $extra_snap ) ) {
+						update_user_meta(
+							$uid,
+							self::SNAP_META_KEY,
+							array(
+								'run_id'              => $args['run_id'],
+								'had_ashna_phone'     => true,
+								'prev_ashna_phone'    => $existing_ap,
+								'had_verified'        => metadata_exists( 'user', $uid, 'ashna_phone_verified' ),
+								'prev_verified'       => (string) get_user_meta( $uid, 'ashna_phone_verified', true ),
+								'prev_billing_exists' => metadata_exists( 'user', $uid, 'billing_phone' ),
+								'prev_billing_phone'  => (string) get_user_meta( $uid, 'billing_phone', true ),
+								'billing_written'     => false,
+								'extra_prev'          => $extra_snap,
+							)
+						);
+					}
+					continue;
+				}
+
+				$cand = self::resolve_user_candidate(
+					$uid,
+					$login,
+					$u_meta,
+					$args['sources'],
+					$mihan_keys,
+					$args['custom_phone_keys']
+				);
+
+				if ( 'empty' === $cand['status'] ) {
+					++$cum['skipped_empty'];
+					continue;
+				}
+
+				if ( 'ok' !== $cand['status'] ) {
+					++$cum['invalid'];
+					if ( count( $invalid_samples ) < self::MAX_SAMPLE_ROWS ) {
+						$invalid_samples[] = array(
+							'user_id'    => $uid,
+							'user_login' => $login,
+							'source'     => $cand['source'],
+							'raw_masked' => Ashna_Helper::mask_identifier( $cand['raw'] ),
+							'reason'     => 'foreign' === $cand['status'] ? 'شماره غیرایرانی (پیش‌شماره غیراز +98)' : 'فرمت شماره موبایل نامعتبر است',
+						);
+					}
+					continue;
+				}
+
+				if ( ! empty( $cand['is_unverified_source'] ) && ! $args['allow_staff_unverified'] && self::user_is_staff( $uid, $u_meta ) ) {
+					++$cum['skipped_staff'];
+					continue;
+				}
+
+				$phone    = $cand['phone'];
+				$owner_id = isset( $batch_seen_phones[ $phone ] ) ? $batch_seen_phones[ $phone ] : self::find_other_phone_owner( $phone, $uid );
+				if ( $owner_id > 0 && $owner_id !== $uid ) {
+					++$cum['conflicts'];
+					if ( count( $conflict_samples ) < self::MAX_SAMPLE_ROWS ) {
+						$conflict_samples[] = array(
+							'user_id'           => $uid,
+							'user_login'        => $login,
+							'existing_owner_id' => $owner_id,
+							'source'            => $cand['source'],
+							'masked_phone'      => Ashna_Helper::mask_identifier( $phone ),
+							'reason'            => sprintf( 'شماره از قبل به کاربر #%d متصل است', $owner_id ),
+						);
+					}
+					continue;
+				}
+
+				$had_ap      = metadata_exists( 'user', $uid, 'ashna_phone' );
+				$had_ver     = metadata_exists( 'user', $uid, 'ashna_phone_verified' );
+				$prev_ver    = $had_ver ? (string) get_user_meta( $uid, 'ashna_phone_verified', true ) : '';
+				$had_billing = metadata_exists( 'user', $uid, 'billing_phone' );
+				$prev_bill   = $had_billing ? (string) get_user_meta( $uid, 'billing_phone', true ) : '';
+				$write_bill  = ( ! empty( $args['sync_billing_phone'] ) && '' === trim( $prev_bill ) );
+
+				update_user_meta(
+					$uid,
+					self::SNAP_META_KEY,
+					array(
+						'run_id'              => $args['run_id'],
+						'source'              => $cand['source'],
+						'had_ashna_phone'     => (bool) $had_ap,
+						'prev_ashna_phone'    => $existing_ap,
+						'had_verified'        => (bool) $had_ver,
+						'prev_verified'       => $prev_ver,
+						'prev_billing_exists' => (bool) $had_billing,
+						'prev_billing_phone'  => $prev_bill,
+						'billing_written'     => (bool) $write_bill,
+						'extra_prev'          => $extra_snap,
+					)
+				);
+
+				update_user_meta( $uid, 'ashna_phone', $phone );
+				if ( ! empty( $args['mark_verified'] ) && ( ! $had_ver || $args['overwrite_existing'] ) ) {
+					update_user_meta( $uid, 'ashna_phone_verified', time() );
+				}
+				if ( $write_bill ) {
+					update_user_meta( $uid, 'billing_phone', $phone );
+				}
+				if ( 'digits' === $cand['source'] ) {
+					$digits_touched = true;
+				}
+
+				$batch_seen_phones[ $phone ] = $uid;
+				++$cum['migrated'];
+			}
+
+			if ( $digits_touched ) {
+				update_option( Ashna_Auth::DIGITS_META_OPTION, 'yes', true );
+			}
+		}
+
+		$done = ( $batch_processed < $args['batch_size'] );
+		if ( ! $done && isset( $wpdb->users ) ) {
+			// Peek whether any user ID strictly greater than next_last_id exists.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$remaining = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT 1 FROM {$wpdb->users} WHERE ID > %d LIMIT 1",
+					$next_last_id
+				)
+			);
+			$done = ( 0 === $remaining );
+		}
+
+		$total_users = isset( $wpdb->users )
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			? (int) $wpdb->get_var( "SELECT COUNT(ID) FROM {$wpdb->users}" )
+			: $cum['scanned'];
+
+		$run_summary = array(
+			'run_id'      => $args['run_id'],
+			'updated_at'  => time(),
+			'completed'   => $done,
+			'rolled_back' => false,
+			'sources'     => $args['sources'],
+			'stats'       => $cum,
+		);
+		update_option( self::LAST_RUN_OPTION, $run_summary, false );
+
+		if ( $done ) {
+			delete_transient( self::DETECT_TRANSIENT );
+		}
+
+		return array(
+			'run_id'             => $args['run_id'],
+			'done'               => $done,
+			'next_last_user_id'  => $next_last_id,
+			'processed_in_batch' => $batch_processed,
+			'total_users'        => max( $total_users, $cum['scanned'] ),
+			'stats'              => $cum,
+			'conflict_samples'   => $conflict_samples,
+			'invalid_samples'    => $invalid_samples,
+			'duration_ms'        => (int) round( ( microtime( true ) - $t0 ) * 1000 ),
+		);
+	}
+
+	/**
+	 * Safely roll back the last completed/partial migration run in cursor batches.
+	 *
+	 * @param string $run_id       Optional run_id filter; defaults to LAST_RUN_OPTION.
+	 * @param int    $last_user_id Cursor user_id (> last_user_id).
+	 * @param int    $batch_size   Rows per batch.
+	 * @return array<string, mixed>
+	 */
+	public static function rollback_batch( $run_id = '', $last_user_id = 0, $batch_size = 100 ) {
+		global $wpdb;
+
+		$last_run = get_option( self::LAST_RUN_OPTION, null );
+		$run_id   = preg_replace( '/[^a-zA-Z0-9_\-]/', '', (string) $run_id );
+		if ( '' === $run_id && is_array( $last_run ) && ! empty( $last_run['run_id'] ) ) {
+			$run_id = (string) $last_run['run_id'];
+		}
+
+		$batch_size   = max( 20, min( 250, absint( $batch_size ) ) );
+		$last_user_id = absint( $last_user_id );
+		$reverted     = 0;
+		$skipped      = 0;
+		$next_last_id = $last_user_id;
+
+		if ( isset( $wpdb->usermeta ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT user_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s AND user_id > %d ORDER BY user_id ASC LIMIT %d",
+					self::SNAP_META_KEY,
+					$last_user_id,
+					$batch_size
+				),
+				ARRAY_A
+			);
+
+			foreach ( (array) $rows as $row ) {
+				$uid          = absint( $row['user_id'] );
+				$next_last_id = max( $next_last_id, $uid );
+				$snap         = maybe_unserialize( $row['meta_value'] );
+
+				if ( ! is_array( $snap ) ) {
+					delete_user_meta( $uid, self::SNAP_META_KEY );
+					++$skipped;
+					continue;
+				}
+				if ( '' !== $run_id && ! empty( $snap['run_id'] ) && $run_id !== (string) $snap['run_id'] ) {
+					++$skipped;
+					continue;
+				}
+
+				if ( ! empty( $snap['had_ashna_phone'] ) ) {
+					update_user_meta( $uid, 'ashna_phone', isset( $snap['prev_ashna_phone'] ) ? (string) $snap['prev_ashna_phone'] : '' );
+				} else {
+					delete_user_meta( $uid, 'ashna_phone' );
+				}
+
+				if ( ! empty( $snap['had_verified'] ) ) {
+					update_user_meta( $uid, 'ashna_phone_verified', isset( $snap['prev_verified'] ) ? (string) $snap['prev_verified'] : '' );
+				} else {
+					delete_user_meta( $uid, 'ashna_phone_verified' );
+				}
+
+				if ( ! empty( $snap['billing_written'] ) ) {
+					if ( ! empty( $snap['prev_billing_exists'] ) ) {
+						update_user_meta( $uid, 'billing_phone', isset( $snap['prev_billing_phone'] ) ? (string) $snap['prev_billing_phone'] : '' );
+					} else {
+						delete_user_meta( $uid, 'billing_phone' );
+					}
+				}
+
+				if ( ! empty( $snap['extra_prev'] ) && is_array( $snap['extra_prev'] ) ) {
+					foreach ( $snap['extra_prev'] as $meta_k => $meta_state ) {
+						$safe_k = self::sanitize_meta_key_name( $meta_k );
+						if ( '' === $safe_k || ! self::is_safe_target_meta_key( $safe_k ) ) {
+							continue;
+						}
+						if ( ! empty( $meta_state['existed'] ) ) {
+							update_user_meta( $uid, $safe_k, isset( $meta_state['value'] ) ? (string) $meta_state['value'] : '' );
+						} else {
+							delete_user_meta( $uid, $safe_k );
+						}
+					}
+				}
+
+				delete_user_meta( $uid, self::SNAP_META_KEY );
+				++$reverted;
+			}
+		}
+
+		$done = ( ( $reverted + $skipped ) < $batch_size );
+		if ( ! $done && isset( $wpdb->usermeta ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$more = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT 1 FROM {$wpdb->usermeta} WHERE meta_key = %s AND user_id > %d LIMIT 1",
+					self::SNAP_META_KEY,
+					$next_last_id
+				)
+			);
+			$done = ( 0 === $more );
+		}
+
+		if ( $done ) {
+			if ( is_array( $last_run ) ) {
+				$last_run['rolled_back']    = true;
+				$last_run['rolled_back_at'] = time();
+				update_option( self::LAST_RUN_OPTION, $last_run, false );
+			}
+			delete_transient( self::DETECT_TRANSIENT );
+		}
+
+		return array(
+			'run_id'            => $run_id,
+			'done'              => $done,
+			'next_last_user_id' => $next_last_id,
+			'reverted'          => $reverted,
+			'skipped'           => $skipped,
+		);
+	}
+}
+
+
 // ---- Source: includes/services/class-ashna-auth.php ----
 /**
  * Authentication, Unified Login/Registration, Password Fallback & AJAX Handlers
@@ -7083,8 +11523,14 @@ class Ashna_Auth {
 		add_action( 'wp_ajax_nopriv_ashna_verify_otp', array( $this, 'ajax_verify_otp' ) );
 		add_action( 'wp_ajax_ashna_verify_otp', array( $this, 'ajax_verify_otp' ) );
 
+		add_action( 'wp_ajax_nopriv_ashna_complete_registration', array( $this, 'ajax_complete_registration' ) );
+		add_action( 'wp_ajax_ashna_complete_registration', array( $this, 'ajax_complete_registration' ) );
+
 		add_action( 'wp_ajax_nopriv_ashna_password_login', array( $this, 'ajax_password_login' ) );
 		add_action( 'wp_ajax_ashna_password_login', array( $this, 'ajax_password_login' ) );
+
+		add_action( 'wp_ajax_nopriv_ashna_refresh_captcha', array( $this, 'ajax_refresh_captcha' ) );
+		add_action( 'wp_ajax_ashna_refresh_captcha', array( $this, 'ajax_refresh_captcha' ) );
 	}
 
 	/**
@@ -7125,10 +11571,15 @@ class Ashna_Auth {
 		}
 
 		$raw_identifier = isset( $_POST['identifier'] ) ? sanitize_text_field( wp_unslash( $_POST['identifier'] ) ) : '';
-		$parsed         = Ashna_Helper::parse_identifier( $raw_identifier );
-		$type           = $parsed['type'];
-		$identifier     = $parsed['normalized'];
-		$ip             = Ashna_Helper::get_client_ip();
+		$is_resend      = ! empty( $_POST['is_resend'] );
+		$prefer_channel = isset( $_POST['prefer_channel'] ) ? sanitize_key( Ashna_Helper::as_string( wp_unslash( $_POST['prefer_channel'] ) ) ) : '';
+		if ( ! in_array( $prefer_channel, array( 'messenger', 'email' ), true ) ) {
+			$prefer_channel = '';
+		}
+		$parsed     = Ashna_Helper::parse_identifier( $raw_identifier );
+		$type       = $parsed['type'];
+		$identifier = $parsed['normalized'];
+		$ip         = Ashna_Helper::get_client_ip();
 
 		// Honeypot: a field people never see. Bots that fill every input get a normal-looking
 		// answer, but nothing is sent and nothing is stored.
@@ -7139,9 +11590,10 @@ class Ashna_Auth {
 					'message'       => 'کد تایید ارسال شد.',
 					'identifier'    => $identifier,
 					'masked'        => Ashna_Helper::mask_identifier( $identifier ),
-					'type'          => $type,
-					'channel'       => 'sms',
-					'cooldown'      => absint( Ashna_Helper::get_option( 'resend_cooldown', 60 ) ),
+					'type'            => $type,
+			'channel'         => 'sms',
+			'webotp_eligible' => ( 'phone' === $type && (bool) Ashna_Helper::get_option( 'enable_webotp', 1 ) ),
+			'cooldown'        => absint( Ashna_Helper::get_option( 'resend_cooldown', 60 ) ),
 					'expiry'        => absint( Ashna_Helper::get_option( 'otp_expiry', 120 ) ),
 					'otp_length'    => absint( Ashna_Helper::get_option( 'otp_length', 5 ) ),
 					'is_new_user'   => false,
@@ -7154,6 +11606,23 @@ class Ashna_Auth {
 		if ( empty( $raw_identifier ) ) {
 			$this->send_error( array( 'message' => 'لطفاً شماره موبایل یا ایمیل خود را وارد کنید.' ) );
 			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		// Stop blacklisted IPs/identifiers before triggering external captcha API calls.
+		$blacklist = Ashna_Security::check_blacklist( 'invalid' !== $type ? $identifier : '', $ip );
+		if ( is_wp_error( $blacklist ) ) {
+			Ashna_Rate_Limiter::record_block( $blacklist->get_error_code(), 'invalid' !== $type ? $identifier : '', $ip );
+			$this->send_error(
+				array(
+					'message' => $blacklist->get_error_message(),
+					'code'    => $blacklist->get_error_code(),
+				)
+			);
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		if ( ! $this->enforce_geo_access( 'otp', 'invalid' !== $type ? $identifier : '', $ip, $type ) ) {
+			return;
 		}
 
 		// Captcha: the configured one, or the math captcha while attack mode is on. A resend
@@ -7200,6 +11669,19 @@ class Ashna_Auth {
 			return; // wp_send_json() ends the request: never continue past a response.
 		}
 
+		$smart_route = Ashna_Gateway_Manager::resolve_smart_route(
+			$identifier,
+			$type,
+			array(
+				'is_resend'      => $is_resend,
+				'prefer_channel' => $prefer_channel,
+			)
+		);
+		if ( 'switch_form' === $smart_route['action'] ) {
+			$this->send_smart_switch_response( $smart_route, $identifier );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
 		$account = self::resolve_account( $identifier, $type );
 		if ( $account['error'] ) {
 			$this->send_error(
@@ -7233,7 +11715,64 @@ class Ashna_Auth {
 			return; // wp_send_json() ends the request: never continue past a response.
 		}
 
-		$dispatch = Ashna_Gateway_Manager::dispatch_otp( $identifier, $type, '', '', $reservation );
+		$forced_channel = ( 'route_channel' === $smart_route['action'] ) ? (string) $smart_route['forced_channel'] : '';
+		$dispatch_opts  = '' !== $forced_channel
+			? array( 'respect_circuit' => true, 'smart_note' => $smart_route['reason'] )
+			: array();
+
+		$dispatch = Ashna_Gateway_Manager::dispatch_otp( $identifier, $type, $forced_channel, '', $reservation, $dispatch_opts );
+
+		// Live failure rescue: if initial SMS or foreign messenger failed synchronously, try configured rescue channel or switch to Email.
+		if ( is_wp_error( $dispatch ) && 'phone' === $type && Ashna_Helper::is_smart_routing_active() ) {
+			$rescue = Ashna_Gateway_Manager::resolve_smart_route(
+				$identifier,
+				$type,
+				array( 'is_resend' => $is_resend )
+			);
+			if ( 'route_channel' === $rescue['action'] && '' !== $rescue['forced_channel'] && $rescue['forced_channel'] !== $forced_channel ) {
+				$rescue_res = Ashna_Rate_Limiter::reserve( $identifier, $ip );
+				if ( ! is_wp_error( $rescue_res ) ) {
+					$retry_dispatch = Ashna_Gateway_Manager::dispatch_otp(
+						$identifier,
+						$type,
+						$rescue['forced_channel'],
+						'',
+						$rescue_res,
+						array(
+							'respect_circuit' => true,
+							'smart_note'      => $rescue['reason'] . '_live_rescue',
+						)
+					);
+					if ( ! is_wp_error( $retry_dispatch ) ) {
+						$dispatch    = $retry_dispatch;
+						$smart_route = $rescue;
+					} else {
+						$rescue = Ashna_Gateway_Manager::resolve_smart_route(
+							$identifier,
+							$type,
+							array( 'is_resend' => true )
+						);
+					}
+				}
+			}
+
+			if ( is_wp_error( $dispatch ) && ( 'switch_form' === $rescue['action'] || 'email' === $smart_route['fallback_target'] ) ) {
+				if ( 'switch_form' !== $rescue['action'] ) {
+					$rescue['action'] = 'switch_form';
+					$rescue['target'] = 'email';
+					if ( 'sms_delivery_failed' === $smart_route['reason'] ) {
+						$rescue['warning'] = 'هشدار تحویل: ارسال پیامک و پیام‌رسان به این شماره ممکن نشد؛ لطفاً با آدرس ایمیل خود ادامه دهید.';
+					} elseif ( Ashna_Helper::is_foreign_phone( $identifier ) ) {
+						$rescue['warning'] = 'ارسال کد به پیام‌رسان بین‌المللی این شماره ممکن نشد؛ لطفاً با آدرس ایمیل خود وارد شوید.';
+					} else {
+						$rescue['warning'] = 'ارسال کد به شماره موبایل ممکن نشد؛ لطفاً با آدرس ایمیل خود ادامه دهید.';
+					}
+				}
+				$this->send_smart_switch_response( $rescue, $identifier );
+				return; // wp_send_json() ends the request: never continue past a response.
+			}
+		}
+
 		if ( is_wp_error( $dispatch ) ) {
 			// The provider's reason ("credit too low", "invalid API key", "check SMTP" ...) is kept in
 			// the logs; visitors get a plain message, administrators and debug mode see the detail.
@@ -7255,6 +11794,10 @@ class Ashna_Auth {
 		$channel_labels = array(
 			'sms'       => 'پیامک',
 			'bale'      => 'پیام‌رسان بله',
+			'eitaa'     => 'پیام‌رسان ایتا',
+			'rubika'    => 'پیام‌رسان روبیکا',
+			'telegram'  => 'تلگرام',
+			'whatsapp'  => 'واتساپ',
 			'sms+bale'  => 'پیامک و پیام‌رسان بله',
 			'email'     => 'ایمیل',
 			'messenger' => Ashna_Gateway_Msgway_Messenger::route_label(),
@@ -7264,20 +11807,42 @@ class Ashna_Auth {
 		$is_new_user   = empty( $existing_user );
 		$require_name  = $is_new_user ? Ashna_Helper::get_option( 'require_name_on_register', 'optional' ) : 'disabled';
 		$require_email = ( $is_new_user && 'phone' === $type ) ? Ashna_Helper::get_option( 'require_email_on_register', 'disabled' ) : 'disabled';
+		$is_foreign    = ! empty( $parsed['is_foreign'] );
+
+		$alt_messenger_scope = $is_foreign ? 'intl' : 'all';
+		$alt_messenger_ready = Ashna_Helper::is_smart_routing_active() && ( 'phone' === $type ) && false !== strpos( (string) $dispatch['channel'], 'sms' ) && Ashna_Gateway_Manager::has_ready_messenger( $alt_messenger_scope );
+		$alt_email_ready     = ( 'phone' === $type ) && Ashna_Helper::is_smart_routing_active();
+		$cooldown_info       = Ashna_Rate_Limiter::next_cooldown_info( $identifier, $ip );
 
 		$response_data = array(
 			'message'       => sprintf( 'کد تایید از طریق %s به %s ارسال شد.', $channel_label, Ashna_Helper::mask_identifier( $identifier ) ),
 			'identifier'    => $identifier,
 			'masked'        => Ashna_Helper::mask_identifier( $identifier ),
-			'type'          => $type,
-			'channel'       => $dispatch['channel'],
-			'cooldown'      => absint( Ashna_Helper::get_option( 'resend_cooldown', 60 ) ),
+			'type'            => $type,
+			'channel'         => $dispatch['channel'],
+			'is_foreign'      => $is_foreign,
+			'webotp_eligible' => ( 'phone' === $type && false !== strpos( (string) $dispatch['channel'], 'sms' ) && (bool) Ashna_Helper::get_option( 'enable_webotp', 1 ) ),
+			'cooldown'        => (int) $cooldown_info['cooldown'],
+			'cooldown_escalated' => ! empty( $cooldown_info['escalated'] ),
 			'expiry'        => absint( Ashna_Helper::get_option( 'otp_expiry', 120 ) ),
 			'otp_length'    => absint( Ashna_Helper::get_option( 'otp_length', 5 ) ),
 			'is_new_user'   => $is_new_user,
 			'require_name'  => $require_name,
 			'require_email' => $require_email,
+			'alt_channels'  => array(
+				'messenger' => $alt_messenger_ready,
+				'email'     => $alt_email_ready,
+			),
 		);
+
+		if ( 'route_channel' === $smart_route['action'] ) {
+			$response_data['smart_routed'] = array(
+				'reason'  => (string) $smart_route['reason'],
+				'channel' => (string) $dispatch['channel'],
+				'label'   => $channel_label,
+				'warning' => (string) $smart_route['warning'],
+			);
+		}
 
 		if ( 'sandbox' === $dispatch['gateway'] && Ashna_Helper::get_option( 'show_debug_code_in_toast', 0 ) ) {
 			$response_data['debug_code'] = $dispatch['code'];
@@ -7291,12 +11856,64 @@ class Ashna_Auth {
 	}
 
 	/**
+	 * Send structured JSON payload instructing the frontend form to smoothly switch mode (e.g. to Email).
+	 *
+	 * @param array  $smart_route Decision array from Ashna_Gateway_Manager::resolve_smart_route().
+	 * @param string $origin      Original phone identifier submitted.
+	 */
+	private function send_smart_switch_response( array $smart_route, $origin ) {
+		$this->send_success(
+			array(
+				'smart_switch' => array(
+					'target'       => isset( $smart_route['target'] ) ? (string) $smart_route['target'] : 'email',
+					'reason'       => isset( $smart_route['reason'] ) ? (string) $smart_route['reason'] : 'smart_route',
+					'message'      => isset( $smart_route['warning'] ) ? (string) $smart_route['warning'] : '',
+					'origin_phone' => (string) $origin,
+					'masked_phone' => Ashna_Helper::mask_identifier( (string) $origin ),
+				),
+				'new_captcha'  => self::next_math_captcha(),
+			)
+		);
+	}
+
+	/**
 	 * A fresh math captcha when it is in use (single-use tokens must be replaced after every request).
 	 *
 	 * @return array|null
 	 */
+	/**
+	 * A fresh local captcha (math or alphanumeric SVG) when in use (single-use tokens must be replaced after every request).
+	 *
+	 * @return array|null
+	 */
 	private static function next_math_captcha() {
-		return Ashna_Security::math_captcha_active() ? Ashna_Security::generate_math_captcha() : null;
+		return Ashna_Security::local_captcha_active() ? Ashna_Security::generate_local_captcha() : null;
+	}
+
+	/**
+	 * AJAX: generate a fresh local SVG/math captcha challenge when user clicks refresh.
+	 */
+	public function ajax_refresh_captcha() {
+		nocache_headers();
+		$captcha = Ashna_Security::local_captcha_active() ? Ashna_Security::generate_local_captcha() : null;
+		if ( ! $captcha ) {
+			$this->send_error( array( 'message' => 'کپچای داخلی فعال نیست.' ) );
+			return;
+		}
+		if ( ob_get_length() ) {
+			ob_clean();
+		}
+		wp_send_json_success( array( 'captcha' => $captcha ) );
+	}
+
+	/**
+	 * Build the transient key for a post-OTP registration completion token.
+	 *
+	 * @param string $token Raw token string.
+	 * @return string
+	 */
+	private static function reg_token_transient_key( $token ) {
+		return 'ashna_reg_pending_' . hash( 'sha256', (string) $token );
 	}
 
 	/**
@@ -7321,6 +11938,20 @@ class Ashna_Auth {
 		if ( 'invalid' === $type ) {
 			$this->send_error( array( 'message' => 'شناسه کاربری نامعتبر است.' ) );
 			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		$login_mode = Ashna_Helper::get_option( 'login_mode', 'phone_and_email' );
+		if ( 'phone_only' === $login_mode && 'phone' !== $type ) {
+			$this->send_error( array( 'message' => 'ورود فقط با شماره موبایل امکان‌پذیر است.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+		if ( 'email_only' === $login_mode && 'email' !== $type ) {
+			$this->send_error( array( 'message' => 'ورود فقط با آدرس ایمیل امکان‌پذیر است.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		if ( ! $this->enforce_geo_access( 'verify', $identifier, Ashna_Helper::get_client_ip(), $type ) ) {
+			return;
 		}
 
 		$account = self::resolve_account( $identifier, $type );
@@ -7356,14 +11987,35 @@ class Ashna_Auth {
 			$name_mode  = Ashna_Helper::get_option( 'require_name_on_register', 'optional' );
 			$email_mode = Ashna_Helper::get_option( 'require_email_on_register', 'disabled' );
 
+			if ( 'disabled' === $name_mode ) {
+				$registration['full_name'] = '';
+			}
+			if ( 'phone' !== $type || 'disabled' === $email_mode ) {
+				$registration['user_email'] = '';
+			}
+
+			$candidate_email = isset( $registration['user_email'] ) ? sanitize_email( (string) $registration['user_email'] ) : '';
+
 			if ( 'required' === $name_mode && empty( $registration['full_name'] ) ) {
 				$this->send_error( array( 'message' => 'لطفاً نام و نام خانوادگی خود را وارد کنید.' ) );
 				return; // wp_send_json() ends the request: never continue past a response.
 			}
 
-			if ( 'phone' === $type && 'required' === $email_mode && ( empty( $extra_email ) || ! is_email( $extra_email ) ) ) {
+			if ( 'phone' === $type && 'required' === $email_mode && ( '' === $candidate_email || ! is_email( $candidate_email ) ) ) {
 				$this->send_error( array( 'message' => 'لطفاً یک آدرس ایمیل معتبر وارد کنید.' ) );
 				return; // wp_send_json() ends the request: never continue past a response.
+			}
+
+			if ( 'phone' === $type && 'disabled' !== $email_mode && '' !== $candidate_email ) {
+				if ( ! is_email( $candidate_email ) ) {
+					$this->send_error( array( 'message' => 'فرمت آدرس ایمیل وارد شده معتبر نیست.' ) );
+					return; // wp_send_json() ends the request: never continue past a response.
+				}
+				if ( email_exists( $candidate_email ) ) {
+					$this->send_error( array( 'message' => 'این آدرس ایمیل قبلاً برای حساب دیگری ثبت شده است؛ لطفاً ایمیل دیگری وارد کنید یا با همان ایمیل وارد شوید.' ) );
+					return; // wp_send_json() ends the request: never continue past a response.
+				}
+				$registration['user_email'] = $candidate_email;
 			}
 		}
 
@@ -7401,6 +12053,45 @@ class Ashna_Auth {
 		}
 
 		if ( ! $user ) {
+			if ( class_exists( 'Ashna_Reg_Fields' ) && ! empty( Ashna_Reg_Fields::get_fields( true ) ) ) {
+				try {
+					$reg_token = bin2hex( random_bytes( 24 ) );
+				} catch ( Exception $e ) {
+					$reg_token = wp_generate_password( 48, false, false );
+				}
+
+				set_transient(
+					self::reg_token_transient_key( $reg_token ),
+					array(
+						'identifier'   => $identifier,
+						'type'         => $type,
+						'registration' => $registration,
+						'redirect_to'  => $redirect_to,
+						'context'      => $form_context,
+						'ip_hash'      => hash( 'sha256', (string) Ashna_Helper::get_client_ip() ),
+						'created_at'   => time(),
+					),
+					15 * MINUTE_IN_SECONDS
+				);
+
+				$state = Ashna_Session::client_state();
+				$this->send_success(
+					array(
+						'needs_reg_completion' => true,
+						'reg_token'            => $reg_token,
+						'title'                => (string) Ashna_Helper::get_option( 'reg_completion_title', 'تکمیل اطلاعات ثبت‌نام' ),
+						'subtitle'             => (string) Ashna_Helper::get_option( 'reg_completion_subtitle', 'برای ساخت حساب کاربری خود، مشخصات زیر را وارد کنید.' ),
+						'btn_text'             => (string) Ashna_Helper::get_option( 'reg_completion_btn_text', 'تکمیل ثبت‌نام و ورود' ),
+						'can_skip'             => ! Ashna_Reg_Fields::has_required_fields(),
+						'fields'               => Ashna_Reg_Fields::get_client_schema(),
+						'message'              => 'کد تایید شد! لطفاً اطلاعات زیر را برای تکمیل ثبت‌نام وارد کنید.',
+						'nonce'                => $state['nonce'],
+						'logged_in'            => $state['logged_in'],
+					)
+				);
+				return; // wp_send_json() ends the request: never continue past a response.
+			}
+
 			$user = self::register_user( $identifier, $type, $registration );
 			if ( is_wp_error( $user ) ) {
 				$this->send_error( array( 'message' => $user->get_error_message() ) );
@@ -7413,6 +12104,166 @@ class Ashna_Auth {
 			}
 		}
 
+		$this->finish_otp_auth( $user, $identifier, $type, $is_new_user, $redirect_to, $form_context );
+	}
+
+	/**
+	 * Handle AJAX Step 3: Validate Custom Registration Fields, Create User & Sign In
+	 */
+	public function ajax_complete_registration() {
+		if ( true !== Ashna_Session::verify_request() ) {
+			return;
+		}
+
+		$reg_token    = isset( $_POST['reg_token'] ) ? sanitize_text_field( Ashna_Helper::as_string( wp_unslash( $_POST['reg_token'] ) ) ) : '';
+		$redirect_to  = isset( $_POST['redirect_to'] ) ? esc_url_raw( Ashna_Helper::as_string( wp_unslash( $_POST['redirect_to'] ) ) ) : '';
+		$form_context = isset( $_POST['context'] ) ? sanitize_key( Ashna_Helper::as_string( wp_unslash( $_POST['context'] ) ) ) : '';
+
+		if ( '' === $reg_token || ! preg_match( '/^[A-Za-z0-9]{24,64}$/', $reg_token ) ) {
+			$this->send_error(
+				array(
+					'message' => 'نشست تکمیل ثبت‌نام نامعتبر یا منقضی شده است؛ لطفاً دوباره کد تایید دریافت کنید.',
+					'code'    => 'ashna_reg_token_expired',
+				)
+			);
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		$transient_key = self::reg_token_transient_key( $reg_token );
+		$pending       = get_transient( $transient_key );
+		if ( ! is_array( $pending ) || empty( $pending['identifier'] ) || empty( $pending['type'] ) ) {
+			$this->send_error(
+				array(
+					'message' => 'مهلت تکمیل ثبت‌نام به پایان رسیده است؛ لطفاً دوباره با کد تایید وارد شوید.',
+					'code'    => 'ashna_reg_token_expired',
+				)
+			);
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		$identifier   = (string) $pending['identifier'];
+		$type         = (string) $pending['type'];
+		if ( ! $this->enforce_geo_access( 'register', $identifier, Ashna_Helper::get_client_ip(), $type ) ) {
+			return;
+		}
+		$registration = isset( $pending['registration'] ) && is_array( $pending['registration'] ) ? $pending['registration'] : array();
+		if ( '' === $redirect_to && ! empty( $pending['redirect_to'] ) ) {
+			$redirect_to = esc_url_raw( (string) $pending['redirect_to'] );
+		}
+		if ( '' === $form_context && ! empty( $pending['context'] ) ) {
+			$form_context = sanitize_key( (string) $pending['context'] );
+		}
+
+		$account = self::resolve_account( $identifier, $type );
+		if ( $account['error'] ) {
+			delete_transient( $transient_key );
+			$this->send_error(
+				array(
+					'message' => $account['error']->get_error_message(),
+					'code'    => $account['error']->get_error_code(),
+				)
+			);
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+		if ( $account['user'] ) {
+			delete_transient( $transient_key );
+			$this->send_error(
+				array(
+					'message' => 'حساب کاربری برای این شناسه هم‌اکنون ایجاد شده است؛ لطفاً دوباره وارد شوید.',
+					'code'    => 'ashna_reg_token_expired',
+				)
+			);
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+		if ( ! Ashna_Helper::get_option( 'auto_register', 1 ) ) {
+			delete_transient( $transient_key );
+			$this->send_error( array( 'message' => 'ثبت‌نام خودکار غیرفعال است.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		$is_skip    = ! empty( $_POST['skip'] ) && '0' !== Ashna_Helper::as_string( wp_unslash( $_POST['skip'] ) );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Ashna_Reg_Fields::validate_submission() sanitizes every field.
+		$raw_fields = isset( $_POST['reg_fields'] ) && is_array( $_POST['reg_fields'] ) ? wp_unslash( $_POST['reg_fields'] ) : array();
+		$validated  = class_exists( 'Ashna_Reg_Fields' ) ? Ashna_Reg_Fields::validate_submission( $raw_fields, $is_skip, 0 ) : array();
+		if ( is_wp_error( $validated ) ) {
+			$this->send_error(
+				array(
+					'message' => $validated->get_error_message(),
+					'code'    => $validated->get_error_code(),
+					'field'   => (string) $validated->get_error_data(),
+				)
+			);
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		if ( ! empty( $registration['user_email'] ) && email_exists( (string) $registration['user_email'] ) ) {
+			delete_transient( $transient_key );
+			$this->send_error(
+				array(
+					'message' => 'این آدرس ایمیل قبلاً برای حساب دیگری ثبت شده است؛ لطفاً دوباره تلاش کنید.',
+					'code'    => 'ashna_reg_token_expired',
+				)
+			);
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		// Consume the registration token before account creation to prevent duplicate submissions.
+		delete_transient( $transient_key );
+
+		$registration['custom_fields'] = $validated;
+		$user                          = self::register_user( $identifier, $type, $registration );
+		if ( is_wp_error( $user ) ) {
+			$this->send_error( array( 'message' => $user->get_error_message() ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		$this->finish_otp_auth( $user, $identifier, $type, true, $redirect_to, $form_context );
+	}
+
+	/**
+	 * Enforce Geo access policy on an Ashna_Auth endpoint and emit JSON refusal when blocked.
+	 *
+	 * @param string $surface      Auth surface ('otp'|'verify'|'register'|'password').
+	 * @param string $recipient    Optional normalized phone/email/username.
+	 * @param string $ip           Optional client IP.
+	 * @param string $channel_type Optional identifier type ('phone'|'email'|'invalid').
+	 * @return bool True when request may proceed.
+	 */
+	private function enforce_geo_access( $surface, $recipient = '', $ip = '', $channel_type = '' ) {
+		if ( ! class_exists( 'Ashna_Security', false ) || ! method_exists( 'Ashna_Security', 'check_geo_access' ) ) {
+			return true;
+		}
+		$ip  = '' !== trim( (string) $ip ) ? $ip : Ashna_Helper::get_client_ip();
+		$geo = Ashna_Security::check_geo_access( $surface, $recipient, $ip, $channel_type );
+		if ( is_wp_error( $geo ) ) {
+			Ashna_Rate_Limiter::record_block( $geo->get_error_code(), $recipient, $ip );
+			$scope          = (string) Ashna_Helper::get_option( 'geo_block_scope', 'otp_only' );
+			$login_mode     = (string) Ashna_Helper::get_option( 'login_mode', 'phone_and_email' );
+			$email_fallback = 'otp' === $surface && 'email' !== $channel_type && 'otp_only' === $scope && 'phone_only' !== $login_mode && (bool) Ashna_Helper::get_option( 'geo_allow_email_otp', 0 );
+			$this->send_error(
+				array(
+					'message'        => $geo->get_error_message(),
+					'code'           => $geo->get_error_code(),
+					'block_scope'    => $scope,
+					'email_fallback' => $email_fallback,
+				)
+			);
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * Shared post-authentication sign-in and JSON response emitter for OTP flows.
+	 *
+	 * @param WP_User $user         Authenticated user.
+	 * @param string  $identifier   Normalized phone or email.
+	 * @param string  $type         'phone' or 'email'.
+	 * @param bool    $is_new_user  Whether account was just created.
+	 * @param string  $redirect_to  Requested redirect URL.
+	 * @param string  $form_context Form context slug.
+	 */
+	private function finish_otp_auth( $user, $identifier, $type, $is_new_user, $redirect_to, $form_context ) {
 		$logged_in = Ashna_Session::login(
 			$user,
 			array(
@@ -7481,8 +12332,9 @@ class Ashna_Auth {
 		 *
 		 * @param array   $payload Response data.
 		 * @param WP_User $user    Signed-in user.
+		 * @param array   $context Sign-in context { is_new_user, form }.
 		 */
-		return apply_filters( 'ashna_otp_login_response', $payload, $user );
+		return apply_filters( 'ashna_otp_login_response', $payload, $user, $context );
 	}
 
 	/**
@@ -7518,6 +12370,22 @@ class Ashna_Auth {
 
 		$parsed     = Ashna_Helper::parse_identifier( $raw_identifier );
 		$identifier = 'invalid' !== $parsed['type'] ? $parsed['normalized'] : $raw_identifier;
+
+		$blacklist = Ashna_Security::check_blacklist( $identifier );
+		if ( is_wp_error( $blacklist ) ) {
+			Ashna_Rate_Limiter::record_block( $blacklist->get_error_code(), $identifier, Ashna_Helper::get_client_ip() );
+			$this->send_error(
+				array(
+					'message' => $blacklist->get_error_message(),
+					'code'    => $blacklist->get_error_code(),
+				)
+			);
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		if ( ! $this->enforce_geo_access( 'password', $identifier, Ashna_Helper::get_client_ip() ) ) {
+			return;
+		}
 
 		$lockout = Ashna_Security::check_lockout( $identifier );
 		if ( is_wp_error( $lockout ) ) {
@@ -8151,6 +13019,10 @@ class Ashna_Auth {
 
 		update_user_meta( $user_id, 'ashna_registered_via_otp', 1 );
 
+		if ( ! empty( $extra['custom_fields'] ) && is_array( $extra['custom_fields'] ) && class_exists( 'Ashna_Reg_Fields' ) ) {
+			Ashna_Reg_Fields::save_user_fields( $user_id, $extra['custom_fields'], true );
+		}
+
 		if ( $woocommerce ) {
 			// Lets WooCommerce (new-account e-mail) and its extensions treat the account as a customer sign-up.
 			do_action( 'woocommerce_created_customer', $user_id, $userdata, true );
@@ -8226,6 +13098,20 @@ class Ashna_Frontend {
 	private static $inline_css_added = false;
 
 	/**
+	 * Whether an explicit modal button shortcode/widget was rendered on this request.
+	 *
+	 * @var bool
+	 */
+	private static $modal_required = false;
+
+	/**
+	 * Mark global login modal markup as required for the current page render.
+	 */
+	public static function require_modal() {
+		self::$modal_required = true;
+	}
+
+	/**
 	 * Get instance
 	 *
 	 * @return Ashna_Frontend
@@ -8293,7 +13179,7 @@ class Ashna_Frontend {
 			return;
 		}
 
-		$captcha_type = Ashna_Helper::get_option( 'captcha_type', 'none' );
+		$captcha_type = Ashna_Security::effective_captcha_type();
 		$site_key     = trim( (string) Ashna_Helper::get_option( 'captcha_site_key', '' ) );
 
 		if ( ! is_user_logged_in() ) {
@@ -8322,6 +13208,11 @@ class Ashna_Frontend {
 			$hint_ms = (int) ( Ashna_Failover::slot_for( Ashna_Gateway_Manager::first_mobile_gateway()->get_id() ) * 1000 ) + 300;
 		}
 
+		$is_wc_checkout      = function_exists( 'is_checkout' ) && is_checkout() && ! ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-received' ) );
+		$smart_active        = Ashna_Helper::is_smart_routing_active();
+		$intl_messenger_ok   = Ashna_Gateway_Manager::has_ready_messenger( 'intl' );
+		$all_messenger_ok    = Ashna_Gateway_Manager::has_ready_messenger( 'all' );
+
 		wp_localize_script(
 			'ashna-otp-frontend',
 			'ashnaOtpParams',
@@ -8331,21 +13222,43 @@ class Ashna_Frontend {
 				// Session freshness: pages may come from a cache or the back/forward cache.
 				'loggedIn'       => is_user_logged_in(),
 				'renderedAt'     => time(),
-				'otpLength'      => absint( Ashna_Helper::get_option( 'otp_length', 5 ) ),
-				'captchaType'    => $captcha_type,
-				'captchaSiteKey' => $site_key,
+				'otpLength'          => absint( Ashna_Helper::get_option( 'otp_length', 5 ) ),
+				'webOtpEnabled'      => (bool) Ashna_Helper::get_option( 'enable_webotp', 1 ),
+				'webOtpOriginHost'   => Ashna_Helper::get_webotp_origin_host(),
+				'allowInternational' => Ashna_Helper::should_recognize_foreign_phones(),
+				'smartRouting'       => array(
+					'enabled'            => $smart_active,
+					'loginMode'          => (string) Ashna_Helper::get_option( 'login_mode', 'phone_and_email' ),
+					'foreignMode'        => (string) Ashna_Helper::get_option( 'smart_route_foreign_mode', 'auto_intl_then_email' ),
+					'smsFailMode'        => (string) Ashna_Helper::get_option( 'smart_route_sms_fail_mode', 'messenger_then_email' ),
+					'intlMessengerReady' => $intl_messenger_ok,
+					'allMessengerReady'  => $all_messenger_ok,
+					'step2HelperSec'     => absint( Ashna_Helper::get_option( 'smart_route_step2_helper_sec', 25 ) ),
+				),
+				'captchaType'     => $captcha_type,
+				'captchaSiteKey'  => $site_key,
+				'isWcCheckout'    => $is_wc_checkout,
+				'wcInlineVerify'  => $is_wc_checkout ? (bool) Ashna_Helper::get_option( 'wc_checkout_inline_verify', 0 ) : false,
 				// Fast-failover UX: progressive status while the code is on its way.
-				'slowHintMs'     => 2500,
-				'failoverHintMs' => $hint_ms,
-				'sendTimeoutMs'  => (int) ( ( Ashna_Failover::total_budget() + 10 ) * 1000 ),
-				'hasFallback'    => $has_fallback,
-				'i18n'           => array(
-					'networkError'    => 'خطا در برقراری ارتباط با سرور. لطفاً اتصال اینترنت خود را بررسی کنید.',
-					'sending'         => 'در حال ارسال...',
-					'verifying'       => 'در حال بررسی...',
-					'slowSending'     => 'در حال ارسال کد… چند لحظه صبر کنید.',
-					'failoverSending' => 'مسیر اصلی دیر پاسخ داد؛ در حال ارسال از مسیر پشتیبان…',
-					'sendTimeout'     => 'ارسال کد بیش از حد معمول طول کشید. لطفاً چند لحظه بعد دوباره تلاش کنید.',
+				'slowHintMs'      => 2500,
+				'failoverHintMs'  => $hint_ms,
+				'sendTimeoutMs'   => (int) ( ( Ashna_Failover::total_budget() + 10 ) * 1000 ),
+				'hasFallback'     => $has_fallback,
+				'i18n'            => array(
+					'networkError'        => 'خطا در برقراری ارتباط با سرور. لطفاً اتصال اینترنت خود را بررسی کنید.',
+					'sending'             => 'در حال ارسال...',
+					'verifying'           => 'در حال بررسی...',
+					'slowSending'         => 'در حال ارسال کد… چند لحظه صبر کنید.',
+					'failoverSending'     => 'مسیر اصلی دیر پاسخ داد؛ در حال ارسال از مسیر پشتیبان…',
+					'sendTimeout'         => 'ارسال کد بیش از حد معمول طول کشید. لطفاً چند لحظه بعد دوباره تلاش کنید.',
+					'wcInvalidPhone'      => 'لطفاً شماره موبایل معتبر (مانند 09123456789) وارد کنید.',
+					'wcPhoneVerified'     => 'تایید شده با آشنا ✓',
+					'wcVerifyToPlace'     => 'تایید شماره برای تکمیل سفارش',
+					'wcCompletingOrder'   => 'شماره تایید شد! در حال نهایی‌سازی سفارش...',
+					'wcLoggedInBanner'    => 'ورود و تایید شماره با موفقیت انجام شد',
+					'webOtpWaiting'       => 'در انتظار دریافت خودکار کد پیامکی روی این گوشی...',
+					'webOtpFilled'        => 'کد تایید به‌صورت خودکار دریافت و وارد شد ✓',
+					'webOtpNeedFields'    => 'کد تایید خودکار وارد شد؛ لطفاً فیلدهای الزامی را تکمیل کنید.',
 				),
 			)
 		);
@@ -8400,22 +13313,19 @@ class Ashna_Frontend {
 	}
 
 	/**
-	 * Output Full-Page Standalone Canvas HTML without theme header/footer
+	 * Build the CSS background (color/gradient/image + SVG pattern overlay) for login stages and full-page canvas.
 	 *
-	 * @param string $redirect_to Redirect URL after login.
-	 * @param string $context     Context identifier.
+	 * @param array<string, mixed> $overrides Optional option overrides.
+	 * @return array{css:string, is_dark:bool, style:string, pattern:string}
 	 */
-	private function render_standalone_canvas( $redirect_to = '', $context = 'wp-login' ) {
-		$this->enqueue_assets( true );
-
-		$primary_color   = Ashna_Helper::get_option( 'primary_color', '#2563eb' );
-		$secondary_color = Ashna_Helper::get_option( 'secondary_color', '#4f46e5' );
-		$card_position   = Ashna_Helper::get_option( 'card_position', 'center' );
-		$bg_style        = Ashna_Helper::get_option( 'canvas_bg_style', 'mesh_light' );
-		$bg_color        = Ashna_Helper::get_option( 'canvas_bg_color', '#f1f5f9' );
-		$bg_image        = trim( (string) Ashna_Helper::get_option( 'canvas_bg_image', '' ) );
-		$bg_pattern      = Ashna_Helper::get_option( 'bg_pattern', 'none' );
-		$show_back_link  = (bool) Ashna_Helper::get_option( 'canvas_show_back_link', 1 );
+	public static function get_canvas_background_data( array $overrides = array() ) {
+		$primary_color   = Ashna_Helper::sanitize_hex( isset( $overrides['primary_color'] ) ? $overrides['primary_color'] : Ashna_Helper::get_option( 'primary_color', '#2563eb' ), '#2563eb' );
+		$secondary_color = Ashna_Helper::sanitize_hex( isset( $overrides['secondary_color'] ) ? $overrides['secondary_color'] : Ashna_Helper::get_option( 'secondary_color', '#4f46e5' ), '#4f46e5' );
+		$bg_style        = isset( $overrides['canvas_bg_style'] ) ? (string) $overrides['canvas_bg_style'] : (string) Ashna_Helper::get_option( 'canvas_bg_style', 'mesh_dark' );
+		$bg_color        = Ashna_Helper::sanitize_hex( isset( $overrides['canvas_bg_color'] ) ? $overrides['canvas_bg_color'] : Ashna_Helper::get_option( 'canvas_bg_color', '#0f172a' ), '#0f172a' );
+		$bg_image        = trim( (string) ( isset( $overrides['canvas_bg_image'] ) ? $overrides['canvas_bg_image'] : Ashna_Helper::get_option( 'canvas_bg_image', '' ) ) );
+		$bg_pattern      = isset( $overrides['bg_pattern'] ) ? (string) $overrides['bg_pattern'] : 'none';
+		$fixed_bg        = ! empty( $overrides['fixed_attachment'] );
 
 		if ( 'mesh_dark' === $bg_style ) {
 			$base_bg        = 'radial-gradient(circle at top right, #1e1b4b 0%, #0f172a 58%, #020617 100%)';
@@ -8423,15 +13333,16 @@ class Ashna_Frontend {
 		} elseif ( 'brand_gradient' === $bg_style ) {
 			$base_bg        = sprintf( 'radial-gradient(circle at top right, %1$s28 0%%, #f8fafc 58%%, %2$s1a 100%%)', esc_attr( $primary_color ), esc_attr( $secondary_color ) );
 			$back_link_dark = false;
-		} elseif ( 'custom_image' === $bg_style && ! empty( $bg_image ) ) {
-			$base_bg        = sprintf( 'linear-gradient(rgba(15, 23, 42, 0.45), rgba(15, 23, 42, 0.45)), url(%s) center/cover no-repeat fixed', esc_url( $bg_image ) );
+		} elseif ( 'custom_image' === $bg_style && '' !== $bg_image ) {
+			$attach         = $fixed_bg ? ' fixed' : '';
+			$base_bg        = sprintf( 'linear-gradient(rgba(15, 23, 42, 0.45), rgba(15, 23, 42, 0.45)), url(%s) center/cover no-repeat%s', esc_url( $bg_image ), $attach );
 			$back_link_dark = true;
 		} elseif ( 'solid' === $bg_style ) {
 			$base_bg        = esc_attr( $bg_color );
-			$back_link_dark = false;
+			$back_link_dark = Ashna_Helper::is_dark_color( $bg_color );
 		} else {
 			$base_bg        = sprintf( 'radial-gradient(circle at top right, #e0e7ff 0%%, #f8fafc 55%%, %s 100%%)', esc_attr( $bg_color ) );
-			$back_link_dark = false;
+			$back_link_dark = Ashna_Helper::is_dark_color( $bg_color );
 		}
 
 		$pattern_layer = '';
@@ -8449,7 +13360,28 @@ class Ashna_Frontend {
 			$pattern_size  = 'background-size: 32px 56px, auto;';
 		}
 
-		$canvas_bg_css = sprintf( 'background: %s%s; %s', $pattern_layer, $base_bg, $pattern_size );
+		return array(
+			'css'     => sprintf( 'background: %s%s; %s', $pattern_layer, $base_bg, $pattern_size ),
+			'is_dark' => $back_link_dark,
+			'style'   => $bg_style,
+			'pattern' => $bg_pattern,
+		);
+	}
+
+	/**
+	 * Output Full-Page Standalone Canvas HTML without theme header/footer
+	 *
+	 * @param string $redirect_to Redirect URL after login.
+	 * @param string $context     Context identifier.
+	 */
+	private function render_standalone_canvas( $redirect_to = '', $context = 'wp-login' ) {
+		$this->enqueue_assets( true );
+
+		$card_position  = Ashna_Helper::get_option( 'card_position', 'center' );
+		$show_back_link = (bool) Ashna_Helper::get_option( 'canvas_show_back_link', 1 );
+		$bg_data        = self::get_canvas_background_data( array( 'fixed_attachment' => true ) );
+		$canvas_bg_css  = $bg_data['css'];
+		$back_link_dark = $bg_data['is_dark'];
 
 		$align_items = 'center';
 		if ( 'right' === $card_position ) {
@@ -8515,8 +13447,9 @@ class Ashna_Frontend {
 			<?php
 			$form_html = self::get_login_form_html(
 				array(
-					'redirect' => $redirect_to,
-					'context'  => $context,
+					'redirect'   => $redirect_to,
+					'context'    => $context,
+					'standalone' => true,
 				)
 			);
 			echo $form_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside templates/login-form.php.
@@ -8548,6 +13481,7 @@ class Ashna_Frontend {
 			'redirect'           => '',
 			'primary_color'      => '',
 			'card_bg_color'      => '',
+			'card_glow_color'    => '',
 			'text_color'         => '',
 			'digit_box_style'    => '',
 			'border_radius'      => null,
@@ -8555,6 +13489,7 @@ class Ashna_Frontend {
 			'form_layout'        => '',
 			'card_position'      => '',
 			'context'            => 'shortcode',
+			'standalone'         => false,
 			'vendor_mode'        => '',
 		);
 		$args     = wp_parse_args( $args, $defaults );
@@ -8652,6 +13587,7 @@ class Ashna_Frontend {
 			);
 		}
 
+		self::require_modal();
 		$this->enqueue_assets( true );
 
 		return sprintf(
@@ -8666,7 +13602,7 @@ class Ashna_Frontend {
 	 * Render global modal popup / slide-over drawer in footer for guests
 	 */
 	public function render_global_modal() {
-		if ( is_user_logged_in() || ! Ashna_Helper::get_option( 'enable_global_modal', 1 ) ) {
+		if ( is_user_logged_in() || ( ! Ashna_Helper::get_option( 'enable_global_modal', 1 ) && ! self::$modal_required ) ) {
 			return;
 		}
 
@@ -8767,22 +13703,24 @@ class Ashna_SSO {
 	public static function providers() {
 		return array(
 			'google'   => array(
-				'label'    => 'گوگل',
-				'icon'     => 'google',
-				'discovery' => 'https://accounts.google.com/.well-known/openid-configuration',
-				'issuer'   => 'https://accounts.google.com',
-				'scopes'   => 'openid email profile',
-				'email'    => true,
-				'phone'    => false,
+				'label'         => 'گوگل',
+				'icon'          => 'google',
+				'discovery'     => 'https://accounts.google.com/.well-known/openid-configuration',
+				'issuer'        => 'https://accounts.google.com',
+				'allowed_hosts' => array( 'accounts.google.com', 'oauth2.googleapis.com', 'www.googleapis.com' ),
+				'scopes'        => 'openid email profile',
+				'email'         => true,
+				'phone'         => false,
 			),
 			'telegram' => array(
-				'label'    => 'تلگرام',
-				'icon'     => 'telegram',
-				'discovery' => 'https://oauth.telegram.org/.well-known/openid-configuration',
-				'issuer'   => 'https://oauth.telegram.org',
-				'scopes'   => 'openid profile phone',
-				'email'    => false,
-				'phone'    => true,
+				'label'         => 'تلگرام',
+				'icon'          => 'telegram',
+				'discovery'     => 'https://oauth.telegram.org/.well-known/openid-configuration',
+				'issuer'        => 'https://oauth.telegram.org',
+				'allowed_hosts' => array( 'oauth.telegram.org' ),
+				'scopes'        => 'openid profile phone',
+				'email'         => false,
+				'phone'         => true,
 			),
 		);
 	}
@@ -8945,14 +13883,17 @@ class Ashna_SSO {
 					'text'   => 'سند کشف ناقص است: ' . implode( '، ', $missing ),
 				);
 			} else {
-				$issuer_ok = untrailingslashit( (string) $document['issuer'] ) === untrailingslashit( $providers[ $provider ]['issuer'] );
-				$checks[]  = array(
+				$validated_doc = self::validate_discovery_document( $provider, $document );
+				$issuer_ok     = rtrim( trim( (string) $document['issuer'] ), '/' ) === rtrim( $providers[ $provider ]['issuer'], '/' );
+				$checks[]      = array(
 					'key'    => 'discovery',
 					'label'  => 'ارتباط با سرور ' . $providers[ $provider ]['label'],
-					'status' => $issuer_ok ? 'ok' : 'warn',
-					'text'   => $issuer_ok
-						? 'پاسخ گرفت و نشانی‌ها خوانده شد.'
-						: 'پاسخ آمد، اما Issuer با مقدار مورد انتظار یکی نیست: ' . (string) $document['issuer'],
+					'status' => ! is_wp_error( $validated_doc ) ? 'ok' : ( $issuer_ok ? 'error' : 'warn' ),
+					'text'   => ! is_wp_error( $validated_doc )
+						? 'پاسخ گرفت و نشانی‌ها با دامنهٔ معتبر خوانده شد.'
+						: ( $issuer_ok
+							? 'آدرس endpointهای بازگشتی از discovery نامعتبر یا خارج از هاست مجاز است.'
+							: 'پاسخ آمد، اما Issuer با مقدار مورد انتظار یکی نیست: ' . (string) $document['issuer'] ),
 				);
 			}
 		}
@@ -9117,12 +14058,13 @@ class Ashna_SSO {
 			'ashna_sso_network'     => 'ارتباط با سرویس ورود برقرار نشد. چند لحظه بعد دوباره تلاش کنید.',
 			'ashna_sso_token'       => 'پاسخ سرویس ورود معتبر نبود. لطفاً دوباره تلاش کنید.',
 			'ashna_sso_email'       => 'سرویس ورود ایمیلی برنگرداند که قابل استفاده باشد.',
-			'ashna_sso_unverified'  => 'ایمیل حساب شما در سرویس ورود تأیید نشده است؛ برای امنیت، ورود انجام نشد.',
+			'ashna_sso_unverified'  => 'ایمیل یا شمارهٔ حساب شما در سرویس ورود تأیید نشده است؛ برای امنیت، ورود انجام نشد.',
 			'ashna_sso_phone_taken' => 'این شماره روی حساب دیگری ثبت شده است. اول با همان شماره و کد پیامکی وارد شوید؛ از دفعهٔ بعد، ورود با تلگرام به همان حساب وصل می‌شود.',
 			'ashna_sso_staff'       => 'حساب‌های مدیریتی فقط با رمز عبور وارد می‌شوند.',
 			'ashna_sso_blocked'     => 'ورود این حساب در حال حاضر مجاز نیست.',
 			'ashna_sso_rate'        => 'تلاش‌های ورود بیش از حد بود. چند دقیقه بعد دوباره امتحان کنید.',
 			'ashna_sso_registration' => 'ساخت حساب جدید در این سایت غیرفعال است. با همان حساب قبلی وارد شوید.',
+			'ashna_sso_geo_blocked' => ( class_exists( 'Ashna_Security', false ) && method_exists( 'Ashna_Security', 'geo_block_message' ) ) ? Ashna_Security::geo_block_message() : 'امکان ارسال کد یا ورود از موقعیت جغرافیایی فعلی شما محدود شده است.',
 			'ashna_sso_unknown'     => 'ورود با این سرویس انجام نشد. لطفاً دوباره تلاش کنید.',
 		);
 
@@ -9220,6 +14162,13 @@ class Ashna_SSO {
 		if ( ! self::is_ready( $provider ) ) {
 			return new WP_Error( 'ashna_sso_not_ready' );
 		}
+		if ( class_exists( 'Ashna_Security', false ) && method_exists( 'Ashna_Security', 'check_geo_access' ) ) {
+			$geo = Ashna_Security::check_geo_access( 'sso' );
+			if ( is_wp_error( $geo ) ) {
+				Ashna_Rate_Limiter::record_block( $geo->get_error_code(), '', Ashna_Helper::get_client_ip() );
+				return new WP_Error( 'ashna_sso_geo_blocked' );
+			}
+		}
 
 		$endpoints = self::endpoints( $provider );
 		if ( is_wp_error( $endpoints ) ) {
@@ -9294,13 +14243,23 @@ class Ashna_SSO {
 		}
 
 		if ( '' !== $error ) {
+			$redirect_to = '';
+			$clean_state = preg_replace( '/[^a-f0-9]/', '', $state );
+			if ( 64 === strlen( $clean_state ) ) {
+				$stored = get_transient( self::state_key( $clean_state ) );
+				delete_transient( self::state_key( $clean_state ) );
+				self::set_bind_cookie( '', -1 );
+				if ( is_array( $stored ) && ! empty( $stored['provider'] ) && $stored['provider'] === $provider && ! empty( $stored['redirect'] ) ) {
+					$redirect_to = (string) $stored['redirect'];
+				}
+			}
 			// A misconfigured console is the most common failure; naming it saves a support ticket.
 			$map = array(
 				'redirect_uri_mismatch' => 'ashna_sso_redirect',
 				'invalid_client'       => 'ashna_sso_client',
 				'access_denied'        => 'ashna_sso_denied',
 			);
-			self::fail( isset( $map[ $error ] ) ? $map[ $error ] : 'ashna_sso_denied', '' );
+			self::fail( isset( $map[ $error ] ) ? $map[ $error ] : 'ashna_sso_denied', $redirect_to );
 		}
 
 		$result = self::complete( $provider, $state, $code, $bind );
@@ -9373,6 +14332,13 @@ class Ashna_SSO {
 		if ( '' === (string) $bind || ! hash_equals( self::bind_value( $state ), (string) $bind ) ) {
 			return new WP_Error( 'ashna_sso_browser', '', $redirect_to );
 		}
+		if ( class_exists( 'Ashna_Security', false ) && method_exists( 'Ashna_Security', 'check_geo_access' ) ) {
+			$geo = Ashna_Security::check_geo_access( 'sso' );
+			if ( is_wp_error( $geo ) ) {
+				Ashna_Rate_Limiter::record_block( $geo->get_error_code(), '', Ashna_Helper::get_client_ip() );
+				return new WP_Error( 'ashna_sso_geo_blocked', '', $redirect_to );
+			}
+		}
 
 		$endpoints = self::endpoints( $provider );
 		if ( is_wp_error( $endpoints ) ) {
@@ -9444,11 +14410,11 @@ class Ashna_SSO {
 	}
 
 	/**
-	 * Provider endpoints, discovered once and cached.
+	 * Provider endpoints, discovered once, strictly validated, and cached.
 	 *
 	 * @param string $provider Provider id.
 	 * @param bool   $refresh  Force a fresh discovery document.
-	 * @return array|WP_Error {authorization_endpoint, token_endpoint, jwks_uri}
+	 * @return array|WP_Error {issuer, authorization_endpoint, token_endpoint, jwks_uri}
 	 */
 	public static function endpoints( $provider, $refresh = false ) {
 		$providers = self::providers();
@@ -9459,8 +14425,11 @@ class Ashna_SSO {
 		$cache_key = 'ashna_sso_disc_' . $provider;
 		if ( ! $refresh ) {
 			$cached = get_transient( $cache_key );
-			if ( is_array( $cached ) && ! empty( $cached['authorization_endpoint'] ) && ! empty( $cached['token_endpoint'] ) ) {
-				return $cached;
+			if ( is_array( $cached ) ) {
+				$validated_cache = self::validate_discovery_document( $provider, $cached );
+				if ( ! is_wp_error( $validated_cache ) ) {
+					return $validated_cache;
+				}
 			}
 		}
 
@@ -9469,24 +14438,92 @@ class Ashna_SSO {
 			return new WP_Error( 'ashna_sso_network' );
 		}
 
-		$needed = array( 'authorization_endpoint', 'token_endpoint' );
-		foreach ( $needed as $field ) {
+		$endpoints = self::validate_discovery_document( $provider, $document );
+		if ( is_wp_error( $endpoints ) ) {
+			return $endpoints;
+		}
+
+		set_transient( $cache_key, $endpoints, 12 * HOUR_IN_SECONDS );
+
+		return $endpoints;
+	}
+
+	/**
+	 * Validate an OIDC discovery document against the expected issuer and provider HTTPS hosts.
+	 *
+	 * @param string $provider Provider id.
+	 * @param mixed  $document Decoded discovery payload or cached map.
+	 * @return array|WP_Error {issuer, authorization_endpoint, token_endpoint, jwks_uri}
+	 */
+	private static function validate_discovery_document( $provider, $document ) {
+		$providers = self::providers();
+		if ( ! isset( $providers[ $provider ] ) || ! is_array( $document ) ) {
+			return new WP_Error( 'ashna_sso_network' );
+		}
+
+		foreach ( array( 'issuer', 'authorization_endpoint', 'token_endpoint', 'jwks_uri' ) as $field ) {
 			if ( empty( $document[ $field ] ) || ! is_string( $document[ $field ] ) ) {
 				return new WP_Error( 'ashna_sso_network' );
 			}
 		}
-		if ( empty( $document['jwks_uri'] ) ) {
+
+		$expected_issuer = rtrim( (string) $providers[ $provider ]['issuer'], '/' );
+		$actual_issuer   = rtrim( trim( $document['issuer'] ), '/' );
+		if ( '' === $expected_issuer || $actual_issuer !== $expected_issuer ) {
 			return new WP_Error( 'ashna_sso_network' );
 		}
 
-		$endpoints = array(
+		$allowed_hosts = ! empty( $providers[ $provider ]['allowed_hosts'] ) && is_array( $providers[ $provider ]['allowed_hosts'] )
+			? $providers[ $provider ]['allowed_hosts']
+			: array();
+
+		foreach ( array( 'authorization_endpoint', 'token_endpoint', 'jwks_uri' ) as $url_field ) {
+			if ( ! self::is_valid_provider_url( $document[ $url_field ], $allowed_hosts ) ) {
+				return new WP_Error( 'ashna_sso_network' );
+			}
+		}
+
+		return array(
+			'issuer'                 => $actual_issuer,
 			'authorization_endpoint' => $document['authorization_endpoint'],
 			'token_endpoint'         => $document['token_endpoint'],
 			'jwks_uri'               => $document['jwks_uri'],
 		);
-		set_transient( $cache_key, $endpoints, 12 * HOUR_IN_SECONDS );
+	}
 
-		return $endpoints;
+	/**
+	 * Check that a discovered endpoint URL uses HTTPS, has no userinfo/fragment/custom port,
+	 * and resolves strictly to an allowlisted host for the given provider.
+	 *
+	 * @param string   $url           Candidate URL.
+	 * @param string[] $allowed_hosts Lowercase exact hostnames permitted for this provider.
+	 * @return bool
+	 */
+	private static function is_valid_provider_url( $url, array $allowed_hosts ) {
+		if ( ! is_string( $url ) || '' === $url || preg_match( '/[\s\x00-\x1f\x7f]/', $url ) ) {
+			return false;
+		}
+		if ( empty( $allowed_hosts ) ) {
+			return false;
+		}
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) ) {
+			return false;
+		}
+		if ( empty( $parts['scheme'] ) || 'https' !== strtolower( (string) $parts['scheme'] ) ) {
+			return false;
+		}
+		if ( ! empty( $parts['user'] ) || ! empty( $parts['pass'] ) || isset( $parts['fragment'] ) ) {
+			return false;
+		}
+		if ( isset( $parts['port'] ) && 443 !== (int) $parts['port'] ) {
+			return false;
+		}
+		$host = isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '';
+		if ( '' === $host || ! in_array( $host, $allowed_hosts, true ) ) {
+			return false;
+		}
+		return true;
 	}
 
 	/**
@@ -9499,6 +14536,13 @@ class Ashna_SSO {
 	 * @return array|WP_Error Token response.
 	 */
 	private static function exchange_code( $provider, $code, $verifier, array $endpoints ) {
+		$providers     = self::providers();
+		$allowed_hosts = isset( $providers[ $provider ]['allowed_hosts'] ) && is_array( $providers[ $provider ]['allowed_hosts'] )
+			? $providers[ $provider ]['allowed_hosts']
+			: array();
+		if ( empty( $endpoints['token_endpoint'] ) || ! self::is_valid_provider_url( $endpoints['token_endpoint'], $allowed_hosts ) ) {
+			return new WP_Error( 'ashna_sso_network' );
+		}
 		$body = array(
 			'grant_type'    => 'authorization_code',
 			'code'          => $code,
@@ -9547,7 +14591,7 @@ class Ashna_SSO {
 			'nonce' => $nonce,
 		);
 
-		$keys = self::jwks( $endpoints['jwks_uri'], false );
+		$keys = self::jwks( $endpoints['jwks_uri'], false, $provider );
 		if ( is_wp_error( $keys ) ) {
 			return $keys;
 		}
@@ -9555,7 +14599,7 @@ class Ashna_SSO {
 		$claims = Ashna_JWT::verify( $id_token, $keys, $args );
 		if ( is_wp_error( $claims ) && 'ashna_jwt_kid' === $claims->get_error_code() ) {
 			// Key rotation: fetch the JWKS again, once.
-			$keys   = self::jwks( $endpoints['jwks_uri'], true );
+			$keys   = self::jwks( $endpoints['jwks_uri'], true, $provider );
 			$claims = is_wp_error( $keys ) ? $keys : Ashna_JWT::verify( $id_token, $keys, $args );
 		}
 
@@ -9569,7 +14613,18 @@ class Ashna_SSO {
 	 * @param bool   $refresh Force a fetch.
 	 * @return array|WP_Error List of keys.
 	 */
-	private static function jwks( $url, $refresh = false ) {
+	private static function jwks( $url, $refresh = false, $provider = '' ) {
+		$providers = self::providers();
+		if ( '' !== $provider && isset( $providers[ $provider ]['allowed_hosts'] ) ) {
+			if ( ! self::is_valid_provider_url( $url, $providers[ $provider ]['allowed_hosts'] ) ) {
+				return new WP_Error( 'ashna_sso_network' );
+			}
+		} else {
+			$parts = wp_parse_url( (string) $url );
+			if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || 'https' !== strtolower( (string) $parts['scheme'] ) || empty( $parts['host'] ) ) {
+				return new WP_Error( 'ashna_sso_network' );
+			}
+		}
 		$cache_key = 'ashna_sso_jwks_' . md5( $url );
 		if ( ! $refresh ) {
 			$cached = get_transient( $cache_key );
@@ -9614,9 +14669,8 @@ class Ashna_SSO {
 		$verified = false;
 
 		if ( ! empty( $claims['email'] ) && is_string( $claims['email'] ) && is_email( $claims['email'] ) ) {
-			$email = $claims['email'];
-			// Google sends a boolean; some providers send "true". Only a positive value counts.
-			$verified = isset( $claims['email_verified'] ) && filter_var( $claims['email_verified'], FILTER_VALIDATE_BOOLEAN );
+			$email    = $claims['email'];
+			$verified = self::is_truthy_claim( $claims, 'email_verified' );
 		}
 
 		// 2. Link to an existing account only when the provider proved the address.
@@ -9638,7 +14692,7 @@ class Ashna_SSO {
 			}
 		}
 
-		// 3. Telegram proves the phone number; that is as strong as an OTP to it.
+		// 3. Phone auto-linking requires explicit provider verification proof.
 		$phone = self::verified_phone( $provider, $claims );
 		if ( is_wp_error( $phone ) ) {
 			return $phone;
@@ -9684,7 +14738,7 @@ class Ashna_SSO {
 			Ashna_Auth::sync_user_phone_meta( (int) $user->ID, $phone );
 		}
 
-		$linked = self::link_identity( $provider, $subject, (int) $user->ID, $email, $phone );
+		$linked = self::link_identity( $provider, $subject, (int) $user->ID, $verified ? $email : '', $phone );
 		if ( is_wp_error( $linked ) ) {
 			// The brand-new account exists only to carry this identity. If the identity could not
 			// be stored (a parallel request won the race), deleting it is the only outcome that
@@ -9700,7 +14754,32 @@ class Ashna_SSO {
 	}
 
 	/**
-	 * The phone the provider itself has verified, or '' when none was shared.
+	 * Strict positive check for boolean verification claims (rejects missing, false, non-boolean strings).
+	 *
+	 * @param array  $claims Claims map.
+	 * @param string $key    Claim name.
+	 * @return bool
+	 */
+	private static function is_truthy_claim( array $claims, $key ) {
+		if ( ! isset( $claims[ $key ] ) ) {
+			return false;
+		}
+		$val = $claims[ $key ];
+		if ( is_bool( $val ) ) {
+			return $val;
+		}
+		if ( is_int( $val ) ) {
+			return 1 === $val;
+		}
+		if ( is_string( $val ) ) {
+			return in_array( strtolower( trim( $val ) ), array( 'true', '1' ), true );
+		}
+		return false;
+	}
+
+	/**
+	 * The phone the provider explicitly marks as verified, or '' when none was shared.
+	 * Rejects both explicit false and missing phone_number_verified when a phone claim is supplied.
 	 *
 	 * @param string $provider Provider id.
 	 * @param array  $claims   Claims.
@@ -9711,10 +14790,10 @@ class Ashna_SSO {
 		if ( empty( $providers[ $provider ]['phone'] ) ) {
 			return '';
 		}
-		if ( empty( $claims['phone_number'] ) || ! is_string( $claims['phone_number'] ) ) {
+		if ( empty( $claims['phone_number'] ) || ! is_string( $claims['phone_number'] ) || '' === trim( $claims['phone_number'] ) ) {
 			return '';
 		}
-		if ( isset( $claims['phone_number_verified'] ) && ! filter_var( $claims['phone_number_verified'], FILTER_VALIDATE_BOOLEAN ) ) {
+		if ( ! self::is_truthy_claim( $claims, 'phone_number_verified' ) ) {
 			return new WP_Error( 'ashna_sso_unverified' );
 		}
 
@@ -9926,15 +15005,19 @@ class Ashna_SSO {
 			'ashna-sso',
 			'ashnaSSO',
 			array(
-				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-				'nonce'   => wp_create_nonce( 'ashna_sso_phone' ),
-				'i18n'    => array(
-					'sending' => 'در حال ارسال کد…',
-					'verifying' => 'در حال بررسی…',
-					'error'   => 'انجام نشد؛ دوباره تلاش کنید.',
-					'wrong'   => 'کد وارد شده صحیح نیست.',
-					'sent'    => 'کد تأیید به شمارهٔ شما پیامک شد.',
-					'added'   => 'شمارهٔ شما ثبت شد. از این پس می‌توانید با کد پیامکی هم وارد شوید.',
+				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
+				'nonce'         => wp_create_nonce( 'ashna_sso_phone' ),
+				'webOtpEnabled' => (bool) Ashna_Helper::get_option( 'enable_webotp', 1 ),
+				'otpLength'     => absint( Ashna_Helper::get_option( 'otp_length', 5 ) ),
+				'i18n'          => array(
+					'sending'       => 'در حال ارسال کد…',
+					'verifying'     => 'در حال بررسی…',
+					'error'         => 'انجام نشد؛ دوباره تلاش کنید.',
+					'wrong'         => 'کد وارد شده صحیح نیست.',
+					'sent'          => 'کد تأیید به شمارهٔ شما پیامک شد.',
+					'added'         => 'شمارهٔ شما ثبت شد. از این پس می‌توانید با کد پیامکی هم وارد شوید.',
+					'webOtpWaiting' => 'در انتظار دریافت خودکار کد پیامکی…',
+					'webOtpFilled'  => 'کد خودکار وارد شد؛ در حال تأیید…',
 				),
 			)
 		);
@@ -9985,9 +15068,10 @@ class Ashna_SSO {
 
 		wp_send_json_success(
 			array(
-				'message' => 'کد تأیید به شمارهٔ شما پیامک شد.',
-				'phone'   => $phone,
-				'masked'  => substr( $phone, 0, 4 ) . '***' . substr( $phone, -4 ),
+				'message'         => 'کد تأیید به شمارهٔ شما پیامک شد.',
+				'phone'           => $phone,
+				'masked'          => substr( $phone, 0, 4 ) . '***' . substr( $phone, -4 ),
+				'webotp_eligible' => ( false !== strpos( (string) $dispatch['channel'], 'sms' ) && (bool) Ashna_Helper::get_option( 'enable_webotp', 1 ) ),
 			)
 		);
 	}
@@ -10112,9 +15196,10 @@ class Ashna_SSO {
 		$response = wp_remote_post(
 			$url,
 			array(
-				'timeout' => 10,
-				'headers' => $headers,
-				'body'    => $body,
+				'timeout'     => 10,
+				'redirection' => 0,
+				'headers'     => $headers,
+				'body'        => $body,
 			)
 		);
 		return self::parse_http( $response );
@@ -10233,6 +15318,13 @@ class Ashna_WooCommerce {
 	private static $checkout_box_shown = false;
 
 	/**
+	 * The checkout inline OTP gate dialog was rendered in this request.
+	 *
+	 * @var bool
+	 */
+	private static $checkout_gate_shown = false;
+
+	/**
 	 * Get instance
 	 *
 	 * @return Ashna_WooCommerce
@@ -10249,9 +15341,16 @@ class Ashna_WooCommerce {
 	 */
 	private function __construct() {
 		add_filter( 'wc_get_template', array( $this, 'override_myaccount_login_template' ), 99, 2 );
+		add_filter( 'option_woocommerce_enable_checkout_login_reminder', array( $this, 'filter_wc_checkout_login_reminder' ), 99 );
+		add_filter( 'default_option_woocommerce_enable_checkout_login_reminder', array( $this, 'filter_wc_checkout_login_reminder' ), 99 );
+		add_action( 'woocommerce_before_checkout_form', array( $this, 'suppress_wc_classic_checkout_login_form' ), 1 );
 		add_action( 'woocommerce_before_checkout_form', array( $this, 'render_checkout_otp_box' ), 5 );
 		add_filter( 'render_block_woocommerce/checkout', array( $this, 'prepend_checkout_otp_box' ), 10, 1 ); // Block checkout (default since WooCommerce 8.3).
+		add_action( 'wp_footer', array( $this, 'render_checkout_inline_gate_fallback' ), 20 );
 		add_filter( 'woocommerce_checkout_get_value', array( $this, 'prefill_checkout_billing_phone' ), 10, 2 );
+		add_filter( 'ashna_otp_login_response', array( $this, 'append_checkout_login_payload' ), 10, 3 );
+		add_action( 'woocommerce_after_checkout_validation', array( $this, 'validate_inline_checkout_classic' ), 10, 2 );
+		add_action( 'woocommerce_store_api_checkout_update_order_from_request', array( $this, 'validate_inline_checkout_store_api' ), 10, 2 );
 
 		add_filter( 'manage_users_columns', array( $this, 'add_user_phone_column' ) );
 		add_filter( 'manage_users_custom_column', array( $this, 'render_user_phone_column' ), 10, 3 );
@@ -10262,7 +15361,26 @@ class Ashna_WooCommerce {
 	}
 
 	/**
-	 * Replace WooCommerce My Account login form with Ashna form if enabled
+	 * Keep WooCommerce's checkout login reminder aligned with Ashna's priority setting.
+	 *
+	 * @return string
+	 */
+	public function filter_wc_checkout_login_reminder() {
+		return Ashna_Helper::get_option( 'wc_checkout_otp_box', 1 ) ? 'yes' : 'no';
+	}
+
+	/**
+	 * Remove WooCommerce's classic username/password checkout login form so Ashna's OTP box
+	 * always takes priority without rendering duplicate banners.
+	 */
+	public function suppress_wc_classic_checkout_login_form() {
+		if ( ! is_user_logged_in() ) {
+			remove_action( 'woocommerce_before_checkout_form', 'woocommerce_checkout_login_form', 10 );
+		}
+	}
+
+	/**
+	 * Replace WooCommerce My Account / Checkout login forms with Ashna templates when applicable.
 	 *
 	 * @param string $located       Located template path.
 	 * @param string $template_name Template name.
@@ -10275,6 +15393,12 @@ class Ashna_WooCommerce {
 				if ( file_exists( $custom_file ) ) {
 					return $custom_file;
 				}
+			}
+		}
+		if ( 'checkout/form-login.php' === $template_name && ! is_user_logged_in() ) {
+			$checkout_file = ASHNA_OTP_PATH . 'templates/wc-checkout-login.php';
+			if ( file_exists( $checkout_file ) ) {
+				return $checkout_file;
 			}
 		}
 		return $located;
@@ -10301,31 +15425,202 @@ class Ashna_WooCommerce {
 	}
 
 	/**
-	 * Checkout sign-in box markup (empty for signed-in visitors, when disabled, or when already shown).
+	 * Checkout sign-in box markup (banner + zero-reload status bar + inline gate modal when enabled).
 	 *
 	 * @return string
 	 */
 	private function checkout_otp_box_html() {
-		if ( self::$checkout_box_shown || is_user_logged_in() || ! Ashna_Helper::get_option( 'wc_checkout_otp_box', 1 ) ) {
+		if ( is_user_logged_in() ) {
 			return '';
 		}
-		self::$checkout_box_shown = true;
 
+		$out          = '';
 		$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : '';
-		$form_html    = Ashna_Frontend::get_login_form_html(
+
+		if ( ! self::$checkout_box_shown && Ashna_Helper::get_option( 'wc_checkout_otp_box', 1 ) ) {
+			self::$checkout_box_shown = true;
+			$form_html                = Ashna_Frontend::get_login_form_html(
+				array(
+					'redirect' => $checkout_url,
+					'context'  => 'wc-checkout',
+				)
+			);
+
+			$out .= '<div class="ashna-wc-checkout-banner" id="ashna-wc-checkout-banner" dir="rtl">'
+				. '<div class="ashna-wc-checkout-notice">'
+				. '<span>' . esc_html( 'برای ثبت سریع‌تر سفارش، بدون رفرش صفحه با کد یکبارمصرف وارد شوید:' ) . '</span>'
+				. '<button type="button" class="ashna-btn ashna-btn-sm ashna-toggle-checkout-otp" aria-expanded="false">' . esc_html( 'ورود سریع با کد تایید (OTP)' ) . '</button>'
+				. '</div>'
+				. '<div class="ashna-wc-checkout-verified-bar" id="ashna-wc-checkout-verified-bar" hidden>'
+				. '<span class="ashna-wc-verified-pill">' . esc_html( '✓' ) . '</span>'
+				. '<span class="ashna-wc-verified-text"></span>'
+				. '</div>'
+				. '<div class="ashna-wc-checkout-form-holder" style="display:none;margin-top:16px;">' . $form_html . '</div>' // Escaped inside templates/login-form.php.
+				. '</div>';
+		}
+
+		$out .= $this->checkout_inline_gate_html( $checkout_url );
+
+		return $out;
+	}
+
+	/**
+	 * Inline checkout gate modal markup for instant verification on "Place Order".
+	 *
+	 * @param string $checkout_url Checkout URL fallback.
+	 * @return string
+	 */
+	private function checkout_inline_gate_html( $checkout_url = '' ) {
+		if ( self::$checkout_gate_shown || is_user_logged_in() || ! Ashna_Helper::get_option( 'wc_checkout_inline_verify', 0 ) ) {
+			return '';
+		}
+		self::$checkout_gate_shown = true;
+
+		if ( '' === $checkout_url ) {
+			$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : '';
+		}
+
+		$gate_form_html = Ashna_Frontend::get_login_form_html(
 			array(
 				'redirect' => $checkout_url,
-				'context'  => 'wc-checkout',
+				'context'  => 'wc-checkout-gate',
 			)
 		);
 
-		return '<div class="ashna-wc-checkout-banner" dir="rtl">'
-			. '<div class="ashna-wc-checkout-notice">'
-			. '<span>' . esc_html( 'برای ثبت سریع‌تر سفارش، می‌توانید با کد یکبارمصرف (بدون رمز عبور) وارد شوید:' ) . '</span>'
-			. '<button type="button" class="ashna-btn ashna-btn-sm ashna-toggle-checkout-otp" aria-expanded="false">' . esc_html( 'ورود سریع با کد تایید (OTP)' ) . '</button>'
+		return '<div class="ashna-wc-inline-gate-modal" id="ashna-wc-inline-gate-modal" role="dialog" aria-modal="true" aria-labelledby="ashna-wc-gate-title" dir="rtl" hidden>'
+			. '<div class="ashna-wc-inline-gate-backdrop" data-ashna-gate-close="1"></div>'
+			. '<div class="ashna-wc-inline-gate-dialog">'
+			. '<div class="ashna-wc-inline-gate-head">'
+			. '<div>'
+			. '<strong id="ashna-wc-gate-title">' . esc_html( 'تایید شماره موبایل برای تکمیل سفارش' ) . '</strong>'
+			. '<p>' . esc_html( 'کد تایید به شماره شما ارسال می‌شود؛ بلافاصله پس از تایید، سفارش بدون خروج از صفحه ثبت خواهد شد.' ) . '</p>'
 			. '</div>'
-			. '<div class="ashna-wc-checkout-form-holder" style="display:none;margin-top:16px;">' . $form_html . '</div>' // Escaped inside templates/login-form.php.
+			. '<button type="button" class="ashna-wc-inline-gate-close" data-ashna-gate-close="1" aria-label="بستن">×</button>'
+			. '</div>'
+			. '<div class="ashna-wc-inline-gate-body">' . $gate_form_html . '</div>'
+			. '</div>'
 			. '</div>';
+	}
+
+	/**
+	 * Guarantee inline checkout gate modal exists on checkout even if top banner is disabled or custom theme hooks differ.
+	 */
+	public function render_checkout_inline_gate_fallback() {
+		if ( is_user_logged_in() || is_admin() ) {
+			return;
+		}
+		if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-received' ) ) ) {
+			return;
+		}
+		if ( self::$checkout_gate_shown || ! Ashna_Helper::get_option( 'wc_checkout_inline_verify', 0 ) ) {
+			return;
+		}
+		echo $this->checkout_inline_gate_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts above.
+	}
+
+	/**
+	 * Append fresh WooCommerce & REST nonces plus empty-field prefill profile when signing in inline on Checkout.
+	 *
+	 * @param array   $payload Sign-in JSON response payload.
+	 * @param WP_User $user    Authenticated WordPress user.
+	 * @param array   $context Sign-in context { is_new_user, form }.
+	 * @return array
+	 */
+	public function append_checkout_login_payload( $payload, $user, $context = array() ) {
+		if ( ! is_array( $payload ) || ! $user instanceof WP_User ) {
+			return $payload;
+		}
+
+		$form_context = '';
+		if ( is_array( $context ) && ! empty( $context['form'] ) ) {
+			$form_context = sanitize_key( (string) $context['form'] );
+		} elseif ( isset( $_POST['context'] ) && is_scalar( $_POST['context'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$form_context = sanitize_key( wp_unslash( $_POST['context'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		}
+
+		if ( ! in_array( $form_context, array( 'wc-checkout', 'wc-checkout-gate' ), true ) ) {
+			return $payload;
+		}
+
+		if ( ! (bool) apply_filters( 'ashna_otp_checkout_inline_enabled', true, $user, $form_context ) ) {
+			return $payload;
+		}
+
+		$ashna_phone    = (string) get_user_meta( $user->ID, 'ashna_phone', true );
+		$billing_phone  = (string) get_user_meta( $user->ID, 'billing_phone', true );
+		$verified_phone = '' !== trim( $ashna_phone ) ? $ashna_phone : $billing_phone;
+
+		$first_name = (string) get_user_meta( $user->ID, 'first_name', true );
+		$last_name  = (string) get_user_meta( $user->ID, 'last_name', true );
+		$b_first    = (string) get_user_meta( $user->ID, 'billing_first_name', true );
+		$b_last     = (string) get_user_meta( $user->ID, 'billing_last_name', true );
+		$b_email    = (string) get_user_meta( $user->ID, 'billing_email', true );
+
+		$payload['inline_checkout'] = true;
+		$payload['message']         = 'احراز هویت و تایید شماره با موفقیت انجام شد!';
+		$payload['verified_phone']  = $verified_phone;
+		$payload['masked_phone']    = '' !== $verified_phone ? Ashna_Helper::mask_identifier( $verified_phone ) : '';
+		$payload['checkout_nonces'] = array(
+			'process_checkout'    => wp_create_nonce( 'woocommerce-process_checkout' ),
+			'update_order_review' => wp_create_nonce( 'update-order-review' ),
+			'wp_rest'             => wp_create_nonce( 'wp_rest' ),
+			'wc_store_api'        => wp_create_nonce( 'wc_store_api' ),
+		);
+		$payload['customer_profile'] = array(
+			'billing_first_name' => '' !== $b_first ? $b_first : $first_name,
+			'billing_last_name'  => '' !== $b_last ? $b_last : $last_name,
+			'billing_phone'      => $verified_phone,
+			'billing_email'      => '' !== $b_email ? $b_email : (string) $user->user_email,
+			'billing_state'      => (string) get_user_meta( $user->ID, 'billing_state', true ),
+			'billing_city'       => (string) get_user_meta( $user->ID, 'billing_city', true ),
+			'billing_address_1'  => (string) get_user_meta( $user->ID, 'billing_address_1', true ),
+			'billing_postcode'   => (string) get_user_meta( $user->ID, 'billing_postcode', true ),
+		);
+
+		return $payload;
+	}
+
+	/**
+	 * Server-side validation on Classic WooCommerce Checkout: enforce guest mobile verification when enabled.
+	 *
+	 * @param array    $data   Posted checkout data.
+	 * @param WP_Error $errors WooCommerce validation error bag.
+	 */
+	public function validate_inline_checkout_classic( $data, $errors ) {
+		if ( ! Ashna_Helper::get_option( 'wc_checkout_inline_verify', 0 ) || is_user_logged_in() ) {
+			return;
+		}
+		if ( ! (bool) apply_filters( 'ashna_otp_enforce_checkout_verification', true, $data ) ) {
+			return;
+		}
+		if ( is_object( $errors ) && method_exists( $errors, 'add' ) ) {
+			$errors->add(
+				'ashna_checkout_phone_unverified',
+				'لطفاً ابتدا شماره موبایل خود را از طریق پنجره کد تایید درون‌صفحه‌ای احراز نمایید.',
+				array( 'id' => 'billing_phone' )
+			);
+		}
+	}
+
+	/**
+	 * Server-side validation on WooCommerce Block Checkout (Store API): enforce guest mobile verification when enabled.
+	 *
+	 * @param WC_Order        $order   Order object.
+	 * @param WP_REST_Request $request Store API request.
+	 * @throws \Exception When guest verification is required.
+	 */
+	public function validate_inline_checkout_store_api( $order, $request ) {
+		if ( ! Ashna_Helper::get_option( 'wc_checkout_inline_verify', 0 ) || is_user_logged_in() ) {
+			return;
+		}
+		if ( ! (bool) apply_filters( 'ashna_otp_enforce_checkout_verification', true, $order, $request ) ) {
+			return;
+		}
+		$msg = 'لطفاً ابتدا شماره موبایل خود را با کد یکبارمصرف تایید کنید تا سفارش ثبت شود.';
+		if ( class_exists( '\Automattic\WooCommerce\StoreApi\Exceptions\RouteException' ) ) {
+			throw new \Automattic\WooCommerce\StoreApi\Exceptions\RouteException( 'ashna_checkout_phone_unverified', esc_html( $msg ), 400 );
+		}
+		throw new \Exception( esc_html( $msg ) );
 	}
 
 	/**
@@ -10526,13 +15821,22 @@ class Ashna_Admin {
 		add_action( 'wp_ajax_ashna_admin_save_settings', array( $this, 'ajax_save_settings' ) );
 		add_action( 'wp_ajax_ashna_admin_test_gateway', array( $this, 'ajax_test_gateway' ) );
 		add_action( 'wp_ajax_ashna_admin_unlock_target', array( $this, 'ajax_unlock_target' ) );
+		add_action( 'wp_ajax_ashna_admin_unblock_temp', array( $this, 'ajax_unblock_temp' ) );
 		add_action( 'wp_ajax_ashna_admin_import_settings', array( $this, 'ajax_import_settings' ) );
+		add_action( 'wp_ajax_ashna_admin_export_settings', array( $this, 'ajax_export_settings' ) );
+		add_action( 'wp_ajax_ashna_admin_purge_logs', array( $this, 'ajax_purge_logs' ) );
 		add_action( 'wp_ajax_ashna_admin_reset_settings', array( $this, 'ajax_reset_settings' ) );
 		add_action( 'wp_ajax_ashna_admin_reset_gateway_health', array( $this, 'ajax_reset_gateway_health' ) );
 		add_action( 'wp_ajax_ashna_admin_end_attack_mode', array( $this, 'ajax_end_attack_mode' ) );
+		add_action( 'wp_ajax_ashna_admin_clear_block_stats', array( $this, 'ajax_clear_block_stats' ) );
 		add_action( 'wp_ajax_ashna_admin_trust_proxy', array( $this, 'ajax_trust_proxy' ) );
+		add_action( 'wp_ajax_ashna_admin_whitelist_ip', array( $this, 'ajax_whitelist_ip' ) );
 		add_action( 'wp_ajax_ashna_admin_fetch_arvan_ranges', array( $this, 'ajax_fetch_arvan_ranges' ) );
 		add_action( 'wp_ajax_ashna_admin_sso_check', array( $this, 'ajax_sso_check' ) );
+		add_action( 'wp_ajax_ashna_admin_migration_scan', array( $this, 'ajax_migration_scan' ) );
+		add_action( 'wp_ajax_ashna_admin_migration_batch', array( $this, 'ajax_migration_batch' ) );
+		add_action( 'wp_ajax_ashna_admin_migration_rollback', array( $this, 'ajax_migration_rollback' ) );
+		add_action( 'wp_ajax_ashna_admin_dismiss_migration_banner', array( $this, 'ajax_dismiss_migration_banner' ) );
 		add_action( 'admin_notices', array( $this, 'proxy_hint_notice' ) );
 	}
 
@@ -10555,7 +15859,7 @@ class Ashna_Admin {
 		printf(
 			'<div class="notice notice-warning"><p><strong>آشنا:</strong> %s <a href="%s">%s</a></p></div>',
 			esc_html( sprintf( 'درخواست‌های ورود با هدر CDN/پراکسی از آی‌پی %s می‌رسند که در فهرست پراکسی‌های مورد اعتماد نیست؛ تا اضافه نشود، کاربران پشت آن یک آی‌پی حساب می‌شوند.', $hint['remote'] ) ),
-			esc_url( admin_url( 'admin.php?page=ashna-otp#security_firewall' ) ),
+			esc_url( admin_url( 'admin.php?page=ashna-otp#security_firewall/ashna-real-ip-card' ) ),
 			'بررسی در «امنیت و ضد اسپم»'
 		);
 	}
@@ -10580,6 +15884,24 @@ class Ashna_Admin {
 		Ashna_Rate_Limiter::end_attack_mode();
 		$this->clean_output_buffers();
 		wp_send_json_success( array( 'message' => 'حالت حمله پایان یافت؛ فرم به حالت عادی برگشت.' ) );
+	}
+
+	/**
+	 * AJAX Handler: reset today's blocked-requests counter and list.
+	 */
+	public function ajax_clear_block_stats() {
+		if ( ! isset( $_REQUEST['nonce'] ) || ! is_scalar( $_REQUEST['nonce'] ) || false === check_ajax_referer( 'ashna_admin_nonce', 'nonce', false ) ) {
+			wp_die( -1, 403 );
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'دسترسی غیرمجاز.' ) );
+			return;
+		}
+		Ashna_Rate_Limiter::clear_block_stats();
+		$this->clean_output_buffers();
+		wp_send_json_success( array( 'message' => 'آمار درخواست‌های ردشده‌ی امروز پاک‌سازی شد.' ) );
 	}
 
 	/**
@@ -10615,8 +15937,50 @@ class Ashna_Admin {
 		$this->clean_output_buffers();
 		wp_send_json_success(
 			array(
-				'message' => 'آی‌پی به فهرست پراکسی‌های مورد اعتماد اضافه شد.',
-				'list'    => $settings['trusted_proxies'],
+				'message'     => 'آی‌پی به فهرست پراکسی‌های مورد اعتماد اضافه شد.',
+				'list'        => $settings['trusted_proxies'],
+				'diagnostics' => Ashna_IP::diagnostics(),
+			)
+		);
+	}
+
+	/**
+	 * AJAX Handler: add an IP address (typically the admin's current IP) to whitelisted_identifiers.
+	 */
+	public function ajax_whitelist_ip() {
+		if ( ! isset( $_REQUEST['nonce'] ) || ! is_scalar( $_REQUEST['nonce'] ) || false === check_ajax_referer( 'ashna_admin_nonce', 'nonce', false ) ) {
+			wp_die( -1, 403 );
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'دسترسی غیرمجاز.' ) );
+			return;
+		}
+		$raw_ip = isset( $_POST['ip'] ) ? sanitize_text_field( wp_unslash( $_POST['ip'] ) ) : '';
+		$ip     = '' !== $raw_ip ? Ashna_IP::valid( $raw_ip ) : Ashna_Helper::get_client_ip();
+		$ip     = Ashna_IP::valid( $ip );
+		if ( '' === $ip ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'آی‌پی معتبر یافت نشد.' ) );
+			return;
+		}
+		$settings = Ashna_Helper::get_settings();
+		$list     = array_filter( array_map( 'trim', preg_split( '/[\r\n,]+/', (string) $settings['whitelisted_identifiers'] ) ) );
+		if ( ! in_array( $ip, $list, true ) ) {
+			$list[] = $ip;
+		}
+		$settings['whitelisted_identifiers'] = implode( "\n", array_values( array_unique( $list ) ) );
+		Ashna_Helper::save_settings( $settings );
+
+		$this->clean_output_buffers();
+		wp_send_json_success(
+			array(
+				'message'        => sprintf( 'آی‌پی %s به لیست سفید اضافه شد.', $ip ),
+				'ip'             => $ip,
+				'list'           => $settings['whitelisted_identifiers'],
+				'geo'            => Ashna_IP::geo_diagnostics( $ip ),
+				'is_whitelisted' => Ashna_Security::is_whitelisted( '', $ip ),
 			)
 		);
 	}
@@ -10816,6 +16180,7 @@ class Ashna_Admin {
 			'ashna-ui-sidebar-collapse' => ASHNA_OTP_PATH . 'assets/js/sidebar-collapse.js',
 			'ashna-ui-help-tooltips'    => ASHNA_OTP_PATH . 'assets/js/help-tooltips.js',
 			'ashna-refinement-runtime'  => ASHNA_OTP_PATH . 'assets/js/refinement-runtime.js',
+			'ashna-seasonal-snow'       => ASHNA_OTP_PATH . 'assets/js/seasonal-snow.js',
 		);
 		foreach ( $ui_scripts as $ui_script_handle => $ui_script_file ) {
 			if ( ! file_exists( $ui_script_file ) ) {
@@ -10838,11 +16203,19 @@ class Ashna_Admin {
 		$clean    = array();
 		$existing = Ashna_Helper::get_settings();
 
-		// A secret field is never rendered with its value, so an empty submit means "unchanged".
+		// Write-only secret fields are never rendered with their value, so an empty submit means "unchanged".
 		$secret_keys = array( 'sso_google_client_secret', 'sso_telegram_client_secret' );
 
 		$checkbox_keys = array(
 			'auto_register',
+			'allow_international_phones',
+			'smart_routing_enabled',
+			'eitaa_enabled',
+			'rubika_enabled',
+			'telegram_enabled',
+			'whatsapp_enabled',
+			'whatsapp_include_copy_btn',
+			'enable_webotp',
 			'allow_password_login',
 			'enable_passkey',
 			'passkey_prompt_after_otp',
@@ -10852,6 +16225,7 @@ class Ashna_Admin {
 			'show_debug_code_in_toast',
 			'wc_replace_myaccount',
 			'wc_checkout_otp_box',
+			'wc_checkout_inline_verify',
 			'wp_login_integration',
 			'enable_global_modal',
 			'modal_mobile_sheet',
@@ -10860,6 +16234,9 @@ class Ashna_Admin {
 			'otp_auto_submit',
 			'error_shake_effect',
 			'trust_proxy_headers',
+			'geo_allow_email_otp',
+			'auto_blacklist_enabled',
+			'exponential_backoff_enabled',
 			'delete_data_on_uninstall',
 			'gateway_adaptive',
 			'gateway_probe',
@@ -10869,6 +16246,8 @@ class Ashna_Admin {
 			'login_url_to_ashna',
 			'replace_member_forms',
 			'dokan_vendor_signup',
+			'lms_otp_integration',
+			'wcfm_integration',
 			'sso_google_enabled',
 			'sso_telegram_enabled',
 			'sso_show_on_forms',
@@ -10879,6 +16258,10 @@ class Ashna_Admin {
 			'otp_length',
 			'otp_expiry',
 			'resend_cooldown',
+			'exponential_backoff_max',
+			'smart_route_unverified_threshold',
+			'smart_route_lookback_hours',
+			'smart_route_step2_helper_sec',
 			'border_radius',
 			'form_max_width',
 			'standalone_page_id',
@@ -10895,11 +16278,17 @@ class Ashna_Admin {
 			'max_ip_requests_per_hour',
 			'max_verify_attempts',
 			'lockout_duration',
+			'auto_blacklist_threshold',
+			'auto_blacklist_window_hours',
+			'auto_blacklist_duration_hours',
 			'log_retention_days',
 			'gateway_timeout',
 			'gateway_cooldown',
 			'msgway_sms_line',
 			'msgway_messenger_provider',
+			'eitaa_msgway_provider',
+			'rubika_msgway_provider',
+			'telegram_gateway_ttl',
 			'session_days',
 			'max_requests_per_day',
 			'max_ip_requests_per_minute',
@@ -10913,6 +16302,8 @@ class Ashna_Admin {
 		// limit off completely (0 = unlimited), which used to be silently floored to 1.
 		$zero_ok_keys = array(
 			'standalone_page_id',
+			'smart_route_unverified_threshold',
+			'smart_route_step2_helper_sec',
 			'max_subnet_requests_per_minute',
 			'attack_mode_threshold',
 			'daily_send_cap',
@@ -10920,10 +16311,15 @@ class Ashna_Admin {
 			'max_requests_per_day',
 			'max_ip_requests_per_minute',
 			'max_ip_requests_per_hour',
+			'eitaa_msgway_provider',
+			'rubika_msgway_provider',
 		);
 
 		$textarea_keys = array(
 			'bale_message_template',
+			'eitaa_message_template',
+			'rubika_message_template',
+			'telegram_message_template',
 			'email_body_text',
 			'welcome_message_text',
 			'split_features',
@@ -10949,6 +16345,11 @@ class Ashna_Admin {
 		$redirect_url_keys = array( 'redirect_url', 'custom_redirect_url', 'admin_redirect_url' );
 
 		foreach ( $defaults as $key => $default_val ) {
+			if ( 'custom_registration_fields' === $key ) {
+				$raw_fields    = isset( $raw[ $key ] ) && is_array( $raw[ $key ] ) ? $raw[ $key ] : array();
+				$clean[ $key ] = class_exists( 'Ashna_Reg_Fields' ) ? Ashna_Reg_Fields::sanitize_fields_list( $raw_fields ) : array();
+				continue;
+			}
 			if ( 'role_redirects' === $key ) {
 				// role => URL; unknown roles and empty URLs are dropped.
 				$clean[ $key ] = array();
@@ -10983,6 +16384,8 @@ class Ashna_Admin {
 				} else {
 					$clean[ $key ] = $val > 0 ? $val : $default_val;
 				}
+			} elseif ( 'telegram_message_template' === $key ) {
+				$clean[ $key ] = isset( $raw[ $key ] ) ? Ashna_Helper::sanitize_telegram_template( $raw[ $key ] ) : $default_val;
 			} elseif ( in_array( $key, $textarea_keys, true ) ) {
 				$clean[ $key ] = isset( $raw[ $key ] ) ? sanitize_textarea_field( $raw[ $key ] ) : $default_val;
 			} elseif ( in_array( $key, $url_keys, true ) ) {
@@ -10994,6 +16397,12 @@ class Ashna_Admin {
 
 		foreach ( $secret_keys as $secret_key ) {
 			if ( '' === trim( (string) $clean[ $secret_key ] ) ) {
+				$clean[ $secret_key ] = isset( $existing[ $secret_key ] ) ? (string) $existing[ $secret_key ] : '';
+			}
+		}
+
+		foreach ( Ashna_Helper::secret_setting_keys() as $secret_key ) {
+			if ( ! array_key_exists( $secret_key, $raw ) || ( isset( $clean[ $secret_key ] ) && Ashna_Helper::REDACTED_SECRET === trim( (string) $clean[ $secret_key ] ) ) ) {
 				$clean[ $secret_key ] = isset( $existing[ $secret_key ] ) ? (string) $existing[ $secret_key ] : '';
 			}
 		}
@@ -11010,12 +16419,172 @@ class Ashna_Admin {
 			$clean['custom_redirect_url'] = $clean['redirect_url'];
 		}
 
-		$clean['otp_length']       = max( 4, min( 8, $clean['otp_length'] ) );
+		$clean['otp_length']         = max( 4, min( 8, $clean['otp_length'] ) );
+		$clean['otp_expiry']         = max( 30, min( 1800, (int) $clean['otp_expiry'] ) );
+		$clean['resend_cooldown']    = max( 15, min( 600, (int) $clean['resend_cooldown'] ) );
+		$clean['exponential_backoff_max'] = max( 60, min( 1800, (int) $clean['exponential_backoff_max'] ) );
+		$clean['webotp_origin_host'] = Ashna_Helper::sanitize_webotp_host( isset( $clean['webotp_origin_host'] ) ? $clean['webotp_origin_host'] : '' );
+		$clean['messenger_priority_order'] = Ashna_Helper::sanitize_messenger_priority_order( isset( $clean['messenger_priority_order'] ) ? $clean['messenger_priority_order'] : '' );
+		$clean['telegram_gateway_ttl']     = max( 30, min( 3600, (int) $clean['telegram_gateway_ttl'] ) );
+		if ( ! in_array( $clean['eitaa_mode'], array( 'msgway', 'bot' ), true ) ) {
+			$clean['eitaa_mode'] = 'msgway';
+		}
+		if ( ! in_array( $clean['rubika_mode'], array( 'msgway', 'bot' ), true ) ) {
+			$clean['rubika_mode'] = 'msgway';
+		}
+		if ( ! in_array( $clean['telegram_mode'], array( 'gateway', 'bot' ), true ) ) {
+			$clean['telegram_mode'] = 'gateway';
+		}
+		if ( ! preg_match( '/^v\d+\.\d+$/', (string) $clean['whatsapp_api_version'] ) ) {
+			$clean['whatsapp_api_version'] = 'v21.0';
+		}
+		if ( $clean['resend_cooldown'] > $clean['otp_expiry'] ) {
+			$clean['resend_cooldown'] = $clean['otp_expiry'];
+		}
+		if ( $clean['exponential_backoff_max'] < $clean['resend_cooldown'] ) {
+			$clean['exponential_backoff_max'] = $clean['resend_cooldown'];
+		}
+		if ( ! in_array( $clean['login_mode'], array( 'phone_and_email', 'phone_only', 'email_only' ), true ) ) {
+			$clean['login_mode'] = 'phone_and_email';
+		}
+		if ( ! in_array( $clean['mobile_delivery_channel'], array( 'sms_fallback_bale', 'bale_fallback_sms', 'messenger_fallback_sms', 'intl_fallback_sms', 'both', 'sms', 'bale', 'messenger', 'intl' ), true ) ) {
+			$clean['mobile_delivery_channel'] = 'sms_fallback_bale';
+		}
+		if ( ! in_array( $clean['smart_route_foreign_mode'], array( 'off', 'auto_intl_then_email', 'intl_messenger', 'switch_email' ), true ) ) {
+			$clean['smart_route_foreign_mode'] = 'auto_intl_then_email';
+		}
+		if ( ! in_array( $clean['smart_route_sms_fail_mode'], array( 'off', 'messenger_then_email', 'switch_messenger', 'switch_email' ), true ) ) {
+			$clean['smart_route_sms_fail_mode'] = 'messenger_then_email';
+		}
+		if ( ! in_array( $clean['geo_protection_mode'], array( 'off', 'captcha', 'block' ), true ) ) {
+			$clean['geo_protection_mode'] = 'off';
+		}
+		if ( ! in_array( $clean['geo_block_scope'], array( 'otp_only', 'all_auth' ), true ) ) {
+			$clean['geo_block_scope'] = 'otp_only';
+		}
+		if ( '' === trim( (string) $clean['geo_block_message'] ) ) {
+			$clean['geo_block_message'] = 'امکان ارسال کد یا ورود از موقعیت جغرافیایی فعلی شما محدود شده است.';
+		}
+		$clean['auto_blacklist_threshold']      = max( 2, min( 20, (int) $clean['auto_blacklist_threshold'] ) );
+		$clean['auto_blacklist_window_hours']   = max( 1, min( 168, (int) $clean['auto_blacklist_window_hours'] ) );
+		$clean['auto_blacklist_duration_hours'] = max( 1, min( 720, (int) $clean['auto_blacklist_duration_hours'] ) );
+		if ( ! in_array( $clean['auto_blacklist_targets'], array( 'ip_only', 'both' ), true ) ) {
+			$clean['auto_blacklist_targets'] = 'ip_only';
+		}
+		$clean['smart_route_unverified_threshold'] = max( 0, min( 5, (int) $clean['smart_route_unverified_threshold'] ) );
+		$clean['smart_route_lookback_hours']       = max( 1, min( 168, (int) $clean['smart_route_lookback_hours'] ) );
+		$clean['smart_route_step2_helper_sec']     = max( 0, min( 120, (int) $clean['smart_route_step2_helper_sec'] ) );
+		$valid_sms_gateways = array_keys( Ashna_Gateway_Manager::get_sms_gateways() );
+		if ( ! in_array( $clean['active_sms_gateway'], $valid_sms_gateways, true ) ) {
+			$clean['active_sms_gateway'] = 'sandbox';
+		}
+		$backup_keys = array( 'backup_sms_gateway_1', 'backup_sms_gateway_2', 'backup_sms_gateway_3' );
+		if (
+			( '' === (string) $clean['backup_sms_gateway_1'] || 'none' === $clean['backup_sms_gateway_1'] )
+			&& ! empty( $clean['backup_sms_gateway'] )
+			&& 'none' !== $clean['backup_sms_gateway']
+		) {
+			$clean['backup_sms_gateway_1'] = $clean['backup_sms_gateway'];
+		}
+		$used_sms_gateways = array(
+			$clean['active_sms_gateway'] => true,
+			'sandbox'                    => true,
+		);
+		foreach ( $backup_keys as $backup_key ) {
+			$gw_id = isset( $clean[ $backup_key ] ) ? (string) $clean[ $backup_key ] : 'none';
+			if (
+				'none' === $gw_id
+				|| '' === $gw_id
+				|| isset( $used_sms_gateways[ $gw_id ] )
+				|| ! in_array( $gw_id, $valid_sms_gateways, true )
+			) {
+				$clean[ $backup_key ] = 'none';
+			} else {
+				$clean[ $backup_key ]        = $gw_id;
+				$used_sms_gateways[ $gw_id ] = true;
+			}
+		}
+		$clean['backup_sms_gateway'] = $clean['backup_sms_gateway_1'];
+		if ( ! in_array( $clean['require_name_on_register'], array( 'disabled', 'optional', 'required' ), true ) ) {
+			$clean['require_name_on_register'] = 'optional';
+		}
+		if ( ! in_array( $clean['require_email_on_register'], array( 'disabled', 'optional', 'required' ), true ) ) {
+			$clean['require_email_on_register'] = 'disabled';
+		}
+		if ( 'referer' === $clean['redirect_behavior'] ) {
+			$clean['redirect_behavior'] = 'auto';
+		} elseif ( 'myaccount' === $clean['redirect_behavior'] ) {
+			$clean['redirect_behavior'] = 'my_account';
+		}
+		if ( ! in_array( $clean['redirect_behavior'], array( 'auto', 'my_account', 'home', 'custom' ), true ) ) {
+			$clean['redirect_behavior'] = 'auto';
+		}
+		$appearance_enums = array(
+			'form_layout'       => array( 'card', 'split_right', 'split_left' ),
+			'card_position'     => array( 'center', 'right', 'left' ),
+			'modal_style'       => array( 'center', 'drawer_left', 'drawer_right', 'bottom_sheet' ),
+			'canvas_bg_style'   => array( 'mesh_dark', 'mesh_light', 'brand_gradient', 'solid', 'custom_image' ),
+			'button_bg_mode'    => array( 'solid', 'gradient' ),
+			'card_shadow'       => array( 'none', 'soft', 'medium', 'deep', 'glow' ),
+			'card_border_style' => array( 'subtle', 'none', 'top_accent', 'glow' ),
+			'bg_pattern'        => array( 'none', 'dots', 'grid', 'waves', 'geometric' ),
+			'font_family'       => array( 'vazirmatn', 'iransans', 'yekanbakh', 'dana', 'estedad', 'theme_inherit' ),
+			'input_style'       => array( 'filled', 'outlined', 'underlined', 'soft_pill' ),
+			'input_addon_style' => array( 'icon', 'ir_flag', 'none' ),
+			'digit_box_style'   => array( 'box', 'underline', 'pill', 'separated_glow', 'connected' ),
+			'timer_style'       => array( 'progress_bar', 'circular_ring', 'minimal_badge', 'simple_text' ),
+			'form_animation'    => array( 'fade_up', 'zoom_spring', 'slide_rtl', 'none' ),
+		);
+		foreach ( $appearance_enums as $enum_key => $allowed_vals ) {
+			if ( ! in_array( $clean[ $enum_key ], $allowed_vals, true ) ) {
+				$clean[ $enum_key ] = $defaults[ $enum_key ];
+			}
+		}
+
+		$appearance_colors = array(
+			'primary_color',
+			'secondary_color',
+			'card_bg_color',
+			'text_color',
+			'split_bg_color',
+			'canvas_bg_color',
+			'card_glow_color',
+			'input_bg_color',
+			'input_border_color',
+		);
+		foreach ( $appearance_colors as $color_key ) {
+			$clean[ $color_key ] = Ashna_Helper::sanitize_hex( $clean[ $color_key ], $defaults[ $color_key ] );
+		}
+
+		$appearance_ranges = array(
+			'border_radius'      => array( 0, 28 ),
+			'backdrop_blur'      => array( 0, 32 ),
+			'card_bg_opacity'    => array( 25, 100 ),
+			'card_padding'       => array( 20, 48 ),
+			'title_font_size'    => array( 16, 28 ),
+			'subtitle_font_size' => array( 12, 17 ),
+			'btn_font_size'      => array( 13, 18 ),
+			'input_height'       => array( 42, 58 ),
+			'digit_box_size'     => array( 38, 58 ),
+			'digit_box_gap'      => array( 4, 14 ),
+		);
+		foreach ( $appearance_ranges as $range_key => $bounds ) {
+			$clean[ $range_key ] = max( $bounds[0], min( $bounds[1], (int) $clean[ $range_key ] ) );
+		}
 		$clean['form_max_width']   = max( 320, min( 640, $clean['form_max_width'] ) );
 		$clean['gateway_timeout']  = max( 2, min( 15, $clean['gateway_timeout'] ) );
 		$clean['gateway_cooldown'] = max( 1, min( 60, $clean['gateway_cooldown'] ) );
 		$clean['session_days']     = max( 1, min( 365, $clean['session_days'] ) );
 		$clean['attack_mode_minutes'] = max( 5, min( 1440, $clean['attack_mode_minutes'] ) );
+		$clean['lockout_duration']    = max( 60, (int) $clean['lockout_duration'] );
+		$clean['log_retention_days']  = max( 1, min( 365, (int) $clean['log_retention_days'] ) );
+		$clean['max_verify_attempts'] = max( 2, (int) $clean['max_verify_attempts'] );
+		if ( (int) $clean['max_ip_requests_per_hour'] > 0 ) {
+			$clean['max_ip_requests_per_hour'] = max( 2, (int) $clean['max_ip_requests_per_hour'] );
+		}
+		if ( ! in_array( $clean['captcha_type'], array( 'none', 'math', 'text', 'arcaptcha', 'recaptcha_v3', 'turnstile' ), true ) ) {
+			$clean['captcha_type'] = 'none';
+		}
 
 		// Trusted proxies: keep valid IPs/CIDRs only, one per line.
 		$proxies = array();
@@ -11179,7 +16748,7 @@ class Ashna_Admin {
 		wp_send_json_success(
 			array(
 				'message'  => 'تنظیمات با موفقیت ذخیره شد!',
-				'settings' => $clean,
+				'settings' => Ashna_Helper::export_settings( false ),
 			)
 		);
 	}
@@ -11203,9 +16772,16 @@ class Ashna_Admin {
 			return; // wp_send_json() ends the request: never continue past a response.
 		}
 
-		$recipient  = isset( $_POST['recipient'] ) ? sanitize_text_field( wp_unslash( $_POST['recipient'] ) ) : '';
-		$channel    = isset( $_POST['channel'] ) ? sanitize_text_field( wp_unslash( $_POST['channel'] ) ) : 'sms';
-		$gateway_id = isset( $_POST['gateway_id'] ) ? sanitize_text_field( wp_unslash( $_POST['gateway_id'] ) ) : '';
+		$recipient  = isset( $_POST['recipient'] ) ? sanitize_text_field( Ashna_Helper::as_string( wp_unslash( $_POST['recipient'] ) ) ) : '';
+		$channel    = isset( $_POST['channel'] ) ? sanitize_text_field( Ashna_Helper::as_string( wp_unslash( $_POST['channel'] ) ) ) : 'sms';
+		$gateway_id = isset( $_POST['gateway_id'] ) ? sanitize_text_field( Ashna_Helper::as_string( wp_unslash( $_POST['gateway_id'] ) ) ) : '';
+
+		$allowed_channels = array( 'sms', 'bale', 'eitaa', 'rubika', 'messenger', 'telegram', 'whatsapp', 'intl', 'intl_fallback_sms', 'messenger_fallback_sms', 'email', 'smart' );
+		if ( ! in_array( $channel, $allowed_channels, true ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'کانال ارسال انتخاب‌شده معتبر نیست.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
 
 		if ( empty( $recipient ) ) {
 			$this->clean_output_buffers();
@@ -11217,6 +16793,94 @@ class Ashna_Admin {
 		if ( 'invalid' === $parsed['type'] ) {
 			$this->clean_output_buffers();
 			wp_send_json_error( array( 'message' => 'شماره موبایل یا آدرس ایمیل وارد شده معتبر نیست.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		if ( 'email' === $channel && 'email' !== $parsed['type'] ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'برای تست از طریق ایمیل، لطفاً یک آدرس ایمیل معتبر وارد کنید.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		if ( ! in_array( $channel, array( 'email', 'smart' ), true ) && 'phone' !== $parsed['type'] ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'برای تست پیامک، بله یا پیام‌رسان ایرانی، لطفاً شماره موبایل معتبر وارد کنید.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		if ( 'smart' === $channel ) {
+			$route = Ashna_Gateway_Manager::resolve_smart_route( $parsed['normalized'], $parsed['type'] );
+			if ( 'switch_form' === $route['action'] ) {
+				$this->clean_output_buffers();
+				wp_send_json_success(
+					array(
+						'message'    => sprintf( 'تصمیم روتر هوشمند: سوئیچ خودکار فرم به ایمیل | دلیل: %s', $route['reason'] ),
+						'code'       => '',
+						'channel'    => 'smart_switch:' . $route['target'],
+						'gateway'    => 'smart-router',
+						'elapsed_ms' => 0,
+						'response'   => $route['warning'],
+						'trace'      => 'action=switch_form | target=' . $route['target'] . ' | reason=' . $route['reason'],
+					)
+				);
+				return;
+			}
+			$smart_forced = ( 'route_channel' === $route['action'] ) ? (string) $route['forced_channel'] : '';
+			$smart_opts   = '' !== $smart_forced
+				? array( 'respect_circuit' => true, 'smart_note' => 'admin_test_' . $route['reason'] )
+				: array();
+			$result = Ashna_Gateway_Manager::dispatch_otp( $parsed['normalized'], $parsed['type'], $smart_forced, '', 0, $smart_opts );
+			$this->clean_output_buffers();
+			if ( is_wp_error( $result ) ) {
+				if ( 'email' === $route['fallback_target'] ) {
+					wp_send_json_success(
+						array(
+							'message'    => 'ارسال مستقیم ناموفق بود؛ روتر هوشمند در فرم واقعی کاربر را به ایمیل سوئیچ می‌کند.',
+							'code'       => '',
+							'channel'    => 'smart_switch:email',
+							'gateway'    => 'smart-router',
+							'elapsed_ms' => 0,
+							'response'   => $route['warning'] . ' (خطای درگاه: ' . $result->get_error_message() . ')',
+							'trace'      => 'action=route_channel->fallback_switch_email | reason=' . $route['reason'],
+						)
+					);
+					return;
+				}
+				wp_send_json_error(
+					array(
+						'message' => 'خطا در ارسال تست Smart Routing: ' . $result->get_error_message(),
+					)
+				);
+				return;
+			}
+			$mode_note = 'route_channel' === $route['action']
+				? 'تغییر مسیر هوشمند (' . $route['reason'] . ')'
+				: ( Ashna_Helper::is_smart_routing_active() ? 'مسیر عادی سایت (بدون نیاز به تغییر مسیر)' : 'مسیر عادی سایت (Smart Routing در حالت فعلی غیرفعال است)' );
+			wp_send_json_success(
+				array(
+					'message'    => sprintf(
+						'%s | کد: %s | درگاه: %s | زمان: %s ثانیه',
+						$mode_note,
+						$result['code'],
+						$result['gateway'],
+						number_format( $result['elapsed_ms'] / 1000, 1 )
+					),
+					'code'       => (string) $result['code'],
+					'channel'    => (string) $result['channel'],
+					'gateway'    => (string) $result['gateway'],
+					'elapsed_ms' => (int) $result['elapsed_ms'],
+					'response'   => ( '' !== $route['warning'] ? $route['warning'] . ' | ' : '' ) . $result['response'],
+					'trace'      => isset( $result['trace'] ) ? (string) $result['trace'] : '',
+				)
+			);
+			return;
+		}
+
+		if ( 'sms' !== $channel ) {
+			$gateway_id = '';
+		} elseif ( '' !== $gateway_id && ! array_key_exists( $gateway_id, Ashna_Gateway_Manager::get_sms_gateways() ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'درگاه پیامک انتخاب‌شده معتبر نیست.' ) );
 			return; // wp_send_json() ends the request: never continue past a response.
 		}
 
@@ -11233,13 +16897,19 @@ class Ashna_Admin {
 
 		wp_send_json_success(
 			array(
-				'message' => sprintf(
+				'message'    => sprintf(
 					'ارسال تست موفق! کد تولیدشده: %s | درگاه: %s | زمان: %s ثانیه | پاسخ: %s',
 					$result['code'],
 					$result['gateway'],
 					number_format( $result['elapsed_ms'] / 1000, 1 ),
 					$result['response']
 				),
+				'code'       => (string) $result['code'],
+				'channel'    => (string) $result['channel'],
+				'gateway'    => (string) $result['gateway'],
+				'elapsed_ms' => (int) $result['elapsed_ms'],
+				'response'   => (string) $result['response'],
+				'trace'      => isset( $result['trace'] ) ? (string) $result['trace'] : '',
 			)
 		);
 	}
@@ -11301,6 +16971,108 @@ class Ashna_Admin {
 	}
 
 	/**
+	 * AJAX Handler: Remove an auto-escalated expiring firewall ban immediately.
+	 */
+	public function ajax_unblock_temp() {
+		if ( ! isset( $_REQUEST['nonce'] ) || ! is_scalar( $_REQUEST['nonce'] ) || false === check_ajax_referer( 'ashna_admin_nonce', 'nonce', false ) ) {
+			wp_die( -1, 403 );
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'دسترسی غیرمجاز.' ) );
+			return;
+		}
+		$key = isset( $_POST['key'] ) ? sanitize_text_field( wp_unslash( $_POST['key'] ) ) : '';
+		if ( '' === $key ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'شناسه نامعتبر است.' ) );
+			return;
+		}
+		$removed = Ashna_Security::unblock_temp_blacklist( $key );
+		$this->clean_output_buffers();
+		if ( ! $removed ) {
+			wp_send_json_error( array( 'message' => 'موردی با این شناسه در فایروال موقت یافت نشد.' ) );
+			return;
+		}
+		wp_send_json_success(
+			array(
+				'message'        => 'جریمه موقت با موفقیت لغو شد.',
+				'temp_blacklist' => Ashna_Security::get_active_temp_blacklist(),
+			)
+		);
+	}
+
+	/**
+	 * AJAX Handler: Export JSON Settings (redacted by default, plaintext when explicitly requested)
+	 */
+	public function ajax_export_settings() {
+		if ( ! isset( $_REQUEST['nonce'] ) || ! is_scalar( $_REQUEST['nonce'] ) || false === check_ajax_referer( 'ashna_admin_nonce', 'nonce', false ) ) {
+			wp_die( -1, 403 );
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'دسترسی غیرمجاز.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		$raw_flag        = isset( $_POST['include_secrets'] ) ? Ashna_Helper::as_string( wp_unslash( $_POST['include_secrets'] ) ) : '0';
+		$include_secrets = in_array( $raw_flag, array( '1', 'true', 'yes' ), true );
+
+		$this->clean_output_buffers();
+		wp_send_json_success(
+			array(
+				'settings'         => Ashna_Helper::export_settings( $include_secrets ),
+				'secrets_included' => $include_secrets,
+			)
+		);
+	}
+
+	/**
+	 * AJAX Handler: Purge expired OTP logs immediately and verify daily cleanup cron
+	 */
+	public function ajax_purge_logs() {
+		if ( ! isset( $_REQUEST['nonce'] ) || ! is_scalar( $_REQUEST['nonce'] ) || false === check_ajax_referer( 'ashna_admin_nonce', 'nonce', false ) ) {
+			wp_die( -1, 403 );
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'دسترسی غیرمجاز.' ) );
+			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		$raw_days = isset( $_POST['days'] ) ? Ashna_Helper::as_string( wp_unslash( $_POST['days'] ) ) : '';
+		$days     = '' !== trim( $raw_days ) ? absint( Ashna_Helper::convert_digits( $raw_days ) ) : 0;
+		if ( $days < 1 ) {
+			$days = absint( Ashna_Helper::get_option( 'log_retention_days', 30 ) );
+		}
+		$days = max( 1, min( 365, $days ) );
+
+		$deleted = Ashna_Logger::clear_logs( false, $days );
+		Ashna_Security::purge_used_captcha_tokens();
+
+		$summary = Ashna_Logger::maintenance_summary();
+
+		$this->clean_output_buffers();
+		wp_send_json_success(
+			array(
+				'message'      => $deleted > 0
+					? sprintf( '%s لاگ قدیمی‌تر از %s روز پاکسازی شد.', number_format_i18n( $deleted ), number_format_i18n( $days ) )
+					: sprintf( 'لاگ قدیمی‌تر از %s روز برای پاکسازی وجود نداشت.', number_format_i18n( $days ) ),
+				'deleted'      => (int) $deleted,
+				'days'         => (int) $days,
+				'total_logs'   => (int) $summary['total_logs'],
+				'expired_logs' => (int) $summary['expired_logs'],
+				'next_cleanup' => (string) $summary['next_cleanup'],
+			)
+		);
+	}
+
+	/**
 	 * AJAX Handler: Import JSON Settings
 	 */
 	public function ajax_import_settings() {
@@ -11322,20 +17094,43 @@ class Ashna_Admin {
 		$json_raw = isset( $_POST['json_data'] ) ? Ashna_Helper::as_string( wp_unslash( $_POST['json_data'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$decoded  = json_decode( $json_raw, true );
 
-		if ( ! is_array( $decoded ) ) {
+		$defaults        = Ashna_Helper::default_settings();
+		$is_list         = ! is_array( $decoded ) || empty( $decoded ) || ( function_exists( 'wp_is_numeric_array' ) ? wp_is_numeric_array( $decoded ) : array_keys( $decoded ) === range( 0, count( $decoded ) - 1 ) );
+		$meta            = is_array( $decoded ) && isset( $decoded['_ashna_meta'] ) && is_array( $decoded['_ashna_meta'] ) ? $decoded['_ashna_meta'] : array();
+		if ( is_array( $decoded ) ) {
+			unset( $decoded['_ashna_meta'] );
+		}
+		$recognized_keys = is_array( $decoded ) ? array_intersect_key( $decoded, $defaults ) : array();
+
+		if ( $is_list || empty( $recognized_keys ) ) {
 			$this->clean_output_buffers();
-			wp_send_json_error( array( 'message' => 'فرمت فایل یا متن JSON معتبر نیست.' ) );
+			wp_send_json_error( array( 'message' => 'فرمت JSON معتبر نیست یا هیچ کلید شناخته‌شده‌ای از تنظیمات آشنا در آن وجود ندارد.' ) );
 			return; // wp_send_json() ends the request: never continue past a response.
+		}
+
+		$redacted_backup = isset( $meta['secrets_included'] ) && false === (bool) $meta['secrets_included'];
+		if ( $redacted_backup ) {
+			foreach ( Ashna_Helper::secret_setting_keys() as $secret_key ) {
+				if ( ! array_key_exists( $secret_key, $decoded ) ) {
+					$decoded[ $secret_key ] = Ashna_Helper::REDACTED_SECRET;
+				}
+			}
 		}
 
 		// A file from an older version (or a partial one) lacks newer keys. On/off settings that
 		// are missing must keep their defaults instead of being read as "unchecked" (= off).
-		$clean = $this->sanitize_settings_payload( array_merge( Ashna_Helper::default_settings(), $decoded ) );
+		$clean = $this->sanitize_settings_payload( array_merge( $defaults, $decoded ) );
 		Ashna_Helper::save_settings( $clean );
 		Ashna_Failover::reset_circuits();
+		Ashna_Logger::flush_stats_cache();
 
 		$this->clean_output_buffers();
-		wp_send_json_success( array( 'message' => 'تنظیمات با موفقیت درون‌ریزی شد! در حال بارگذاری مجدد...' ) );
+		wp_send_json_success(
+			array(
+				'message'  => 'تنظیمات با موفقیت درون‌ریزی شد! در حال بارگذاری مجدد...',
+				'settings' => Ashna_Helper::export_settings( false ),
+			)
+		);
 	}
 
 	/**
@@ -11359,9 +17154,99 @@ class Ashna_Admin {
 
 		Ashna_Helper::save_settings( Ashna_Helper::default_settings() );
 		Ashna_Failover::reset_circuits(); // Retry sidelined gateways right after a settings change.
+		Ashna_Logger::flush_stats_cache();
 
 		$this->clean_output_buffers();
-		wp_send_json_success( array( 'message' => 'تمام تنظیمات به حالت پیش‌فرض بازنشانی شد!' ) );
+		wp_send_json_success(
+			array(
+				'message'  => 'تمام تنظیمات به حالت پیش‌فرض بازنشانی شد!',
+				'settings' => Ashna_Helper::export_settings( false ),
+			)
+		);
+	}
+
+	/**
+	 * Guard shared across admin AJAX endpoints: checks scalar nonce and manage_options capability.
+	 *
+	 * @return bool True when authorized.
+	 */
+	private function verify_admin_ajax() {
+		if ( ! isset( $_REQUEST['nonce'] ) || ! is_scalar( $_REQUEST['nonce'] ) || false === check_ajax_referer( 'ashna_admin_nonce', 'nonce', false ) ) {
+			wp_die( -1, 403 );
+			return false;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'دسترسی غیرمجاز.' ) );
+			return false;
+		}
+		return true;
+	}
+
+	/**
+	 * AJAX Handler: Read-Only Dry-Run Scan for Digits / MihanPanel Migration Wizard.
+	 */
+	public function ajax_migration_scan() {
+		if ( ! $this->verify_admin_ajax() ) {
+			return;
+		}
+		$scan = Ashna_Migrator::scan_environment();
+		$this->clean_output_buffers();
+		wp_send_json_success( $scan );
+	}
+
+	/**
+	 * AJAX Handler: Cursor-Paginated Batch Execution for Migration Wizard.
+	 */
+	public function ajax_migration_batch() {
+		if ( ! $this->verify_admin_ajax() ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$raw_payload = isset( $_POST['payload'] ) ? wp_unslash( $_POST['payload'] ) : '';
+		if ( is_string( $raw_payload ) && '' !== $raw_payload ) {
+			$decoded = json_decode( $raw_payload, true );
+			$args    = is_array( $decoded ) ? $decoded : array();
+		} elseif ( is_array( $raw_payload ) ) {
+			$args = $raw_payload;
+		} else {
+			$args = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		}
+
+		$result = Ashna_Migrator::run_batch( $args );
+		$this->clean_output_buffers();
+		wp_send_json_success( $result );
+	}
+
+	/**
+	 * AJAX Handler: Roll Back Last Migration Run in Cursor Batches.
+	 */
+	public function ajax_migration_rollback() {
+		if ( ! $this->verify_admin_ajax() ) {
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$run_id = isset( $_POST['run_id'] ) && is_scalar( $_POST['run_id'] ) ? sanitize_text_field( wp_unslash( $_POST['run_id'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$last_user_id = isset( $_POST['last_user_id'] ) ? absint( $_POST['last_user_id'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$batch_size = isset( $_POST['batch_size'] ) ? absint( $_POST['batch_size'] ) : 100;
+
+		$result = Ashna_Migrator::rollback_batch( $run_id, $last_user_id, $batch_size );
+		$this->clean_output_buffers();
+		wp_send_json_success( $result );
+	}
+
+	/**
+	 * AJAX Handler: Permanently Dismiss Dashboard Migration Callout Banner.
+	 */
+	public function ajax_dismiss_migration_banner() {
+		if ( ! $this->verify_admin_ajax() ) {
+			return;
+		}
+		Ashna_Migrator::dismiss_dashboard_banner();
+		$this->clean_output_buffers();
+		wp_send_json_success( array( 'dismissed' => true ) );
 	}
 
 	/**
@@ -11468,6 +17353,61 @@ class Ashna_Integrations {
 
 		Ashna_Integration_Dokan::boot();
 		Ashna_Integration_UM::boot();
+		Ashna_Integration_Tutor::boot();
+		Ashna_Integration_LearnDash::boot();
+		Ashna_Integration_WCFM::boot();
+	}
+
+	/**
+	 * Normalized Iranian phone variants for cross-plugin usermeta candidate lookup.
+	 *
+	 * @param string $identifier Normalized 09XXXXXXXXX phone.
+	 * @return string[]
+	 */
+	public static function phone_variants( $identifier ) {
+		return array_values(
+			array_unique(
+				array_filter(
+					array(
+						(string) $identifier,
+						Ashna_Helper::to_international_phone( $identifier, true ),
+						Ashna_Helper::to_international_phone( $identifier, false ),
+						ltrim( (string) $identifier, '0' ),
+					)
+				)
+			)
+		);
+	}
+
+	/**
+	 * Look up candidate user IDs holding a matching phone across flat usermeta keys.
+	 *
+	 * @param string[] $meta_keys  User meta keys to inspect.
+	 * @param string   $identifier Normalized 09XXXXXXXXX phone.
+	 * @return int[]
+	 */
+	public static function find_users_by_phone_meta( array $meta_keys, $identifier ) {
+		if ( empty( $meta_keys ) || '' === (string) $identifier ) {
+			return array();
+		}
+		$forms = self::phone_variants( $identifier );
+		$query = array( 'relation' => 'OR' );
+		foreach ( $meta_keys as $key ) {
+			$query[] = array(
+				'key'     => (string) $key,
+				'value'   => $forms,
+				'compare' => 'IN',
+			);
+		}
+		$found = get_users(
+			array(
+				'meta_query'  => $query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'number'      => 5,
+				'fields'      => 'ID',
+				'count_total' => false,
+			)
+		);
+		return array_values( array_map( 'absint', (array) $found ) );
 	}
 
 	/**
@@ -11616,6 +17556,18 @@ class Ashna_Integrations {
 			'wcm'         => array(
 				'name'   => 'WooCommerce Memberships',
 				'active' => function_exists( 'wc_memberships' ),
+			),
+			'tutor'       => array(
+				'name'   => 'Tutor LMS',
+				'active' => Ashna_Integration_Tutor::active(),
+			),
+			'learndash'   => array(
+				'name'   => 'LearnDash LMS',
+				'active' => Ashna_Integration_LearnDash::active(),
+			),
+			'wcfm'        => array(
+				'name'   => 'WCFM Marketplace',
+				'active' => Ashna_Integration_WCFM::active(),
 			),
 		);
 	}
@@ -11872,7 +17824,7 @@ class Ashna_Integration_Dokan {
 		$vendor = $pending['vendor'];
 		if ( $user && ! in_array( 'seller', (array) $user->roles, true ) && function_exists( 'dokan_user_update_to_seller' ) ) {
 			dokan_user_update_to_seller(
-				$user,
+				(int) $user->ID,
 				array(
 					'fname'    => $vendor['fname'],
 					'lname'    => $vendor['lname'],
@@ -12129,6 +18081,486 @@ class Ashna_Integration_UM {
 }
 
 
+// ---- Source: includes/integrations/class-ashna-integration-tutor.php ----
+/**
+ * Tutor LMS integration: phone candidate lookup, student/instructor phone sync,
+ * course/global login replacement, dashboard shortcode replacement, and default redirect.
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Integration_Tutor {
+
+	/**
+	 * Whether Tutor LMS is active.
+	 *
+	 * @return bool
+	 */
+	public static function active() {
+		return defined( 'TUTOR_VERSION' ) || function_exists( 'tutor' ) || function_exists( 'tutor_utils' );
+	}
+
+	/**
+	 * Register Tutor LMS hooks when Tutor is active and LMS integration is enabled.
+	 */
+	public static function boot() {
+		if ( ! self::active() || ! Ashna_Helper::get_option( 'lms_otp_integration', 1 ) ) {
+			return;
+		}
+		add_filter( 'ashna_otp_phone_candidates', array( __CLASS__, 'phone_candidates' ), 10, 2 );
+		add_action( 'ashna_otp_user_authenticated', array( __CLASS__, 'sync_phone' ), 10, 4 );
+		add_filter( 'tutor_get_template_path', array( __CLASS__, 'replace_login_template' ), 20, 2 );
+		add_filter( 'pre_do_shortcode_tag', array( __CLASS__, 'replace_dashboard_shortcode' ), 10, 3 );
+		add_filter( 'ashna_otp_default_redirect', array( __CLASS__, 'default_redirect' ), 10, 3 );
+	}
+
+	/**
+	 * Match existing Tutor LMS users whose mobile lives in `phone_number` or `_tutor_phone_number`.
+	 *
+	 * @param int[]  $ids        Candidate user IDs so far.
+	 * @param string $identifier Normalized 09XXXXXXXXX phone.
+	 * @return int[]
+	 */
+	public static function phone_candidates( $ids, $identifier ) {
+		$found = Ashna_Integrations::find_users_by_phone_meta( array( 'phone_number', '_tutor_phone_number' ), $identifier );
+		return array_values( array_unique( array_merge( (array) $ids, $found ) ) );
+	}
+
+	/**
+	 * Mirror verified Ashna mobile number into Tutor LMS's `phone_number` profile meta when empty.
+	 *
+	 * @param WP_User $user        Authenticated user.
+	 * @param string  $identifier  Normalized phone or email.
+	 * @param string  $type        phone|email.
+	 * @param bool    $is_new_user Whether freshly registered.
+	 */
+	public static function sync_phone( $user, $identifier, $type = 'phone', $is_new_user = false ) {
+		if ( ! $user instanceof WP_User ) {
+			return;
+		}
+		$phone = 'phone' === $type ? (string) $identifier : (string) get_user_meta( $user->ID, 'ashna_phone', true );
+		if ( '' === trim( $phone ) ) {
+			return;
+		}
+		$existing = trim( (string) get_user_meta( $user->ID, 'phone_number', true ) );
+		if ( '' === $existing ) {
+			update_user_meta( $user->ID, 'phone_number', $phone );
+		}
+	}
+
+	/**
+	 * Replace Tutor's global login / inline login template for logged-out visitors.
+	 *
+	 * @param string $template_location Resolved template file path.
+	 * @param string $template          Template identifier (e.g. 'global.login' or 'global/login').
+	 * @return string
+	 */
+	public static function replace_login_template( $template_location, $template ) {
+		if ( is_user_logged_in() || is_admin() || ! Ashna_Helper::get_option( 'lms_otp_integration', 1 ) ) {
+			return $template_location;
+		}
+		$norm = str_replace( '.', '/', trim( (string) $template ) );
+		if ( ! in_array( $norm, array( 'global/login', 'global/login-form' ), true ) ) {
+			return $template_location;
+		}
+		$custom = ASHNA_OTP_PATH . 'templates/tutor-login.php';
+		return is_file( $custom ) ? $custom : $template_location;
+	}
+
+	/**
+	 * Show Ashna's OTP form when a guest visits Tutor's [tutor_dashboard] page directly.
+	 *
+	 * @param false|string $output Shortcode short-circuit output.
+	 * @param string       $tag    Shortcode tag.
+	 * @param array|string $attr   Attributes.
+	 * @return false|string
+	 */
+	public static function replace_dashboard_shortcode( $output, $tag, $attr ) {
+		if ( false !== $output || 'tutor_dashboard' !== $tag || is_user_logged_in() || ! Ashna_Helper::get_option( 'lms_otp_integration', 1 ) ) {
+			return $output;
+		}
+		Ashna_Frontend::instance()->enqueue_assets( true );
+		$redirect = function_exists( 'tutor_utils' ) && is_object( tutor_utils() ) && method_exists( tutor_utils(), 'tutor_dashboard_url' )
+			? (string) tutor_utils()->tutor_dashboard_url()
+			: '';
+		return '<div class="ashna-tutor-login-wrap" dir="rtl">'
+			. Ashna_Frontend::get_login_form_html(
+				array(
+					'redirect' => $redirect,
+					'context'  => 'lms-tutor',
+				)
+			)
+			. '</div>';
+	}
+
+	/**
+	 * Send students signing in via Tutor login screens without an explicit course redirect to Tutor Dashboard.
+	 *
+	 * @param string  $redirect Current default destination.
+	 * @param WP_User $user     Authenticated user.
+	 * @param array   $context  Sign-in context.
+	 * @return string
+	 */
+	public static function default_redirect( $redirect, $user, $context ) {
+		if ( empty( $context['form'] ) || 'lms-tutor' !== $context['form'] ) {
+			return $redirect;
+		}
+		if ( function_exists( 'tutor_utils' ) && is_object( tutor_utils() ) && method_exists( tutor_utils(), 'tutor_dashboard_url' ) ) {
+			$dash = (string) tutor_utils()->tutor_dashboard_url();
+			if ( '' !== $dash ) {
+				return $dash;
+			}
+		}
+		return $redirect;
+	}
+}
+
+
+// ---- Source: includes/integrations/class-ashna-integration-learndash.php ----
+/**
+ * LearnDash LMS integration: replaces [learndash_login] and LearnDash course login modal
+ * for guests, syncs mobile numbers (`ld_phone`), and preserves course destination after login.
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Integration_LearnDash {
+
+	/**
+	 * Whether LearnDash LMS is active.
+	 *
+	 * @return bool
+	 */
+	public static function active() {
+		return defined( 'LEARNDASH_VERSION' ) || class_exists( 'SFWD_LMS' );
+	}
+
+	/**
+	 * Register LearnDash hooks when active and LMS integration is enabled.
+	 */
+	public static function boot() {
+		if ( ! self::active() || ! Ashna_Helper::get_option( 'lms_otp_integration', 1 ) ) {
+			return;
+		}
+		add_filter( 'ashna_otp_phone_candidates', array( __CLASS__, 'phone_candidates' ), 10, 2 );
+		add_action( 'ashna_otp_user_authenticated', array( __CLASS__, 'sync_phone' ), 10, 4 );
+		add_filter( 'pre_do_shortcode_tag', array( __CLASS__, 'replace_login_shortcode' ), 10, 3 );
+		add_filter( 'learndash_login_url', array( __CLASS__, 'filter_login_url' ), 20, 1 );
+		add_filter( 'learndash_login_modal', array( __CLASS__, 'replace_login_modal' ), 20, 1 );
+	}
+
+	/**
+	 * Match existing LearnDash learners/instructors whose phone lives in `ld_phone` or `learndash_phone`.
+	 *
+	 * @param int[]  $ids        Candidate user IDs so far.
+	 * @param string $identifier Normalized 09XXXXXXXXX phone.
+	 * @return int[]
+	 */
+	public static function phone_candidates( $ids, $identifier ) {
+		$found = Ashna_Integrations::find_users_by_phone_meta( array( 'ld_phone', 'learndash_phone' ), $identifier );
+		return array_values( array_unique( array_merge( (array) $ids, $found ) ) );
+	}
+
+	/**
+	 * Mirror verified Ashna mobile number into `ld_phone` meta when empty.
+	 *
+	 * @param WP_User $user        Authenticated user.
+	 * @param string  $identifier  Normalized phone or email.
+	 * @param string  $type        phone|email.
+	 * @param bool    $is_new_user Whether freshly registered.
+	 */
+	public static function sync_phone( $user, $identifier, $type = 'phone', $is_new_user = false ) {
+		if ( ! $user instanceof WP_User ) {
+			return;
+		}
+		$phone = 'phone' === $type ? (string) $identifier : (string) get_user_meta( $user->ID, 'ashna_phone', true );
+		if ( '' === trim( $phone ) ) {
+			return;
+		}
+		if ( '' === trim( (string) get_user_meta( $user->ID, 'ld_phone', true ) ) ) {
+			update_user_meta( $user->ID, 'ld_phone', $phone );
+		}
+	}
+
+	/**
+	 * Route LearnDash login URL filter to Ashna's standalone login page when enabled.
+	 *
+	 * @param string $url Original LearnDash login URL.
+	 * @return string
+	 */
+	public static function filter_login_url( $url ) {
+		if ( is_admin() || ! Ashna_Helper::get_option( 'login_url_to_ashna', 1 ) ) {
+			return $url;
+		}
+		$page = Ashna_Integrations::login_page_url();
+		return '' !== $page ? $page : $url;
+	}
+
+	/**
+	 * Replace [learndash_login] for logged-out visitors with Ashna's modal button (or inline card).
+	 * Logged-in learners keep LearnDash's native Logout button.
+	 *
+	 * @param false|string $output Shortcode short-circuit output.
+	 * @param string       $tag    Shortcode tag.
+	 * @param array|string $attr   Shortcode attributes.
+	 * @return false|string
+	 */
+	public static function replace_login_shortcode( $output, $tag, $attr ) {
+		if ( false !== $output || 'learndash_login' !== $tag || is_user_logged_in() || ! Ashna_Helper::get_option( 'lms_otp_integration', 1 ) ) {
+			return $output;
+		}
+		$attr  = is_array( $attr ) ? $attr : array();
+		$label = ! empty( $attr['login_label'] ) ? (string) $attr['login_label'] : 'ورود / ثبت‌نام دوره';
+		$class = ! empty( $attr['login_class'] ) ? sanitize_html_class( (string) $attr['login_class'] ) : '';
+
+		if ( Ashna_Helper::get_option( 'enable_global_modal', 1 ) ) {
+			Ashna_Frontend::instance()->enqueue_assets( true );
+			return sprintf(
+				'<button type="button" class="ashna-trigger-btn ashna-open-modal ld-login-button %s">%s</button>',
+				esc_attr( $class ),
+				esc_html( $label )
+			);
+		}
+
+		$page = Ashna_Integrations::login_page_url();
+		if ( '' !== $page && Ashna_Helper::get_option( 'login_url_to_ashna', 1 ) ) {
+			return sprintf(
+				'<a href="%s" class="ashna-trigger-btn ld-login-button %s">%s</a>',
+				esc_url( $page ),
+				esc_attr( $class ),
+				esc_html( $label )
+			);
+		}
+
+		Ashna_Frontend::instance()->enqueue_assets( true );
+		return Ashna_Frontend::get_login_form_html( array( 'context' => 'lms-learndash' ) );
+	}
+
+	/**
+	 * Replace LearnDash's course login popup modal content with Ashna's OTP form.
+	 *
+	 * @param string $html Original LearnDash modal HTML.
+	 * @return string
+	 */
+	public static function replace_login_modal( $html ) {
+		if ( is_user_logged_in() || is_admin() || ! Ashna_Helper::get_option( 'lms_otp_integration', 1 ) ) {
+			return $html;
+		}
+		Ashna_Frontend::instance()->enqueue_assets( true );
+		$redirect = ( is_singular() && get_permalink() ) ? (string) get_permalink() : '';
+		return '<div class="ashna-ld-login-modal" dir="rtl">'
+			. Ashna_Frontend::get_login_form_html(
+				array(
+					'redirect' => $redirect,
+					'context'  => 'lms-learndash',
+				)
+			)
+			. '</div>';
+	}
+}
+
+
+// ---- Source: includes/integrations/class-ashna-integration-wcfm.php ----
+/**
+ * WCFM Marketplace & Frontend Manager integration: vendor phone candidate lookup (`store_phone`
+ * and serialized `wcfmmp_profile_settings`), phone synchronization back to store profile,
+ * guest dashboard shortcode login replacement (`[wc_frontend_manager]`), and vendor redirect.
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Integration_WCFM {
+
+	/**
+	 * Whether WCFM / WCFM Marketplace is active.
+	 *
+	 * @return bool
+	 */
+	public static function active() {
+		return defined( 'WCFM_TOKEN' ) || class_exists( 'WCFM' ) || defined( 'WCFMmp_VERSION' );
+	}
+
+	/**
+	 * Register WCFM hooks when active and enabled in settings.
+	 */
+	public static function boot() {
+		if ( ! self::active() || ! Ashna_Helper::get_option( 'wcfm_integration', 1 ) ) {
+			return;
+		}
+		add_filter( 'ashna_otp_phone_candidates', array( __CLASS__, 'phone_candidates' ), 10, 2 );
+		add_action( 'ashna_otp_user_authenticated', array( __CLASS__, 'sync_phone' ), 10, 4 );
+		add_filter( 'pre_do_shortcode_tag', array( __CLASS__, 'replace_dashboard_shortcode' ), 10, 3 );
+		add_filter( 'woocommerce_login_redirect', array( __CLASS__, 'vendor_redirect' ), 20, 2 );
+		add_filter( 'ashna_otp_default_redirect', array( __CLASS__, 'default_redirect' ), 10, 3 );
+	}
+
+	/**
+	 * Resolve WCFM vendor dashboard URL if WCFM helpers are loaded.
+	 *
+	 * @return string
+	 */
+	public static function dashboard_url() {
+		if ( function_exists( 'wcfm_get_endpoint_url' ) && function_exists( 'get_wcfm_page' ) ) {
+			$page_url = get_wcfm_page();
+			if ( $page_url ) {
+				return (string) wcfm_get_endpoint_url( 'dashboard', '', $page_url );
+			}
+		}
+		if ( function_exists( 'get_wcfm_url' ) ) {
+			return (string) get_wcfm_url();
+		}
+		return '';
+	}
+
+	/**
+	 * Determine whether a user is a WCFM marketplace vendor.
+	 *
+	 * @param WP_User $user User object.
+	 * @return bool
+	 */
+	public static function is_vendor( $user ) {
+		if ( ! $user instanceof WP_User ) {
+			return false;
+		}
+		if ( function_exists( 'wcfm_is_vendor' ) && wcfm_is_vendor( $user->ID ) ) {
+			return true;
+		}
+		return ! empty( array_intersect( array( 'wcfm_vendor', 'vendor', 'seller', 'dc_vendor' ), (array) $user->roles ) );
+	}
+
+	/**
+	 * Match WCFM vendors whose mobile only exists in `store_phone` or `wcfmmp_profile_settings`.
+	 *
+	 * @param int[]  $ids        Candidate IDs so far.
+	 * @param string $identifier Normalized 09XXXXXXXXX phone.
+	 * @return int[]
+	 */
+	public static function phone_candidates( $ids, $identifier ) {
+		$flat_hits = Ashna_Integrations::find_users_by_phone_meta( array( 'store_phone' ), $identifier );
+		$forms     = Ashna_Integrations::phone_variants( $identifier );
+		$query     = array( 'relation' => 'OR' );
+		foreach ( $forms as $form ) {
+			$query[] = array(
+				'key'     => 'wcfmmp_profile_settings',
+				'value'   => sprintf( '"phone";s:%d:"%s";', strlen( $form ), $form ),
+				'compare' => 'LIKE',
+			);
+		}
+		$serialized_hits = get_users(
+			array(
+				'meta_query'  => $query, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'number'      => 5,
+				'fields'      => 'ID',
+				'count_total' => false,
+			)
+		);
+		return array_values( array_unique( array_merge( (array) $ids, $flat_hits, array_map( 'absint', (array) $serialized_hits ) ) ) );
+	}
+
+	/**
+	 * Mirror verified Ashna mobile number into WCFM vendor `store_phone` and `wcfmmp_profile_settings['phone']`.
+	 *
+	 * @param WP_User $user        Authenticated user.
+	 * @param string  $identifier  Normalized phone or email.
+	 * @param string  $type        phone|email.
+	 * @param bool    $is_new_user Whether freshly registered.
+	 */
+	public static function sync_phone( $user, $identifier, $type = 'phone', $is_new_user = false ) {
+		if ( ! $user instanceof WP_User ) {
+			return;
+		}
+		$profile = get_user_meta( $user->ID, 'wcfmmp_profile_settings', true );
+		if ( ! self::is_vendor( $user ) && ! is_array( $profile ) ) {
+			return;
+		}
+		$phone = 'phone' === $type ? (string) $identifier : (string) get_user_meta( $user->ID, 'ashna_phone', true );
+		if ( '' === trim( $phone ) ) {
+			return;
+		}
+
+		if ( '' === trim( (string) get_user_meta( $user->ID, 'store_phone', true ) ) ) {
+			update_user_meta( $user->ID, 'store_phone', $phone );
+		}
+
+		if ( is_array( $profile ) ) {
+			if ( empty( $profile['phone'] ) ) {
+				$profile['phone'] = $phone;
+				update_user_meta( $user->ID, 'wcfmmp_profile_settings', $profile );
+			}
+		} elseif ( self::is_vendor( $user ) ) {
+			update_user_meta( $user->ID, 'wcfmmp_profile_settings', array( 'phone' => $phone ) );
+		}
+	}
+
+	/**
+	 * Show Ashna's OTP form when a guest visits the WCFM Vendor Dashboard shortcode `[wc_frontend_manager]`.
+	 *
+	 * @param false|string $output Shortcode short-circuit output.
+	 * @param string       $tag    Shortcode tag.
+	 * @param array|string $attr   Shortcode attributes.
+	 * @return false|string
+	 */
+	public static function replace_dashboard_shortcode( $output, $tag, $attr ) {
+		if ( false !== $output || 'wc_frontend_manager' !== $tag || is_user_logged_in() || ! Ashna_Helper::get_option( 'wcfm_integration', 1 ) ) {
+			return $output;
+		}
+		Ashna_Frontend::instance()->enqueue_assets( true );
+		$dash = self::dashboard_url();
+		return '<div class="ashna-wcfm-login-wrap" dir="rtl">'
+			. Ashna_Frontend::get_login_form_html(
+				array(
+					'redirect' => $dash,
+					'context'  => 'wcfm-dashboard',
+				)
+			)
+			. '</div>';
+	}
+
+	/**
+	 * Redirect WCFM vendors directly to the WCFM Frontend Dashboard after WooCommerce/OTP sign-in.
+	 *
+	 * @param string  $redirect Redirect URL so far.
+	 * @param WP_User $user     Authenticated user.
+	 * @return string
+	 */
+	public static function vendor_redirect( $redirect, $user ) {
+		if ( ! self::is_vendor( $user ) ) {
+			return $redirect;
+		}
+		$dash = self::dashboard_url();
+		return '' !== $dash ? $dash : $redirect;
+	}
+
+	/**
+	 * Fallback default redirect when signing in from `wcfm-dashboard` context without explicit redirect_to.
+	 *
+	 * @param string  $redirect Current default destination.
+	 * @param WP_User $user     Authenticated user.
+	 * @param array   $context  Sign-in context.
+	 * @return string
+	 */
+	public static function default_redirect( $redirect, $user, $context ) {
+		if ( ( empty( $context['form'] ) || 'wcfm-dashboard' !== $context['form'] ) && ! self::is_vendor( $user ) ) {
+			return $redirect;
+		}
+		$dash = self::dashboard_url();
+		return '' !== $dash ? $dash : $redirect;
+	}
+}
+
+
 // ---- Source: includes/integrations/elementor/class-ashna-elementor.php ----
 /**
  * Elementor Page Builder Native Integration
@@ -12259,15 +18691,1989 @@ class Ashna_Elementor {
 
 		return false;
 	}
-}
 
+	/**
+	 * Register controls for the Elementor login form widget inside protected core.
+	 *
+	 * @param \Elementor\Widget_Base $widget Widget instance.
+	 */
+	public static function register_login_widget_controls( $widget ) {
+		// 1. Content Section
+		$widget->start_controls_section(
+			'section_content',
+			array(
+				'label' => 'محتوا و تنظیمات فرم',
+				'tab'   => \Elementor\Controls_Manager::TAB_CONTENT,
+			)
+		);
 
-				}
-			}
+		$widget->add_control(
+			'form_title',
+			array(
+				'label'       => 'عنوان فرم',
+				'type'        => \Elementor\Controls_Manager::TEXT,
+				'default'     => Ashna_Helper::get_option( 'form_title', 'ورود / ثبت‌نام' ),
+				'placeholder' => 'ورود / ثبت‌نام',
+				'label_block' => true,
+			)
+		);
+
+		$widget->add_control(
+			'form_subtitle',
+			array(
+				'label'       => 'زیرعنوان فرم',
+				'type'        => \Elementor\Controls_Manager::TEXTAREA,
+				'default'     => Ashna_Helper::get_option( 'form_subtitle', 'برای ادامه، شماره موبایل یا ایمیل خود را وارد کنید.' ),
+				'rows'        => 2,
+				'label_block' => true,
+			)
+		);
+
+		$widget->add_control(
+			'button_text',
+			array(
+				'label'       => 'متن دکمه مرحله اول',
+				'type'        => \Elementor\Controls_Manager::TEXT,
+				'default'     => Ashna_Helper::get_option( 'button_text', 'دریافت کد تایید' ),
+				'label_block' => true,
+			)
+		);
+
+		$widget->add_control(
+			'verify_button_text',
+			array(
+				'label'       => 'متن دکمه تایید کد',
+				'type'        => \Elementor\Controls_Manager::TEXT,
+				'default'     => Ashna_Helper::get_option( 'verify_button_text', 'تایید و ورود به حساب' ),
+				'label_block' => true,
+			)
+		);
+
+		$widget->add_control(
+			'redirect_url',
+			array(
+				'label'       => 'لینک ریدایرکت سفارشی پس از ورود (اختیاری)',
+				'type'        => \Elementor\Controls_Manager::URL,
+				'placeholder' => 'https://example.com/my-account',
+				'options'     => false,
+				'label_block' => true,
+			)
+		);
+
+		$widget->add_control(
+			'show_in_editor',
+			array(
+				'label'        => 'نمایش فرم در محیط ویرایشگر (هنگام لاگین بودن)',
+				'description'  => 'فعال باشد تا هنگام طراحی در المنتور، به جای باکس «شما وارد شده‌اید»، خود فرم ورود را ببینید.',
+				'type'         => \Elementor\Controls_Manager::SWITCHER,
+				'label_on'     => 'بله',
+				'label_off'    => 'خیر',
+				'return_value' => 'yes',
+				'default'      => 'yes',
+			)
+		);
+
+		$widget->end_controls_section();
+
+		// 2. Style Section
+		$widget->start_controls_section(
+			'section_style_card',
+			array(
+				'label' => 'طراحی و رنگ‌بندی کارت فرم',
+				'tab'   => \Elementor\Controls_Manager::TAB_STYLE,
+			)
+		);
+
+		$widget->add_control(
+			'primary_color',
+			array(
+				'label'   => 'رنگ اصلی برند و دکمه‌ها',
+				'type'    => \Elementor\Controls_Manager::COLOR,
+				'default' => Ashna_Helper::get_option( 'primary_color', '#2563eb' ),
+			)
+		);
+
+		$widget->add_control(
+			'button_bg_mode',
+			array(
+				'label'   => 'حالت رنگ دکمه اصلی',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''         => 'پیش‌فرض تنظیمات افزونه',
+					'solid'    => 'تک‌رنگ کلاسیک (Solid)',
+					'gradient' => 'گرادینت دو رنگ (Gradient)',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'secondary_color',
+			array(
+				'label'   => 'رنگ دوم گرادینت دکمه',
+				'type'    => \Elementor\Controls_Manager::COLOR,
+				'default' => Ashna_Helper::get_option( 'secondary_color', '#4f46e5' ),
+			)
+		);
+
+		$widget->add_control(
+			'card_bg_color',
+			array(
+				'label'   => 'رنگ پس‌زمینه کارت فرم',
+				'type'    => \Elementor\Controls_Manager::COLOR,
+				'default' => Ashna_Helper::get_option( 'card_bg_color', '#ffffff' ),
+			)
+		);
+
+		$widget->add_control(
+			'text_color',
+			array(
+				'label'   => 'رنگ متون فرم',
+				'type'    => \Elementor\Controls_Manager::COLOR,
+				'default' => Ashna_Helper::get_option( 'text_color', '#111827' ),
+			)
+		);
+
+		$widget->add_control(
+			'card_shadow',
+			array(
+				'label'   => 'عمق سایه کارت (Elevation)',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''       => 'پیش‌فرض تنظیمات افزونه',
+					'none'   => 'بدون سایه (Flat)',
+					'soft'   => 'سایه ملایم (Soft)',
+					'medium' => 'سایه استاندارد (Medium)',
+					'deep'   => 'سایه عمیق سه‌بعدی (Deep)',
+					'glow'   => 'هاله نوری رنگی (Glow)',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'card_border_style',
+			array(
+				'label'   => 'استایل کادر دور کارت',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''           => 'پیش‌فرض تنظیمات افزونه',
+					'subtle'     => 'کادر ظریف استاندارد (1px)',
+					'none'       => 'بدون کادر (Borderless)',
+					'top_accent' => 'نوار رنگی بالای کارت (Top Bar)',
+					'glow'       => 'کادر درخشان رنگی (Glowing)',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'form_layout',
+			array(
+				'label'   => 'چیدمان و اسکلت فرم',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''            => 'پیش‌فرض تنظیمات افزونه',
+					'card'        => 'کارت تکی کلاسیک',
+					'split_right' => 'دوتایی (فرم راست + بنر چپ)',
+					'split_left'  => 'دوتایی (فرم چپ + بنر راست)',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'card_position',
+			array(
+				'label'   => 'موقعیت افقی کارت در صفحه',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''       => 'پیش‌فرض تنظیمات افزونه',
+					'center' => 'وسط‌چین (مرکز)',
+					'right'  => 'شناور در سمت راست',
+					'left'   => 'شناور در سمت چپ',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'font_family',
+			array(
+				'label'   => 'خانواده فونت فرم',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''              => 'پیش‌فرض تنظیمات افزونه',
+					'vazirmatn'     => 'وزیرمتن (Vazirmatn)',
+					'iransans'      => 'ایران‌سنس (IRANSans)',
+					'yekanbakh'     => 'یکان‌بخ / ایران‌یکان',
+					'dana'          => 'دانا / انجمن (Dana)',
+					'estedad'       => 'استعداد / شبنم (Estedad)',
+					'theme_inherit' => 'ارث‌بری از فونت قالب (Inherit)',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'input_style',
+			array(
+				'label'   => 'استایل فیلدهای ورودی',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''           => 'پیش‌فرض تنظیمات افزونه',
+					'filled'     => 'کادر توپر مدرن (Filled)',
+					'outlined'   => 'کادر خطی شفاف (Outlined)',
+					'underlined' => 'خط زیرین مینیمال (Underlined)',
+					'soft_pill'  => 'کپسولی گرد (Soft Pill)',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'input_addon_style',
+			array(
+				'label'   => 'آیکون یا پرچم کنار فیلد موبایل',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''        => 'پیش‌فرض تنظیمات افزونه',
+					'icon'    => 'آیکون هوشمند موبایل / ایمیل',
+					'ir_flag' => 'پرچم ایران 🇮🇷 و پیش‌شماره (+98)',
+					'none'    => 'ساده و بدون آیکون',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'digit_box_style',
+			array(
+				'label'   => 'استایل باکس‌های کد تایید',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => Ashna_Helper::get_option( 'digit_box_style', 'box' ),
+				'options' => array(
+					'box'            => 'مربعی مدرن (Box)',
+					'underline'      => 'خط زیرین مینیمال (Underline)',
+					'pill'           => 'کپسولی گرد (Pill)',
+					'separated_glow' => 'نئونی درخشان (Glow Box)',
+					'connected'      => 'پیوسته یکپارچه (Connected)',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'timer_style',
+			array(
+				'label'   => 'استایل تایمر شمارش معکوس',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''              => 'پیش‌فرض تنظیمات افزونه',
+					'progress_bar'  => 'نوار پیشرفت افقی (Progress Bar)',
+					'circular_ring' => 'حلقه گرافیکی دایره‌ای (Circular Ring)',
+					'minimal_badge' => 'بج کپسولی مینیمال (Minimal Badge)',
+					'simple_text'   => 'متن ساده کلاسیک (Simple Text)',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'form_animation',
+			array(
+				'label'   => 'انیمیشن ورود فرم',
+				'type'    => \Elementor\Controls_Manager::SELECT,
+				'default' => '',
+				'options' => array(
+					''            => 'پیش‌فرض تنظیمات افزونه',
+					'fade_up'     => 'ظهور نرم از پایین (Fade Up)',
+					'zoom_spring' => 'بزرگ‌نمایی فنری (Spring Scale)',
+					'slide_rtl'   => 'حرکت کشویی افقی (Slide)',
+					'none'        => 'بدون انیمیشن',
+				),
+			)
+		);
+
+		$widget->add_control(
+			'border_radius',
+			array(
+				'label'      => 'گردی گوشه‌های کارت (px)',
+				'type'       => \Elementor\Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 32,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => absint( Ashna_Helper::get_option( 'border_radius', 16 ) ),
+				),
+			)
+		);
+
+		$widget->add_control(
+			'form_max_width',
+			array(
+				'label'      => 'حداکثر عرض کارت (px)',
+				'type'       => \Elementor\Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 320,
+						'max' => 640,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => absint( Ashna_Helper::get_option( 'form_max_width', 420 ) ),
+				),
+			)
+		);
+
+		$widget->end_controls_section();
+	}
+
+	/**
+	 * Render the Elementor login widget output.
+	 *
+	 * @param \Elementor\Widget_Base $widget Widget instance.
+	 */
+	public static function render_login_widget( $widget ) {
+		$settings    = $widget->get_settings_for_display();
+		$is_editor   = self::is_editor_or_preview();
+		$show_logged = ( 'yes' === ( $settings['show_in_editor'] ?? 'yes' ) && $is_editor );
+
+		Ashna_Frontend::instance()->enqueue_assets( true );
+
+		if ( is_user_logged_in() && ! $show_logged ) {
+			$user         = wp_get_current_user();
+			$account_link = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : admin_url( 'profile.php' );
+			$logout_link  = wp_logout_url( home_url( '/' ) );
+
+			echo sprintf(
+				'<div class="ashna-otp-wrapper" dir="rtl"><div class="ashna-otp-card ashna-logged-in-box"><p>سلام <strong>%s</strong>، شما وارد حساب کاربری خود شده‌اید.</p><div class="ashna-logged-actions"><a href="%s" class="ashna-btn ashna-btn-primary">حساب کاربری</a><a href="%s" class="ashna-btn ashna-btn-outline">خروج</a></div></div></div>',
+				esc_html( $user->display_name ),
+				esc_url( $account_link ),
+				esc_url( $logout_link )
+			);
+			return;
 		}
-	} catch (\ReflectionException $e) {
-		// بررسی لایسنس ناموفق بود.
+
+		$redirect_url = ! empty( $settings['redirect_url']['url'] ) ? $settings['redirect_url']['url'] : '';
+		$radius       = isset( $settings['border_radius']['size'] ) ? absint( $settings['border_radius']['size'] ) : null;
+		$max_width    = isset( $settings['form_max_width']['size'] ) ? absint( $settings['form_max_width']['size'] ) : null;
+
+		$form_html = Ashna_Frontend::get_login_form_html(
+			array(
+				'title'              => $settings['form_title'] ?? '',
+				'subtitle'           => $settings['form_subtitle'] ?? '',
+				'button_text'        => $settings['button_text'] ?? '',
+				'verify_button_text' => $settings['verify_button_text'] ?? '',
+				'redirect'           => $redirect_url,
+				'primary_color'      => $settings['primary_color'] ?? '',
+				'secondary_color'    => $settings['secondary_color'] ?? '',
+				'button_bg_mode'     => $settings['button_bg_mode'] ?? '',
+				'card_bg_color'      => $settings['card_bg_color'] ?? '',
+				'text_color'         => $settings['text_color'] ?? '',
+				'digit_box_style'    => $settings['digit_box_style'] ?? '',
+				'border_radius'      => $radius,
+				'max_width'          => $max_width,
+				'form_layout'        => $settings['form_layout'] ?? '',
+				'card_position'      => $settings['card_position'] ?? '',
+				'card_shadow'        => $settings['card_shadow'] ?? '',
+				'card_border_style'  => $settings['card_border_style'] ?? '',
+				'font_family'        => $settings['font_family'] ?? '',
+				'input_style'        => $settings['input_style'] ?? '',
+				'input_addon_style'  => $settings['input_addon_style'] ?? '',
+				'timer_style'        => $settings['timer_style'] ?? '',
+				'form_animation'     => $settings['form_animation'] ?? '',
+				'context'            => 'elementor',
+			)
+		);
+		echo $form_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside templates/login-form.php.
+	}
+
+	/**
+	 * Register controls for the Elementor modal trigger button widget inside protected core.
+	 *
+	 * @param \Elementor\Widget_Base $widget Widget instance.
+	 */
+	public static function register_modal_button_widget_controls( $widget ) {
+		$widget->start_controls_section(
+			'section_button_content',
+			array(
+				'label' => 'تنظیمات دکمه ورود / حساب کاربری',
+				'tab'   => \Elementor\Controls_Manager::TAB_CONTENT,
+			)
+		);
+
+		$widget->add_control(
+			'guest_text',
+			array(
+				'label'       => 'متن دکمه (برای مهمانان)',
+				'type'        => \Elementor\Controls_Manager::TEXT,
+				'default'     => 'ورود / ثبت‌نام',
+				'label_block' => true,
+			)
+		);
+
+		$widget->add_control(
+			'logged_in_text',
+			array(
+				'label'       => 'متن دکمه (برای کاربران وارد شده)',
+				'type'        => \Elementor\Controls_Manager::TEXT,
+				'default'     => 'حساب کاربری',
+				'label_block' => true,
+			)
+		);
+
+		$widget->add_control(
+			'show_user_name',
+			array(
+				'label'        => 'نمایش نام کاربر پس از ورود',
+				'type'         => \Elementor\Controls_Manager::SWITCHER,
+				'label_on'     => 'بله',
+				'label_off'    => 'خیر',
+				'return_value' => 'yes',
+				'default'      => 'no',
+			)
+		);
+
+		$widget->add_control(
+			'show_icon',
+			array(
+				'label'        => 'نمایش آیکون کاربر کنار دکمه',
+				'type'         => \Elementor\Controls_Manager::SWITCHER,
+				'label_on'     => 'بله',
+				'label_off'    => 'خیر',
+				'return_value' => 'yes',
+				'default'      => 'yes',
+			)
+		);
+
+		$widget->add_control(
+			'align',
+			array(
+				'label'   => 'چیدمان دکمه',
+				'type'    => \Elementor\Controls_Manager::CHOOSE,
+				'options' => array(
+					'right'   => array(
+						'title' => 'راست',
+						'icon'  => 'eicon-text-align-right',
+					),
+					'center'  => array(
+						'title' => 'وسط',
+						'icon'  => 'eicon-text-align-center',
+					),
+					'left'    => array(
+						'title' => 'چپ',
+						'icon'  => 'eicon-text-align-left',
+					),
+					'stretch' => array(
+						'title' => 'تمام‌عرض',
+						'icon'  => 'eicon-text-align-justify',
+					),
+				),
+				'default' => 'right',
+			)
+		);
+
+		$widget->end_controls_section();
+
+		$widget->start_controls_section(
+			'section_button_style',
+			array(
+				'label' => 'استایل ظاهری دکمه',
+				'tab'   => \Elementor\Controls_Manager::TAB_STYLE,
+			)
+		);
+
+		$widget->add_control(
+			'btn_bg_color',
+			array(
+				'label'   => 'رنگ پس‌زمینه دکمه',
+				'type'    => \Elementor\Controls_Manager::COLOR,
+				'default' => Ashna_Helper::get_option( 'primary_color', '#2563eb' ),
+			)
+		);
+
+		$widget->add_control(
+			'btn_text_color',
+			array(
+				'label'   => 'رنگ متن دکمه',
+				'type'    => \Elementor\Controls_Manager::COLOR,
+				'default' => '#ffffff',
+			)
+		);
+
+		$widget->add_control(
+			'btn_border_radius',
+			array(
+				'label'      => 'گردی گوشه‌های دکمه (px)',
+				'type'       => \Elementor\Controls_Manager::SLIDER,
+				'size_units' => array( 'px' ),
+				'range'      => array(
+					'px' => array(
+						'min' => 0,
+						'max' => 50,
+					),
+				),
+				'default'    => array(
+					'unit' => 'px',
+					'size' => 10,
+				),
+			)
+		);
+
+		$widget->end_controls_section();
+	}
+
+	/**
+	 * Render the Elementor modal trigger button widget output.
+	 *
+	 * @param \Elementor\Widget_Base $widget Widget instance.
+	 */
+	public static function render_modal_button_widget( $widget ) {
+		$settings = $widget->get_settings_for_display();
+		Ashna_Frontend::instance()->enqueue_assets( true );
+
+		$bg_color    = Ashna_Helper::sanitize_hex( ! empty( $settings['btn_bg_color'] ) ? $settings['btn_bg_color'] : Ashna_Helper::get_option( 'primary_color', '#2563eb' ), '#2563eb' );
+		$text_color  = Ashna_Helper::sanitize_hex( ! empty( $settings['btn_text_color'] ) ? $settings['btn_text_color'] : '#ffffff', '#ffffff' );
+		$radius      = isset( $settings['btn_border_radius']['size'] ) ? min( 50, absint( $settings['btn_border_radius']['size'] ) ) : 10;
+		$align       = ! empty( $settings['align'] ) && in_array( $settings['align'], array( 'right', 'center', 'left', 'stretch' ), true ) ? $settings['align'] : 'right';
+		$show_icon   = 'yes' === ( $settings['show_icon'] ?? 'yes' );
+		$icon_markup = $show_icon
+			? '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
+			: '';
+
+		$wrap_style = 'text-align:' . esc_attr( 'stretch' === $align ? 'center' : $align ) . ';';
+		$btn_style  = sprintf(
+			'--ashna-primary:%s;background-color:%s;color:%s !important;border-radius:%dpx;%s',
+			esc_attr( $bg_color ),
+			esc_attr( $bg_color ),
+			esc_attr( $text_color ),
+			$radius,
+			'stretch' === $align ? 'width:100%;' : ''
+		);
+
+		echo '<div class="ashna-elementor-btn-wrap" dir="rtl" style="' . esc_attr( $wrap_style ) . '">';
+
+		if ( is_user_logged_in() && ! self::is_editor_or_preview() ) {
+			$account_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'myaccount' ) : admin_url( 'profile.php' );
+			$label       = ! empty( $settings['logged_in_text'] ) ? $settings['logged_in_text'] : 'حساب کاربری';
+			if ( 'yes' === ( $settings['show_user_name'] ?? 'no' ) ) {
+				$user  = wp_get_current_user();
+				$label = $user->display_name;
+			}
+			echo sprintf(
+				'<a href="%s" class="ashna-trigger-btn" style="%s">%s<span>%s</span></a>',
+				esc_url( $account_url ),
+				esc_attr( $btn_style ),
+				$icon_markup, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				esc_html( $label )
+			);
+		} else {
+			Ashna_Frontend::require_modal();
+			$guest_label = ! empty( $settings['guest_text'] ) ? $settings['guest_text'] : 'ورود / ثبت‌نام';
+			echo sprintf(
+				'<button type="button" class="ashna-trigger-btn ashna-open-modal" style="%s">%s<span>%s</span></button>',
+				esc_attr( $btn_style ),
+				$icon_markup, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				esc_html( $guest_label )
+			);
+		}
+
+		echo '</div>';
 	}
 }
 
-// ----------------------------------------------------------------------------------------------------- End RTL License
+
+// ---- Source: includes/services/class-ashna-reg-fields.php ----
+/**
+ * Custom Registration Fields Builder, Validator & Profile Integrator
+ *
+ * @package Ashna
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Ashna_Reg_Fields {
+
+	/**
+	 * Guard against duplicate hook registration.
+	 *
+	 * @var bool
+	 */
+	private static $initialized = false;
+
+	/**
+	 * Per-request validated admin profile values keyed by user ID.
+	 *
+	 * @var array<int, array<string, string>>
+	 */
+	private static $validated_profile_cache = array();
+
+	/**
+	 * Per-request validated WooCommerce My Account values keyed by user ID.
+	 *
+	 * @var array<int, array<string, string>>
+	 */
+	private static $validated_myaccount_cache = array();
+
+	/**
+	 * Register WordPress User Profile and WooCommerce My Account hooks.
+	 */
+	public static function init() {
+		if ( self::$initialized ) {
+			return;
+		}
+		self::$initialized = true;
+
+		add_action( 'show_user_profile', array( __CLASS__, 'render_admin_user_profile' ), 12 );
+		add_action( 'edit_user_profile', array( __CLASS__, 'render_admin_user_profile' ), 12 );
+		add_action( 'user_profile_update_errors', array( __CLASS__, 'validate_admin_user_profile' ), 10, 3 );
+		add_action( 'personal_options_update', array( __CLASS__, 'save_admin_user_profile' ), 10 );
+		add_action( 'edit_user_profile_update', array( __CLASS__, 'save_admin_user_profile' ), 10 );
+
+		add_action( 'woocommerce_edit_account_form', array( __CLASS__, 'render_wc_myaccount_fields' ) );
+		add_action( 'woocommerce_save_account_details_errors', array( __CLASS__, 'validate_wc_myaccount_fields' ), 10, 2 );
+		add_action( 'woocommerce_save_account_details', array( __CLASS__, 'save_wc_myaccount_fields' ), 10 );
+	}
+
+	/**
+	 * Allowed field types.
+	 *
+	 * @return string[]
+	 */
+	public static function allowed_types() {
+		return array(
+			'text',
+			'number',
+			'tel',
+			'email',
+			'textarea',
+			'select',
+			'radio',
+			'checkbox',
+			'national_code',
+			'jalali_date',
+		);
+	}
+
+	/**
+	 * Human-readable Persian labels for each field type.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function type_labels() {
+		return array(
+			'text'          => 'متن کوتاه',
+			'national_code' => 'کد ملی ایران',
+			'jalali_date'   => 'تاریخ شمسی',
+			'select'        => 'لیست کشویی (Select)',
+			'radio'         => 'انتخاب تکی (Radio)',
+			'checkbox'      => 'تیک تایید (Checkbox)',
+			'number'        => 'عدد',
+			'tel'           => 'شماره تماس',
+			'email'         => 'ایمیل',
+			'textarea'      => 'متن چندخطی',
+		);
+	}
+
+	/**
+	 * Built-in quick presets for the admin Field Builder.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function get_presets() {
+		return array(
+			'national_code'   => array(
+				'meta_key'          => 'national_code',
+				'label'             => 'کد ملی',
+				'type'              => 'national_code',
+				'requirement'       => 'required',
+				'enabled'           => 1,
+				'placeholder'       => 'مثلاً: 0012345678',
+				'description'       => 'کد ملی ۱۰ رقمی خود را بدون خط تیره وارد کنید.',
+				'options'           => array(),
+				'width'             => 'half',
+				'unique'            => 1,
+				'show_in_profile'   => 1,
+				'show_in_myaccount' => 1,
+				'editable_by_user'  => 0,
+			),
+			'birth_date'      => array(
+				'meta_key'          => 'birth_date',
+				'label'             => 'تاریخ تولد',
+				'type'              => 'jalali_date',
+				'requirement'       => 'optional',
+				'enabled'           => 1,
+				'placeholder'       => '',
+				'description'       => '',
+				'options'           => array(),
+				'width'             => 'half',
+				'unique'            => 0,
+				'show_in_profile'   => 1,
+				'show_in_myaccount' => 1,
+				'editable_by_user'  => 1,
+			),
+			'referral_source' => array(
+				'meta_key'          => 'referral_source',
+				'label'             => 'نحوه آشنایی با ما',
+				'type'              => 'select',
+				'requirement'       => 'optional',
+				'enabled'           => 1,
+				'placeholder'       => 'انتخاب کنید...',
+				'description'       => '',
+				'options'           => array(
+					array( 'value' => 'google', 'label' => 'جستجو در گوگل' ),
+					array( 'value' => 'instagram', 'label' => 'اینستاگرام' ),
+					array( 'value' => 'telegram', 'label' => 'تلگرام' ),
+					array( 'value' => 'friends', 'label' => 'معرفی دوستان' ),
+					array( 'value' => 'ads', 'label' => 'تبلیغات آنلاین' ),
+					array( 'value' => 'other', 'label' => 'سایر موارد' ),
+				),
+				'width'             => 'full',
+				'unique'            => 0,
+				'show_in_profile'   => 1,
+				'show_in_myaccount' => 1,
+				'editable_by_user'  => 1,
+			),
+			'gender'          => array(
+				'meta_key'          => 'gender',
+				'label'             => 'جنسیت',
+				'type'              => 'radio',
+				'requirement'       => 'optional',
+				'enabled'           => 1,
+				'placeholder'       => '',
+				'description'       => '',
+				'options'           => array(
+					array( 'value' => 'male', 'label' => 'آقا' ),
+					array( 'value' => 'female', 'label' => 'خانم' ),
+				),
+				'width'             => 'full',
+				'unique'            => 0,
+				'show_in_profile'   => 1,
+				'show_in_myaccount' => 1,
+				'editable_by_user'  => 1,
+			),
+			'company_name'    => array(
+				'meta_key'          => 'company_name',
+				'label'             => 'نام شرکت / سازمان',
+				'type'              => 'text',
+				'requirement'       => 'optional',
+				'enabled'           => 1,
+				'placeholder'       => 'مثلاً: پارسنا',
+				'description'       => '',
+				'options'           => array(),
+				'width'             => 'full',
+				'unique'            => 0,
+				'show_in_profile'   => 1,
+				'show_in_myaccount' => 1,
+				'editable_by_user'  => 1,
+			),
+		);
+	}
+
+	/**
+	 * Meta keys that must never be exposed as custom registration fields.
+	 *
+	 * @param string $meta_key Candidate meta key.
+	 * @return bool
+	 */
+	public static function is_reserved_meta_key( $meta_key ) {
+		$key = strtolower( trim( (string) $meta_key ) );
+		if ( '' === $key || ! preg_match( '/^[a-z][a-z0-9_]{1,47}$/', $key ) ) {
+			return true;
+		}
+		if ( 0 === strpos( $key, 'wp_' ) || 0 === strpos( $key, '_' ) ) {
+			return true;
+		}
+		$blocked = array(
+			'id',
+			'user_login',
+			'user_pass',
+			'user_nicename',
+			'user_email',
+			'user_url',
+			'user_registered',
+			'user_activation_key',
+			'user_status',
+			'display_name',
+			'role',
+			'roles',
+			'capabilities',
+			'user_level',
+			'session_tokens',
+			'dismissed_wp_pointers',
+			'ashna_phone',
+			'ashna_registered_via_otp',
+			'ashna_registered_as_vendor',
+			'ashna_bale_chat_id',
+			'digits_phone',
+			'digits_phone_no',
+			'digt_countrycode',
+			'billing_phone',
+			'mobile',
+			'full_name',
+		);
+		return in_array( $key, $blocked, true );
+	}
+
+	/**
+	 * Sanitize a raw options value (array or newline-delimited string) into [['value' => ..., 'label' => ...]].
+	 *
+	 * @param mixed $raw_options Raw options.
+	 * @return array<int, array<string, string>>
+	 */
+	public static function sanitize_options( $raw_options ) {
+		$lines = array();
+		if ( is_string( $raw_options ) ) {
+			$lines = preg_split( '/\r\n|\r|\n/', $raw_options );
+		} elseif ( is_array( $raw_options ) ) {
+			foreach ( $raw_options as $item ) {
+				if ( is_array( $item ) && isset( $item['label'] ) ) {
+					$val   = isset( $item['value'] ) ? sanitize_text_field( (string) $item['value'] ) : '';
+					$label = sanitize_text_field( (string) $item['label'] );
+					if ( '' === $val ) {
+						$val = $label;
+					}
+					if ( '' !== $label ) {
+						$lines[] = $val . '|' . $label;
+					}
+				} elseif ( is_scalar( $item ) ) {
+					$lines[] = (string) $item;
+				}
+			}
+		}
+
+		$out  = array();
+		$seen = array();
+		foreach ( (array) $lines as $line ) {
+			$line = trim( sanitize_text_field( (string) $line ) );
+			if ( '' === $line ) {
+				continue;
+			}
+			if ( false !== strpos( $line, '|' ) ) {
+				list( $val, $label ) = array_map( 'trim', explode( '|', $line, 2 ) );
+			} else {
+				$val   = $line;
+				$label = $line;
+			}
+			if ( '' === $val ) {
+				$val = $label;
+			}
+			if ( '' === $label || isset( $seen[ $val ] ) ) {
+				continue;
+			}
+			$seen[ $val ] = true;
+			$out[]        = array(
+				'value' => $val,
+				'label' => $label,
+			);
+			if ( count( $out ) >= 50 ) {
+				break;
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Sanitize a single field definition from settings/import payloads.
+	 *
+	 * @param mixed $raw   Raw field payload.
+	 * @param int   $index Position index.
+	 * @return array<string, mixed>|null
+	 */
+	public static function sanitize_field_definition( $raw, $index = 0 ) {
+		if ( ! is_array( $raw ) ) {
+			return null;
+		}
+
+		$label    = isset( $raw['label'] ) ? trim( sanitize_text_field( Ashna_Helper::as_string( $raw['label'] ) ) ) : '';
+		$meta_key = isset( $raw['meta_key'] ) ? strtolower( trim( sanitize_key( Ashna_Helper::as_string( $raw['meta_key'] ) ) ) ) : '';
+
+		if ( '' === $label || self::is_reserved_meta_key( $meta_key ) ) {
+			return null;
+		}
+
+		$type = isset( $raw['type'] ) ? sanitize_key( Ashna_Helper::as_string( $raw['type'] ) ) : 'text';
+		if ( ! in_array( $type, self::allowed_types(), true ) ) {
+			$type = 'text';
+		}
+
+		$requirement = isset( $raw['requirement'] ) ? sanitize_key( Ashna_Helper::as_string( $raw['requirement'] ) ) : 'optional';
+		if ( ! in_array( $requirement, array( 'required', 'optional' ), true ) ) {
+			$requirement = 'optional';
+		}
+
+		$width = isset( $raw['width'] ) ? sanitize_key( Ashna_Helper::as_string( $raw['width'] ) ) : 'full';
+		if ( ! in_array( $width, array( 'full', 'half' ), true ) ) {
+			$width = 'full';
+		}
+
+		$id = isset( $raw['id'] ) ? sanitize_key( Ashna_Helper::as_string( $raw['id'] ) ) : '';
+		if ( '' === $id ) {
+			$id = 'fld_' . ( absint( $index ) + 1 ) . '_' . substr( md5( $meta_key ), 0, 6 );
+		}
+
+		$options = in_array( $type, array( 'select', 'radio' ), true )
+			? self::sanitize_options( isset( $raw['options'] ) ? $raw['options'] : array() )
+			: array();
+
+		$min_len = isset( $raw['min_len'] ) ? absint( Ashna_Helper::convert_digits( $raw['min_len'] ) ) : 0;
+		$max_len = isset( $raw['max_len'] ) ? absint( Ashna_Helper::convert_digits( $raw['max_len'] ) ) : 200;
+		if ( $max_len < 1 || $max_len > 2000 ) {
+			$max_len = 'textarea' === $type ? 1000 : 200;
+		}
+		if ( $min_len > $max_len ) {
+			$min_len = 0;
+		}
+
+		return array(
+			'id'                => $id,
+			'meta_key'          => $meta_key,
+			'label'             => $label,
+			'type'              => $type,
+			'requirement'       => $requirement,
+			'enabled'           => ! empty( $raw['enabled'] ) ? 1 : 0,
+			'placeholder'       => isset( $raw['placeholder'] ) ? sanitize_text_field( Ashna_Helper::as_string( $raw['placeholder'] ) ) : '',
+			'description'       => isset( $raw['description'] ) ? sanitize_text_field( Ashna_Helper::as_string( $raw['description'] ) ) : '',
+			'options'           => $options,
+			'width'             => $width,
+			'unique'            => ( ! empty( $raw['unique'] ) && ! in_array( $type, array( 'checkbox', 'radio', 'select', 'textarea' ), true ) ) ? 1 : 0,
+			'show_in_profile'   => ! array_key_exists( 'show_in_profile', $raw ) || ! empty( $raw['show_in_profile'] ) ? 1 : 0,
+			'show_in_myaccount' => ! array_key_exists( 'show_in_myaccount', $raw ) || ! empty( $raw['show_in_myaccount'] ) ? 1 : 0,
+			'editable_by_user'  => ! array_key_exists( 'editable_by_user', $raw ) || ! empty( $raw['editable_by_user'] ) ? 1 : 0,
+			'min_len'           => $min_len,
+			'max_len'           => $max_len,
+		);
+	}
+
+	/**
+	 * Sanitize the full list of configured custom registration fields.
+	 *
+	 * @param array $raw_list Raw field array.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function sanitize_fields_list( $raw_list ) {
+		if ( ! is_array( $raw_list ) ) {
+			return array();
+		}
+
+		$clean     = array();
+		$seen_keys = array();
+		$idx       = 0;
+
+		foreach ( $raw_list as $raw_field ) {
+			$field = self::sanitize_field_definition( $raw_field, $idx );
+			if ( ! $field ) {
+				continue;
+			}
+			if ( isset( $seen_keys[ $field['meta_key'] ] ) ) {
+				continue;
+			}
+			$seen_keys[ $field['meta_key'] ] = true;
+			$clean[]                         = $field;
+			++$idx;
+			if ( count( $clean ) >= 30 ) {
+				break;
+			}
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Get configured custom registration fields.
+	 *
+	 * @param bool $enabled_only Return only active fields when true.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function get_fields( $enabled_only = true ) {
+		$raw = Ashna_Helper::get_option( 'custom_registration_fields', array() );
+		$all = self::sanitize_fields_list( is_array( $raw ) ? $raw : array() );
+		if ( ! $enabled_only ) {
+			return $all;
+		}
+		return array_values(
+			array_filter(
+				$all,
+				static function ( $field ) {
+					return ! empty( $field['enabled'] );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Whether any enabled custom field is marked required.
+	 *
+	 * @return bool
+	 */
+	public static function has_required_fields() {
+		foreach ( self::get_fields( true ) as $field ) {
+			if ( 'required' === $field['requirement'] ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Validate an Iranian 10-digit National Code (کد ملی).
+	 *
+	 * @param string $raw Raw input.
+	 * @return string|WP_Error Normalized 10-digit string or WP_Error.
+	 */
+	public static function validate_national_code( $raw ) {
+		$code = Ashna_Helper::convert_digits( (string) $raw );
+		$code = preg_replace( '/[\s\-]+/', '', $code );
+
+		if ( ! preg_match( '/^\d{10}$/', $code ) ) {
+			return new WP_Error( 'ashna_invalid_national_code', 'کد ملی باید دقیقاً ۱۰ رقم باشد.' );
+		}
+		if ( preg_match( '/^(\d)\1{9}$/', $code ) ) {
+			return new WP_Error( 'ashna_invalid_national_code', 'کد ملی وارد شده معتبر نیست.' );
+		}
+
+		$sum = 0;
+		for ( $i = 0; $i < 9; $i++ ) {
+			$sum += (int) $code[ $i ] * ( 10 - $i );
+		}
+		$rem   = $sum % 11;
+		$check = (int) $code[9];
+		$valid = ( $rem < 2 && $check === $rem ) || ( $rem >= 2 && $check === ( 11 - $rem ) );
+
+		if ( ! $valid ) {
+			return new WP_Error( 'ashna_invalid_national_code', 'کد ملی وارد شده صحیح نیست (رقم کنترل مطابقت ندارد).' );
+		}
+
+		return $code;
+	}
+
+	/**
+	 * Whether a Jalali year is a leap year (33-year Iranian astronomical cycle).
+	 *
+	 * @param int $year Jalali year.
+	 * @return bool
+	 */
+	public static function is_jalali_leap_year( $year ) {
+		$year = (int) $year;
+		return in_array( $year % 33, array( 1, 5, 9, 13, 17, 22, 26, 30 ), true );
+	}
+
+	/**
+	 * Approximate current Jalali year without requiring php-intl.
+	 *
+	 * @return int
+	 */
+	public static function current_jalali_year() {
+		$gy = (int) gmdate( 'Y', Ashna_Helper::local_now() );
+		$gm = (int) gmdate( 'n', Ashna_Helper::local_now() );
+		$gd = (int) gmdate( 'j', Ashna_Helper::local_now() );
+
+		$g_days_in_month = array( 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 );
+		$gy2             = ( $gm > 2 ) ? ( $gy + 1 ) : $gy;
+		$days            = 355666 + ( 365 * $gy ) + (int) floor( ( $gy2 + 3 ) / 4 ) - (int) floor( ( $gy2 + 99 ) / 100 ) + (int) floor( ( $gy2 + 399 ) / 400 ) + $gd;
+		for ( $i = 0; $i < $gm - 1; ++$i ) {
+			$days += $g_days_in_month[ $i ];
+		}
+		$jy    = -1595 + ( 33 * (int) floor( $days / 12053 ) );
+		$days %= 12053;
+		$jy   += 4 * (int) floor( $days / 1461 );
+		$days %= 1461;
+		if ( $days > 365 ) {
+			$jy += (int) floor( ( $days - 1 ) / 365 );
+		}
+		return $jy;
+	}
+
+	/**
+	 * Parse and validate a Jalali date string (YYYY/MM/DD or YYYY-MM-DD).
+	 *
+	 * @param string $raw Raw input.
+	 * @return string|WP_Error Normalized 'YYYY/MM/DD' string or WP_Error.
+	 */
+	public static function parse_jalali_date( $raw ) {
+		$normalized = Ashna_Helper::convert_digits( trim( (string) $raw ) );
+		$normalized = str_replace( '-', '/', $normalized );
+
+		if ( ! preg_match( '/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/', $normalized, $m ) ) {
+			return new WP_Error( 'ashna_invalid_jalali_date', 'فرمت تاریخ شمسی معتبر نیست (مثال: 1375/04/15).' );
+		}
+
+		$year  = (int) $m[1];
+		$month = (int) $m[2];
+		$day   = (int) $m[3];
+		$max_y = self::current_jalali_year() + 1;
+
+		if ( $year < 1300 || $year > $max_y ) {
+			return new WP_Error( 'ashna_invalid_jalali_date', sprintf( 'سال تاریخ شمسی باید بین ۱۳۰۰ تا %d باشد.', $max_y ) );
+		}
+		if ( $month < 1 || $month > 12 ) {
+			return new WP_Error( 'ashna_invalid_jalali_date', 'ماه وارد شده در تاریخ شمسی معتبر نیست.' );
+		}
+
+		if ( $month <= 6 ) {
+			$max_day = 31;
+		} elseif ( $month <= 11 ) {
+			$max_day = 30;
+		} else {
+			$max_day = self::is_jalali_leap_year( $year ) ? 30 : 29;
+		}
+
+		if ( $day < 1 || $day > $max_day ) {
+			return new WP_Error( 'ashna_invalid_jalali_date', 'روز انتخاب‌شده برای این ماه شمسی معتبر نیست.' );
+		}
+
+		return sprintf( '%04d/%02d/%02d', $year, $month, $day );
+	}
+
+	/**
+	 * Check if a unique field value already belongs to another user.
+	 *
+	 * @param string $meta_key        Meta key.
+	 * @param string $value           Sanitized value.
+	 * @param int    $exclude_user_id User ID to exclude (for profile edits).
+	 * @return bool
+	 */
+	public static function is_value_taken( $meta_key, $value, $exclude_user_id = 0 ) {
+		if ( '' === (string) $value || ! function_exists( 'get_users' ) ) {
+			return false;
+		}
+		$args = array(
+			'meta_key'    => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'meta_value'  => $value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			'number'      => 1,
+			'fields'      => 'ID',
+			'count_total' => false,
+		);
+		if ( $exclude_user_id > 0 ) {
+			$args['exclude'] = array( (int) $exclude_user_id );
+		}
+		$matches = get_users( $args );
+		return ! empty( $matches );
+	}
+
+	/**
+	 * Validate and sanitize a single field's submitted value.
+	 *
+	 * @param array<string, mixed> $field           Field definition.
+	 * @param mixed                $raw_value       Submitted value.
+	 * @param int                  $exclude_user_id User ID to exclude from uniqueness checks.
+	 * @return string|WP_Error Sanitized value or WP_Error.
+	 */
+	public static function validate_field_value( array $field, $raw_value, $exclude_user_id = 0 ) {
+		$type     = isset( $field['type'] ) ? $field['type'] : 'text';
+		$label    = isset( $field['label'] ) ? $field['label'] : $field['meta_key'];
+		$required = ( isset( $field['requirement'] ) && 'required' === $field['requirement'] );
+
+		if ( 'checkbox' === $type ) {
+			$checked = ( ! empty( $raw_value ) && '0' !== (string) $raw_value && 'false' !== strtolower( (string) $raw_value ) );
+			if ( $required && ! $checked ) {
+				return new WP_Error( 'ashna_reg_field_required', sprintf( 'تایید فیلد «%s» الزامی است.', $label ), $field['meta_key'] );
+			}
+			return $checked ? '1' : '0';
+		}
+
+		$val = is_scalar( $raw_value ) ? (string) $raw_value : '';
+		if ( 'textarea' === $type ) {
+			$val = trim( sanitize_textarea_field( $val ) );
+		} else {
+			$val = trim( sanitize_text_field( $val ) );
+		}
+
+		if ( '' === $val ) {
+			if ( $required ) {
+				return new WP_Error( 'ashna_reg_field_required', sprintf( 'لطفاً فیلد «%s» را تکمیل کنید.', $label ), $field['meta_key'] );
+			}
+			return '';
+		}
+
+		switch ( $type ) {
+			case 'national_code':
+				$checked = self::validate_national_code( $val );
+				if ( is_wp_error( $checked ) ) {
+					return new WP_Error( $checked->get_error_code(), $checked->get_error_message(), $field['meta_key'] );
+				}
+				$val = $checked;
+				break;
+
+			case 'jalali_date':
+				$parsed = self::parse_jalali_date( $val );
+				if ( is_wp_error( $parsed ) ) {
+					return new WP_Error( $parsed->get_error_code(), $parsed->get_error_message(), $field['meta_key'] );
+				}
+				$val = $parsed;
+				break;
+
+			case 'email':
+				$email = sanitize_email( $val );
+				if ( '' === $email || ! is_email( $email ) ) {
+					return new WP_Error( 'ashna_reg_field_email', sprintf( 'فرمت ایمیل در فیلد «%s» معتبر نیست.', $label ), $field['meta_key'] );
+				}
+				$val = $email;
+				break;
+
+			case 'number':
+				$num = Ashna_Helper::convert_digits( $val );
+				if ( ! preg_match( '/^-?\d+(?:\.\d+)?$/', $num ) ) {
+					return new WP_Error( 'ashna_reg_field_number', sprintf( 'فیلد «%s» فقط باید شامل عدد باشد.', $label ), $field['meta_key'] );
+				}
+				$val = $num;
+				break;
+
+			case 'tel':
+				$tel = Ashna_Helper::convert_digits( $val );
+				$tel = preg_replace( '/[\s\-()]+/', '', $tel );
+				if ( ! preg_match( '/^\+?[0-9]{7,15}$/', $tel ) ) {
+					return new WP_Error( 'ashna_reg_field_tel', sprintf( 'شماره واردشده در فیلد «%s» معتبر نیست.', $label ), $field['meta_key'] );
+				}
+				$val = $tel;
+				break;
+
+			case 'select':
+			case 'radio':
+				$allowed = array();
+				foreach ( (array) $field['options'] as $opt ) {
+					if ( isset( $opt['value'] ) ) {
+						$allowed[] = (string) $opt['value'];
+					}
+				}
+				if ( ! in_array( $val, $allowed, true ) ) {
+					return new WP_Error( 'ashna_reg_field_option', sprintf( 'گزینه انتخاب‌شده برای «%s» معتبر نیست.', $label ), $field['meta_key'] );
+				}
+				break;
+		}
+
+		$min_len = isset( $field['min_len'] ) ? (int) $field['min_len'] : 0;
+		$max_len = isset( $field['max_len'] ) ? (int) $field['max_len'] : 200;
+		$len     = function_exists( 'mb_strlen' ) ? mb_strlen( $val, 'UTF-8' ) : strlen( $val );
+
+		if ( $min_len > 0 && $len < $min_len && ! in_array( $type, array( 'select', 'radio', 'jalali_date', 'national_code' ), true ) ) {
+			return new WP_Error( 'ashna_reg_field_min_len', sprintf( 'طول فیلد «%s» نباید کمتر از %d کاراکتر باشد.', $label, $min_len ), $field['meta_key'] );
+		}
+		if ( $max_len > 0 && $len > $max_len ) {
+			return new WP_Error( 'ashna_reg_field_max_len', sprintf( 'طول فیلد «%s» نباید بیشتر از %d کاراکتر باشد.', $label, $max_len ), $field['meta_key'] );
+		}
+
+		if ( ! empty( $field['unique'] ) && self::is_value_taken( $field['meta_key'], $val, $exclude_user_id ) ) {
+			return new WP_Error( 'ashna_reg_field_duplicate', sprintf( 'مقدار واردشده برای «%s» قبلاً توسط کاربر دیگری ثبت شده است.', $label ), $field['meta_key'] );
+		}
+
+		return $val;
+	}
+
+	/**
+	 * Validate all enabled custom registration fields from a submission payload.
+	 *
+	 * @param array<string, mixed> $raw_fields      Submitted values keyed by meta_key.
+	 * @param bool                 $is_skip         Whether user requested skipping optional fields.
+	 * @param int                  $exclude_user_id User ID to exclude from uniqueness checks.
+	 * @return array<string, string>|WP_Error Sanitized map of meta_key => value or WP_Error.
+	 */
+	public static function validate_submission( array $raw_fields, $is_skip = false, $exclude_user_id = 0 ) {
+		$fields    = self::get_fields( true );
+		$sanitized = array();
+
+		if ( $is_skip && self::has_required_fields() ) {
+			$is_skip = false;
+		}
+
+		foreach ( $fields as $field ) {
+			$key = $field['meta_key'];
+			if ( $is_skip ) {
+				$sanitized[ $key ] = '';
+				continue;
+			}
+			$raw_val = array_key_exists( $key, $raw_fields ) ? $raw_fields[ $key ] : '';
+			$result  = self::validate_field_value( $field, $raw_val, $exclude_user_id );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			$sanitized[ $key ] = $result;
+		}
+
+		return $sanitized;
+	}
+
+	/**
+	 * Persist sanitized custom registration fields to user meta.
+	 *
+	 * @param int                   $user_id              WordPress user ID.
+	 * @param array<string, string> $sanitized_fields     Map of meta_key => sanitized value.
+	 * @param bool                  $skip_empty_on_create Skip writing empty strings during initial registration.
+	 */
+	public static function save_user_fields( $user_id, array $sanitized_fields, $skip_empty_on_create = true ) {
+		$user_id = absint( $user_id );
+		if ( $user_id <= 0 ) {
+			return;
+		}
+
+		foreach ( $sanitized_fields as $meta_key => $value ) {
+			$meta_key = strtolower( trim( sanitize_key( (string) $meta_key ) ) );
+			if ( self::is_reserved_meta_key( $meta_key ) ) {
+				continue;
+			}
+			$str_val = is_scalar( $value ) ? (string) $value : '';
+			if ( $skip_empty_on_create && '' === $str_val ) {
+				continue;
+			}
+			update_user_meta( $user_id, $meta_key, wp_slash( $str_val ) );
+		}
+	}
+
+	/**
+	 * Return enabled custom registration fields formatted for frontend / AJAX consumption.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function get_client_schema() {
+		$out           = array();
+		$jalali_max_yr = self::current_jalali_year();
+
+		foreach ( self::get_fields( true ) as $field ) {
+			$item = array(
+				'id'          => $field['id'],
+				'meta_key'    => $field['meta_key'],
+				'label'       => $field['label'],
+				'type'        => $field['type'],
+				'requirement' => $field['requirement'],
+				'placeholder' => $field['placeholder'],
+				'description' => $field['description'],
+				'options'     => $field['options'],
+				'width'       => $field['width'],
+				'min_len'     => (int) $field['min_len'],
+				'max_len'     => (int) $field['max_len'],
+			);
+			if ( 'jalali_date' === $field['type'] ) {
+				$item['jalali_max_year'] = $jalali_max_yr;
+			}
+			$out[] = $item;
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Persian Jalali month names (1..12).
+	 *
+	 * @return array<int, string>
+	 */
+	public static function jalali_month_names() {
+		return array(
+			1  => 'فروردین',
+			2  => 'اردیبهشت',
+			3  => 'خرداد',
+			4  => 'تیر',
+			5  => 'مرداد',
+			6  => 'شهریور',
+			7  => 'مهر',
+			8  => 'آبان',
+			9  => 'آذر',
+			10 => 'دی',
+			11 => 'بهمن',
+			12 => 'اسفند',
+		);
+	}
+
+	/**
+	 * Split a stored Jalali date ('YYYY/MM/DD') into integer [year, month, day].
+	 *
+	 * @param string $value Stored date string.
+	 * @return array{0:int,1:int,2:int}
+	 */
+	public static function parse_jalali_parts( $value ) {
+		$norm = str_replace( '-', '/', Ashna_Helper::convert_digits( trim( (string) $value ) ) );
+		if ( preg_match( '/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/', $norm, $m ) ) {
+			return array( (int) $m[1], (int) $m[2], (int) $m[3] );
+		}
+		return array( 0, 0, 0 );
+	}
+
+	/**
+	 * Format a stored field value for human-readable display.
+	 *
+	 * @param array<string, mixed> $field     Field definition.
+	 * @param mixed                $raw_value Stored value.
+	 * @return string
+	 */
+	public static function format_field_display_value( array $field, $raw_value ) {
+		$type = isset( $field['type'] ) ? $field['type'] : 'text';
+		$val  = is_scalar( $raw_value ) ? (string) $raw_value : '';
+
+		if ( 'checkbox' === $type ) {
+			return '1' === $val ? 'بله (تایید شده)' : 'خیر';
+		}
+
+		if ( '' === $val ) {
+			return '—';
+		}
+
+		if ( in_array( $type, array( 'select', 'radio' ), true ) ) {
+			foreach ( (array) $field['options'] as $opt ) {
+				if ( isset( $opt['value'] ) && (string) $opt['value'] === $val ) {
+					return isset( $opt['label'] ) ? (string) $opt['label'] : $val;
+				}
+			}
+		}
+
+		return $val;
+	}
+
+	/**
+	 * Whether the current actor may edit a given custom field on the target user's profile.
+	 *
+	 * @param array<string, mixed> $field          Field definition.
+	 * @param int                  $target_user_id Profile owner user ID.
+	 * @return bool
+	 */
+	public static function can_edit_profile_field( array $field, $target_user_id ) {
+		$target_user_id = (int) $target_user_id;
+		if ( $target_user_id <= 0 || ! current_user_can( 'edit_user', $target_user_id ) ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) || get_current_user_id() !== $target_user_id ) {
+			return true;
+		}
+		return ! empty( $field['editable_by_user'] );
+	}
+
+	/**
+	 * Render the input/control markup for any custom registration field type.
+	 *
+	 * @param array<string, mixed> $field     Field definition.
+	 * @param string               $name_attr HTML name attribute.
+	 * @param string               $id_attr   HTML id attribute.
+	 * @param string               $value     Current field value.
+	 * @param bool                 $disabled  Whether the control is read-only/disabled.
+	 * @param string               $context   Rendering surface: frontend|admin|myaccount.
+	 * @return string
+	 */
+	public static function render_field_control( array $field, $name_attr, $id_attr, $value = '', $disabled = false, $context = 'frontend' ) {
+		$type        = isset( $field['type'] ) ? $field['type'] : 'text';
+		$placeholder = isset( $field['placeholder'] ) ? (string) $field['placeholder'] : '';
+		$max_len     = isset( $field['max_len'] ) && (int) $field['max_len'] > 0 ? (int) $field['max_len'] : 200;
+		$is_required = isset( $field['requirement'] ) && 'required' === $field['requirement'];
+		$is_admin    = ( 'admin' === $context );
+		$input_cls   = $is_admin ? 'regular-text' : ( 'myaccount' === $context ? 'woocommerce-Input woocommerce-Input--text input-text' : 'ashna-input' );
+		$req_attr    = ( $is_required && ! $disabled && 'frontend' === $context ) ? ' required' : '';
+		$dis_attr    = $disabled ? ' disabled="disabled"' : '';
+
+		ob_start();
+		switch ( $type ) {
+			case 'textarea':
+				?>
+				<textarea
+					id="<?php echo esc_attr( $id_attr ); ?>"
+					name="<?php echo esc_attr( $name_attr ); ?>"
+					class="<?php echo esc_attr( $input_cls . ( $is_admin ? '' : ' ashna-textarea' ) ); ?>"
+					rows="3"
+					maxlength="<?php echo esc_attr( (string) $max_len ); ?>"
+					placeholder="<?php echo esc_attr( $placeholder ); ?>"
+					dir="rtl"<?php echo $req_attr . $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				><?php echo esc_textarea( $value ); ?></textarea>
+				<?php
+				break;
+
+			case 'select':
+				$select_cls = $is_admin ? '' : ( 'myaccount' === $context ? 'woocommerce-Input input-text' : 'ashna-input ashna-select' );
+				$ph_text    = '' !== $placeholder ? $placeholder : 'انتخاب کنید...';
+				?>
+				<select
+					id="<?php echo esc_attr( $id_attr ); ?>"
+					name="<?php echo esc_attr( $name_attr ); ?>"
+					class="<?php echo esc_attr( $select_cls ); ?>"
+					dir="rtl"<?php echo $req_attr . $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				>
+					<option value=""><?php echo esc_html( $ph_text ); ?></option>
+					<?php foreach ( (array) $field['options'] as $opt ) : ?>
+						<?php
+						$opt_val   = isset( $opt['value'] ) ? (string) $opt['value'] : '';
+						$opt_label = isset( $opt['label'] ) ? (string) $opt['label'] : $opt_val;
+						?>
+						<option value="<?php echo esc_attr( $opt_val ); ?>" <?php selected( (string) $value, $opt_val ); ?>>
+							<?php echo esc_html( $opt_label ); ?>
+						</option>
+					<?php endforeach; ?>
+				</select>
+				<?php
+				break;
+
+			case 'radio':
+				$wrap_cls = $is_admin ? 'ashna-admin-reg-radio-group' : 'ashna-reg-radio-group';
+				?>
+				<div class="<?php echo esc_attr( $wrap_cls ); ?>" role="radiogroup">
+					<?php foreach ( (array) $field['options'] as $idx => $opt ) : ?>
+						<?php
+						$opt_val   = isset( $opt['value'] ) ? (string) $opt['value'] : '';
+						$opt_label = isset( $opt['label'] ) ? (string) $opt['label'] : $opt_val;
+						$opt_id    = $id_attr . '-' . $idx;
+						?>
+						<label class="ashna-reg-radio-item" for="<?php echo esc_attr( $opt_id ); ?>">
+							<input
+								type="radio"
+								id="<?php echo esc_attr( $opt_id ); ?>"
+								name="<?php echo esc_attr( $name_attr ); ?>"
+								value="<?php echo esc_attr( $opt_val ); ?>"
+								<?php checked( (string) $value, $opt_val ); ?><?php echo $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+							/>
+							<span><?php echo esc_html( $opt_label ); ?></span>
+						</label>
+					<?php endforeach; ?>
+				</div>
+				<?php
+				break;
+
+			case 'checkbox':
+				$cb_text = $is_admin ? 'بله (تایید شده)' : (string) $field['label'];
+				?>
+				<?php if ( ! $disabled ) : ?>
+					<input type="hidden" name="<?php echo esc_attr( $name_attr ); ?>" value="0" />
+				<?php endif; ?>
+				<label class="ashna-reg-checkbox" for="<?php echo esc_attr( $id_attr ); ?>">
+					<input
+						type="checkbox"
+						id="<?php echo esc_attr( $id_attr ); ?>"
+						name="<?php echo esc_attr( $name_attr ); ?>"
+						value="1"
+						<?php checked( '1' === (string) $value, true ); ?><?php echo $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+					/>
+					<span>
+						<?php echo esc_html( $cb_text ); ?>
+						<?php if ( ! $is_admin ) : ?>
+							<span class="ashna-req-badge"><?php echo $is_required ? '(الزامی)' : '(اختیاری)'; ?></span>
+						<?php endif; ?>
+					</span>
+				</label>
+				<?php
+				break;
+
+			case 'jalali_date':
+				list( $sel_y, $sel_m, $sel_d ) = self::parse_jalali_parts( $value );
+				$max_y  = self::current_jalali_year();
+				$months = self::jalali_month_names();
+				if ( $is_admin ) {
+					?>
+					<div class="ashna-jalali-picker" data-jalali-picker="1" dir="rtl">
+						<input type="hidden" id="<?php echo esc_attr( $id_attr ); ?>" name="<?php echo esc_attr( $name_attr ); ?>" value="<?php echo esc_attr( $value ); ?>" class="ashna-jalali-value" />
+						<select class="ashna-jalali-select ashna-jalali-day" aria-label="روز"<?php echo $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+							<option value="">روز</option>
+							<?php for ( $d = 1; $d <= 31; $d++ ) : ?>
+								<option value="<?php echo esc_attr( sprintf( '%02d', $d ) ); ?>" <?php selected( $sel_d, $d ); ?>><?php echo esc_html( (string) $d ); ?></option>
+							<?php endfor; ?>
+						</select>
+						<select class="ashna-jalali-select ashna-jalali-month" aria-label="ماه"<?php echo $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+							<option value="">ماه</option>
+							<?php foreach ( $months as $m_num => $m_name ) : ?>
+								<option value="<?php echo esc_attr( sprintf( '%02d', $m_num ) ); ?>" <?php selected( $sel_m, $m_num ); ?>><?php echo esc_html( $m_name ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<select class="ashna-jalali-select ashna-jalali-year" aria-label="سال"<?php echo $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+							<option value="">سال</option>
+							<?php for ( $y = $max_y; $y >= 1300; $y-- ) : ?>
+								<option value="<?php echo esc_attr( (string) $y ); ?>" <?php selected( $sel_y, $y ); ?>><?php echo esc_html( (string) $y ); ?></option>
+							<?php endfor; ?>
+						</select>
+					</div>
+					<?php
+				} else {
+					$has_val      = ( $sel_y > 0 && $sel_m > 0 && $sel_d > 0 && isset( $months[ $sel_m ] ) );
+					$display_text = $has_val
+						? sprintf( '%d %s %d', $sel_d, $months[ $sel_m ], $sel_y )
+						: 'انتخاب تاریخ';
+					$trig_cls     = 'myaccount' === $context
+						? 'woocommerce-Input ashna-jalali-trigger'
+						: 'ashna-input ashna-jalali-trigger';
+					if ( $has_val ) {
+						$trig_cls .= ' is-has-value';
+					}
+					?>
+					<div class="ashna-jalali-picker" data-jalali-picker="1" data-min-year="1300" data-max-year="<?php echo esc_attr( (string) $max_y ); ?>" dir="rtl">
+						<input type="hidden" id="<?php echo esc_attr( $id_attr ); ?>" name="<?php echo esc_attr( $name_attr ); ?>" value="<?php echo esc_attr( $value ); ?>" class="ashna-jalali-value" />
+						<button type="button" class="<?php echo esc_attr( $trig_cls ); ?>" aria-haspopup="dialog" aria-expanded="false"<?php echo $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+							<span class="ashna-jalali-trigger-text"><?php echo esc_html( $display_text ); ?></span>
+							<span class="ashna-jalali-trigger-icon" aria-hidden="true">
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+							</span>
+						</button>
+					</div>
+					<?php
+				}
+				break;
+
+			default:
+				$html_type  = 'text';
+				$input_mode = 'text';
+				$dir        = 'rtl';
+				$attr_max   = $max_len;
+				if ( 'national_code' === $type ) {
+					$input_mode = 'numeric';
+					$dir        = 'ltr';
+					$attr_max   = 10;
+				} elseif ( 'number' === $type ) {
+					$input_mode = 'decimal';
+					$dir        = 'ltr';
+				} elseif ( 'tel' === $type ) {
+					$html_type  = 'tel';
+					$input_mode = 'tel';
+					$dir        = 'ltr';
+				} elseif ( 'email' === $type ) {
+					$html_type  = 'email';
+					$input_mode = 'email';
+					$dir        = 'ltr';
+				}
+				?>
+				<input
+					type="<?php echo esc_attr( $html_type ); ?>"
+					inputmode="<?php echo esc_attr( $input_mode ); ?>"
+					id="<?php echo esc_attr( $id_attr ); ?>"
+					name="<?php echo esc_attr( $name_attr ); ?>"
+					value="<?php echo esc_attr( $value ); ?>"
+					class="<?php echo esc_attr( $input_cls ); ?>"
+					placeholder="<?php echo esc_attr( $placeholder ); ?>"
+					maxlength="<?php echo esc_attr( (string) $attr_max ); ?>"
+					dir="<?php echo esc_attr( $dir ); ?>"<?php echo $req_attr . $dis_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				/>
+				<?php
+				break;
+		}
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Render one custom registration field wrapper for the frontend Step 3 form.
+	 *
+	 * @param array<string, mixed> $field     Field definition.
+	 * @param string               $id_prefix Unique HTML ID prefix per form instance.
+	 * @return string
+	 */
+	public static function render_frontend_field( array $field, $id_prefix = 'ashna-rf-' ) {
+		$meta_key    = $field['meta_key'];
+		$type        = $field['type'];
+		$width       = ( isset( $field['width'] ) && 'half' === $field['width'] ) ? 'half' : 'full';
+		$is_required = ( isset( $field['requirement'] ) && 'required' === $field['requirement'] );
+		$field_id    = $id_prefix . $meta_key;
+		$name_attr   = 'reg_fields[' . $meta_key . ']';
+
+		$classes = sprintf(
+			'ashna-field-group ashna-reg-field is-width-%s is-type-%s',
+			sanitize_html_class( $width ),
+			sanitize_html_class( $type )
+		);
+
+		ob_start();
+		?>
+		<div class="<?php echo esc_attr( $classes ); ?>" data-meta-key="<?php echo esc_attr( $meta_key ); ?>" data-field-type="<?php echo esc_attr( $type ); ?>" data-required="<?php echo $is_required ? '1' : '0'; ?>">
+			<?php if ( 'checkbox' !== $type ) : ?>
+				<label class="ashna-label"<?php echo 'radio' !== $type && 'jalali_date' !== $type ? ' for="' . esc_attr( $field_id ) . '"' : ''; ?>>
+					<?php echo esc_html( $field['label'] ); ?>
+					<span class="ashna-req-badge"><?php echo $is_required ? '(الزامی)' : '(اختیاری)'; ?></span>
+				</label>
+			<?php endif; ?>
+			<?php
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render_field_control().
+			echo self::render_field_control( $field, $name_attr, $field_id, '', false, 'frontend' );
+			?>
+			<?php if ( ! empty( $field['description'] ) ) : ?>
+				<small class="ashna-field-desc"><?php echo esc_html( $field['description'] ); ?></small>
+			<?php endif; ?>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Fields visible for a user on a given profile surface ('profile' or 'myaccount').
+	 * Includes disabled fields only if the user already has a saved non-empty value.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $surface 'profile' or 'myaccount'.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function get_profile_fields_for_user( $user_id, $surface = 'profile' ) {
+		$flag_key = 'myaccount' === $surface ? 'show_in_myaccount' : 'show_in_profile';
+		$visible  = array();
+
+		foreach ( self::get_fields( false ) as $field ) {
+			if ( empty( $field[ $flag_key ] ) ) {
+				continue;
+			}
+			$existing = (string) get_user_meta( $user_id, $field['meta_key'], true );
+			if ( ! empty( $field['enabled'] ) || '' !== $existing ) {
+				$visible[] = $field;
+			}
+		}
+
+		return $visible;
+	}
+
+	/**
+	 * Output lightweight inline script to sync 3-part Jalali date pickers on admin & My Account screens.
+	 */
+	private static function render_jalali_picker_inline_script() {
+		static $printed = false;
+		if ( $printed ) {
+			return;
+		}
+		$printed = true;
+		?>
+		<script>
+		(function(){
+			document.addEventListener('change', function(e){
+				var target = e.target;
+				if (!target || !target.closest) { return; }
+				var wrap = target.closest('[data-jalali-picker="1"]');
+				if (!wrap) { return; }
+				var y = wrap.querySelector('.ashna-jalali-year');
+				var m = wrap.querySelector('.ashna-jalali-month');
+				var d = wrap.querySelector('.ashna-jalali-day');
+				var hidden = wrap.querySelector('.ashna-jalali-value');
+				if (!y || !m || !d || !hidden) { return; }
+				hidden.value = (y.value && m.value && d.value) ? (y.value + '/' + m.value + '/' + d.value) : '';
+			});
+		})();
+		</script>
+		<?php
+	}
+
+	/**
+	 * Render custom registration fields on the WordPress Admin User Profile screen.
+	 *
+	 * @param WP_User $user Profile user object.
+	 */
+	public static function render_admin_user_profile( $user ) {
+		if ( ! $user instanceof WP_User ) {
+			return;
+		}
+		$fields = self::get_profile_fields_for_user( $user->ID, 'profile' );
+		if ( empty( $fields ) ) {
+			return;
+		}
+		$has_jalali = false;
+		?>
+		<h2>فیلدهای تکمیل ثبت‌نام (آشنا)</h2>
+		<input type="hidden" name="ashna_reg_fields_present" value="1" />
+		<style>
+			.ashna-jalali-picker { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+			.ashna-jalali-picker select { min-width: 78px; }
+			.ashna-admin-reg-radio-group { display: flex; flex-wrap: wrap; gap: 14px; padding: 4px 0; }
+			.ashna-admin-reg-radio-group .ashna-reg-radio-item { display: inline-flex; align-items: center; gap: 5px; }
+		</style>
+		<table class="form-table" role="presentation">
+			<?php foreach ( $fields as $field ) : ?>
+				<?php
+				$meta_key = $field['meta_key'];
+				$val      = (string) get_user_meta( $user->ID, $meta_key, true );
+				$can_edit = self::can_edit_profile_field( $field, $user->ID );
+				$input_id = 'ashna_reg_field_' . $meta_key;
+				if ( 'jalali_date' === $field['type'] ) {
+					$has_jalali = true;
+				}
+				?>
+				<tr>
+					<th>
+						<label<?php echo 'radio' !== $field['type'] && 'jalali_date' !== $field['type'] ? ' for="' . esc_attr( $input_id ) . '"' : ''; ?>>
+							<?php echo esc_html( $field['label'] ); ?>
+						</label>
+					</th>
+					<td>
+						<?php
+						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render_field_control().
+						echo self::render_field_control( $field, 'ashna_reg_fields[' . $meta_key . ']', $input_id, $val, ! $can_edit, 'admin' );
+						?>
+						<?php if ( ! empty( $field['description'] ) ) : ?>
+							<p class="description"><?php echo esc_html( $field['description'] ); ?></p>
+						<?php endif; ?>
+						<?php if ( ! $can_edit ) : ?>
+							<p class="description">این فیلد پس از ثبت‌نام قفل شده است و فقط مدیر سایت می‌تواند آن را ویرایش کند.</p>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+		</table>
+		<?php
+		if ( $has_jalali ) {
+			self::render_jalali_picker_inline_script();
+		}
+	}
+
+	/**
+	 * Shared validation helper for WordPress Admin Profile and WooCommerce Edit Account submissions.
+	 *
+	 * @param WP_Error $errors  Error bag.
+	 * @param int      $user_id User ID.
+	 * @param string   $surface 'profile' or 'myaccount'.
+	 * @return array<string, string> Sanitized values keyed by meta_key.
+	 */
+	private static function validate_profile_surface_fields( $errors, $user_id, $surface ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonces are verified by WP core / WooCommerce before these hooks fire.
+		$raw_post = isset( $_POST['ashna_reg_fields'] ) && is_array( $_POST['ashna_reg_fields'] ) ? wp_unslash( $_POST['ashna_reg_fields'] ) : array();
+		// phpcs:enable
+		$fields   = self::get_profile_fields_for_user( $user_id, $surface );
+		$clean    = array();
+		$is_admin = ( 'profile' === $surface && current_user_can( 'manage_options' ) );
+
+		foreach ( $fields as $field ) {
+			if ( ! self::can_edit_profile_field( $field, $user_id ) ) {
+				continue;
+			}
+			$key     = $field['meta_key'];
+			$raw_val = array_key_exists( $key, $raw_post ) ? $raw_post[ $key ] : '';
+
+			// Allow site admins to edit legacy accounts without being blocked by empty required fields.
+			$check_field = $field;
+			if ( $is_admin && 'checkbox' !== $field['type'] && '' === trim( is_scalar( $raw_val ) ? (string) $raw_val : '' ) ) {
+				$check_field['requirement'] = 'optional';
+			}
+
+			$validated = self::validate_field_value( $check_field, $raw_val, $user_id );
+			if ( is_wp_error( $validated ) ) {
+				if ( is_object( $errors ) && method_exists( $errors, 'add' ) ) {
+					$errors->add( $validated->get_error_code(), $validated->get_error_message() );
+				}
+				continue;
+			}
+			$clean[ $key ] = $validated;
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Validate custom registration fields submitted from WordPress Admin User Profile.
+	 *
+	 * @param WP_Error $errors Validation error bag.
+	 * @param bool     $update True when updating an existing user.
+	 * @param stdClass $user   Submitted user object.
+	 */
+	public static function validate_admin_user_profile( $errors, $update, $user ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WordPress verifies update-user_{id} before firing user_profile_update_errors.
+		if ( ! $update || ! isset( $_POST['ashna_reg_fields_present'] ) ) {
+			return;
+		}
+		// phpcs:enable
+		$user_id = isset( $user->ID ) ? absint( $user->ID ) : 0;
+		if ( $user_id <= 0 || ! current_user_can( 'edit_user', $user_id ) ) {
+			return;
+		}
+		self::$validated_profile_cache[ $user_id ] = self::validate_profile_surface_fields( $errors, $user_id, 'profile' );
+	}
+
+	/**
+	 * Save custom registration fields submitted from WordPress Admin User Profile.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public static function save_admin_user_profile( $user_id ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WordPress verifies update-user_{id} before firing profile update actions.
+		$user_id = absint( $user_id );
+		if ( $user_id <= 0 || ! current_user_can( 'edit_user', $user_id ) || ! isset( $_POST['ashna_reg_fields_present'] ) ) {
+			return;
+		}
+		// phpcs:enable
+		if ( isset( self::$validated_profile_cache[ $user_id ] ) ) {
+			self::save_user_fields( $user_id, self::$validated_profile_cache[ $user_id ], false );
+		}
+	}
+
+	/**
+	 * Render custom registration fields inside WooCommerce My Account -> Edit Account.
+	 */
+	public static function render_wc_myaccount_fields() {
+		$user_id = get_current_user_id();
+		if ( $user_id <= 0 ) {
+			return;
+		}
+		$fields = self::get_profile_fields_for_user( $user_id, 'myaccount' );
+		if ( empty( $fields ) ) {
+			return;
+		}
+		if ( class_exists( 'Ashna_Frontend' ) ) {
+			Ashna_Frontend::instance()->enqueue_assets( true );
+		}
+		$has_jalali = false;
+		?>
+		<fieldset class="ashna-wc-reg-fields" dir="rtl">
+			<legend>اطلاعات تکمیلی حساب</legend>
+			<input type="hidden" name="ashna_wc_reg_fields_present" value="1" />
+			<?php foreach ( $fields as $field ) : ?>
+				<?php
+				$meta_key = $field['meta_key'];
+				$val      = (string) get_user_meta( $user_id, $meta_key, true );
+				$can_edit = self::can_edit_profile_field( $field, $user_id );
+				$input_id = 'ashna_wc_rf_' . $meta_key;
+				$is_req   = isset( $field['requirement'] ) && 'required' === $field['requirement'];
+				if ( 'jalali_date' === $field['type'] ) {
+					$has_jalali = true;
+				}
+				?>
+				<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide ashna-wc-reg-row">
+					<?php if ( 'checkbox' !== $field['type'] ) : ?>
+						<label<?php echo 'radio' !== $field['type'] && 'jalali_date' !== $field['type'] ? ' for="' . esc_attr( $input_id ) . '"' : ''; ?>>
+							<?php echo esc_html( $field['label'] ); ?>
+							<?php if ( $is_req && $can_edit ) : ?>
+								&nbsp;<span class="required">*</span>
+							<?php endif; ?>
+						</label>
+					<?php endif; ?>
+					<?php
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside render_field_control().
+					echo self::render_field_control( $field, 'ashna_reg_fields[' . $meta_key . ']', $input_id, $val, ! $can_edit, 'myaccount' );
+					?>
+					<?php if ( ! empty( $field['description'] ) ) : ?>
+						<span class="description"><?php echo esc_html( $field['description'] ); ?></span>
+					<?php endif; ?>
+				</p>
+			<?php endforeach; ?>
+		</fieldset>
+		<?php
+		if ( $has_jalali ) {
+			self::render_jalali_picker_inline_script();
+		}
+	}
+
+	/**
+	 * Validate custom registration fields submitted from WooCommerce Edit Account.
+	 *
+	 * @param WP_Error $errors WooCommerce error bag.
+	 * @param stdClass $user   Submitted user data.
+	 */
+	public static function validate_wc_myaccount_fields( $errors, $user ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verifies save_account_details nonce first.
+		if ( ! isset( $_POST['ashna_wc_reg_fields_present'] ) ) {
+			return;
+		}
+		// phpcs:enable
+		$user_id = isset( $user->ID ) ? absint( $user->ID ) : get_current_user_id();
+		if ( $user_id <= 0 ) {
+			return;
+		}
+		self::$validated_myaccount_cache[ $user_id ] = self::validate_profile_surface_fields( $errors, $user_id, 'myaccount' );
+	}
+
+	/**
+	 * Save custom registration fields submitted from WooCommerce Edit Account.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public static function save_wc_myaccount_fields( $user_id ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verifies save_account_details nonce first.
+		$user_id = absint( $user_id );
+		if ( $user_id <= 0 || ! isset( $_POST['ashna_wc_reg_fields_present'] ) ) {
+			return;
+		}
+		// phpcs:enable
+		if ( isset( self::$validated_myaccount_cache[ $user_id ] ) ) {
+			self::save_user_fields( $user_id, self::$validated_myaccount_cache[ $user_id ], false );
+		}
+	}
+}
+
+} // ---- End Ashna License Guard ----
