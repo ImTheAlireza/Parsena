@@ -1206,11 +1206,11 @@
 						clearDigits();
 
 						var msg = res.data.message;
-						var alertTone = 'success';
+						var alertTone = res.data.delivery_uncertain ? 'warning' : 'success';
 						if (res.data.smart_routed && res.data.smart_routed.warning) {
 							var warnSafe = $('<span>').text(res.data.smart_routed.warning).html();
 							msg = '<strong>' + warnSafe + '</strong><br>' + msg;
-							alertTone = String(res.data.smart_routed.reason || '').indexOf('fail') !== -1 ? 'warning' : 'info';
+							alertTone = res.data.delivery_uncertain || String(res.data.smart_routed.reason || '').indexOf('fail') !== -1 ? 'warning' : 'info';
 						}
 						if (res.data.debug_code) {
 							msg += '<br><strong>کد آزمایشی (Sandbox): <code dir="ltr">' + res.data.debug_code + '</code></strong>';
