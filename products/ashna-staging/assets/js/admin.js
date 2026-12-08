@@ -1598,6 +1598,165 @@
 		});
 		$('#captcha_site_key, #captcha_secret_key').on('input change', syncSecurityHeaderPills);
 		$('#ashna-tab-security_firewall').on('change', 'input[name="ashna[trust_proxy_headers]"], input[name="ashna[geo_protection_mode]"], input[name="ashna[geo_block_scope]"], input[name="ashna[exponential_backoff_enabled]"], input[name="ashna[auto_blacklist_enabled]"]', syncSecurityHeaderPills);
+
+		// One-click security presets: fill fields across Security tab and merge common spam lists;
+		// saved with the main Save button.
+		var $presetBtns = $('.ashna-sec-preset');
+		function presetField(key) {
+			return $('#ashna-tab-security_firewall [name="ashna[' + key + ']"]').not('[type="hidden"]');
+		}
+		function toLatinDigits(v) {
+			return String(v)
+				.replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); })
+				.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); });
+		}
+		function presetNum(v) {
+			return parseInt(toLatinDigits(v), 10);
+		}
+		function parseSecList(raw) {
+			return String(raw || '').split(/[\r\n,]+/).map(function (item) {
+				return $.trim(toLatinDigits(item));
+			}).filter(Boolean);
+		}
+		function normalizePhoneRule(s) {
+			var low = String(s || '').toLowerCase();
+			if (low.indexOf('@') === -1) {
+				low = low.replace(/^(?:\+|00)98(?=9)/, '0').replace(/^98(?=9\d{9}$)/, '0');
+			}
+			return low;
+		}
+		function ipv4ToInt(ip) {
+			var parts = String(ip || '').split('.');
+			if (parts.length !== 4) { return null; }
+			var num = 0;
+			for (var i = 0; i < 4; i++) {
+				if (!/^\d{1,3}$/.test(parts[i])) { return null; }
+				var o = parseInt(parts[i], 10);
+				if (o < 0 || o > 255) { return null; }
+				num = ((num << 8) | o) >>> 0;
+			}
+			return num;
+		}
+		function isMonitorTargetBanned(type, value, rules) {
+			var v = $.trim(String(value || ''));
+			if (!v || !rules.length) { return false; }
+			var normV = type === 'ip' ? v.toLowerCase() : normalizePhoneRule(v);
+			return rules.some(function (rule) {
+				var r = $.trim(String(rule || ''));
+				if (!r) { return false; }
+				if (type === 'ip') {
+					var rLow = r.toLowerCase();
+					if (normV === rLow) { return true; }
+					if (rLow.indexOf('/') !== -1) {
+						var seg = rLow.split('/');
+						var net = ipv4ToInt(seg[0]);
+						var ipInt = ipv4ToInt(normV);
+						var prefix = parseInt(seg[1], 10);
+						if (net !== null && ipInt !== null && prefix >= 0 && prefix <= 32) {
+							var mask = prefix === 0 ? 0 : ((0xFFFFFFFF << (32 - prefix)) >>> 0);
+							return (net & mask) === (ipInt & mask);
+						}
+					}
+					if (rLow.indexOf('*') !== -1) {
+						var ipRe = new RegExp('^' + rLow.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
+						return ipRe.test(normV);
+					}
+					return false;
+				}
+				var rNorm = normalizePhoneRule(r);
+				if (normV === rNorm) { return true; }
+				if (rNorm.indexOf('*') !== -1) {
+					var idRe = new RegExp('^' + rNorm.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
+					return idRe.test(normV);
+				}
+				return false;
+			});
+		}
+		function syncMonitorBanStates() {
+			var ipRules = parseSecList($('#blocked_ips').val());
+			var phoneRules = parseSecList($('#blocked_phones').val());
+			$('.ashna-ban-target-btn').each(function () {
+				var $b = $(this);
+				var bType = $b.attr('data-ban-type') || '';
+				var bVal = $b.attr('data-ban-value') || '';
+				if (!bType || !bVal) { return; }
+				var banned = isMonitorTargetBanned(bType, bVal, bType === 'ip' ? ipRules : phoneRules);
+				var labelTitle = banned ? 'در لیست سیاه دائمی قرار دارد ✓' : ($b.attr('data-title-ban') || '');
+				$b.toggleClass('is-banned', banned)
+					.prop('disabled', banned)
+					.attr('aria-pressed', banned ? 'true' : 'false')
+					.attr('title', labelTitle)
+					.attr('aria-label', labelTitle);
+			});
+		}
+		function syncPresetState() {
+			var active = null;
+			$presetBtns.each(function () {
+				var values = $(this).data('preset') || {};
+				var append = $(this).data('preset-append') || {};
+				var match = Object.keys(values).every(function (key) {
+					var $f = presetField(key);
+					if (!$f.length) { return true; }
+					if ($f.is(':checkbox')) { return $f.prop('checked') === !!values[key]; }
+					if ($f.is(':radio')) { return String($f.filter(':checked').val() || '') === String(values[key]); }
+					if (typeof values[key] === 'string') { return String($f.val() || '') === values[key]; }
+					return presetNum($f.val()) === values[key];
+				});
+				if (match) {
+					match = Object.keys(append).every(function (listKey) {
+						var items = append[listKey] || [];
+						var $ta = $('#' + listKey);
+						if (!$ta.length) { return true; }
+						var currentLow = parseSecList($ta.val()).map(function (x) { return x.toLowerCase(); });
+						return items.every(function (item) {
+							return currentLow.indexOf(String(item).toLowerCase()) !== -1;
+						});
+					});
+				}
+				$(this).toggleClass('is-active', match).attr('aria-pressed', match ? 'true' : 'false');
+				if (match && !active) { active = $.trim($(this).find('.ashna-sec-preset-title').text()); }
+			});
+			$('#ashna-sec-preset-state').text(active || 'سفارشی').toggleClass('is-custom', !active);
+		}
+		if ($presetBtns.length) {
+			$presetBtns.on('click', function () {
+				var values = $(this).data('preset') || {};
+				var append = $(this).data('preset-append') || {};
+				Object.keys(values).forEach(function (key) {
+					var $f = presetField(key);
+					if (!$f.length) { return; }
+					if ($f.is(':checkbox')) {
+						$f.prop('checked', !!values[key]).trigger('change');
+					} else if ($f.is(':radio')) {
+						$f.filter('[value="' + values[key] + '"]').prop('checked', true).trigger('change');
+					} else {
+						$f.val(String(values[key])).trigger('change');
+					}
+				});
+				Object.keys(append).forEach(function (listKey) {
+					var items = append[listKey] || [];
+					var $ta = $('#' + listKey);
+					if (!$ta.length || !items.length) { return; }
+					var existing = parseSecList($ta.val());
+					var existingLow = existing.map(function (x) { return x.toLowerCase(); });
+					items.forEach(function (item) {
+						if (existingLow.indexOf(String(item).toLowerCase()) === -1) {
+							existing.push(item);
+							existingLow.push(String(item).toLowerCase());
+						}
+					});
+					$ta.val(existing.join('\n')).trigger('change');
+				});
+				$('#ashna-sec-preset-note').prop('hidden', false);
+				syncSecurityHeaderPills();
+				syncMonitorBanStates();
+				syncPresetState();
+			});
+			$('#ashna-tab-security_firewall').on('input change', 'input, select, textarea', syncPresetState);
+			syncPresetState();
+		}
+		$('#blocked_ips, #blocked_phones').on('input change', syncMonitorBanStates);
+		syncMonitorBanStates();
 		$(document).on('click', '.ashna-sec-eye-btn', function () {
 			var $btn = $(this);
 			var $input = $btn.closest('.ashna-sec-secret-wrap').find('input');
@@ -1793,7 +1952,10 @@
 		function syncAfterSettingsSave(data) {
 			clearFormDirty();
 			$('#ashna-tab-sms_gateways').attr('data-sidelined-gw', '');
+			$('#ashna-sec-preset-note').prop('hidden', true);
 			syncSmsGatewayHeaderPills();
+			syncMonitorBanStates();
+			syncPresetState();
 			if (data && data.settings) {
 				$('#ashna_export_json_box').val(JSON.stringify(data.settings));
 				$('#ashna_export_include_secrets').prop('checked', false);
@@ -1844,6 +2006,7 @@
 				.done(function (rawRes) {
 					var res = parseJsonResilient(rawRes);
 					if (res && res.success) {
+						$('#ashna-sec-preset-note').prop('hidden', true);
 						syncAfterSettingsSave(res.data || {});
 						showToast((res.data && res.data.message) || 'تنظیمات با موفقیت ذخیره شد!', false);
 					} else {
@@ -2162,6 +2325,26 @@
 				});
 		});
 
+		function removeMonitorLockoutRow($row) {
+			var $table = $row.closest('table');
+			var $scrollWrap = $table.closest('.ashna-table-scroll');
+			$row.fadeOut(200, function () {
+				$row.remove();
+				var remaining = $table.find('tbody tr').length;
+				$('#ashna-tab-security_firewall').attr('data-lockouts-count', String(remaining));
+				var $pill = $('#ashna-sec-lockouts-pill');
+				if (remaining === 0) {
+					($scrollWrap.length ? $scrollWrap : $table).remove();
+					$('#ashna-lockouts-empty').removeAttr('hidden');
+					$('#ashna-lockouts-card .ashna-card-icon').removeClass('is-red').addClass('is-green');
+					$pill.removeClass('is-err').addClass('is-ok').text('وضعیت امن');
+				} else {
+					$pill.text(remaining + ' مورد فعال');
+				}
+				syncSecurityHeaderPills();
+			});
+		}
+
 		function handleMonitorRowUnblock($btn, payload, successToast) {
 			var origText = $.trim($btn.text()) || 'رفع مسدودی';
 			$btn.prop('disabled', true).text('در حال بازگشایی...');
@@ -2174,24 +2357,7 @@
 			})
 				.done(function (res) {
 					if (res && res.success) {
-						var $row = $btn.closest('tr');
-						var $table = $row.closest('table');
-						var $scrollWrap = $table.closest('.ashna-table-scroll');
-						$row.fadeOut(200, function () {
-							$row.remove();
-							var remaining = $table.find('tbody tr').length;
-							$('#ashna-tab-security_firewall').attr('data-lockouts-count', String(remaining));
-							var $pill = $('#ashna-sec-lockouts-pill');
-							if (remaining === 0) {
-								($scrollWrap.length ? $scrollWrap : $table).remove();
-								$('#ashna-lockouts-empty').removeAttr('hidden');
-								$('#ashna-lockouts-card .ashna-card-icon').removeClass('is-red').addClass('is-green');
-								$pill.removeClass('is-err').addClass('is-ok').text('وضعیت امن');
-							} else {
-								$pill.text(remaining + ' مورد فعال');
-							}
-							syncSecurityHeaderPills();
-						});
+						removeMonitorLockoutRow($btn.closest('tr'));
 						showToast('✅ ' + ((res.data && res.data.message) || successToast));
 					} else {
 						$btn.prop('disabled', false).text(origText);
@@ -2203,6 +2369,57 @@
 					showToast('❌ خطا در ارتباط با سرور');
 				});
 		}
+
+		$(document).on('click', '.ashna-ban-target-btn', function () {
+			var $btn = $(this);
+			if ($btn.prop('disabled') || $btn.hasClass('is-banned')) {
+				return;
+			}
+			var targetType = $btn.attr('data-ban-type') || '';
+			var targetVal = $btn.attr('data-ban-value') || '';
+			var lockKey = $btn.attr('data-lock-key') || '';
+			if (!targetType || !targetVal) {
+				return;
+			}
+			var $row = $btn.closest('tr');
+			var inLockoutsCard = $btn.closest('#ashna-lockouts-card').length > 0;
+			$btn.prop('disabled', true).addClass('is-loading');
+
+			$.ajax({
+				url: ashnaAdminParams.ajaxUrl,
+				type: 'POST',
+				dataType: 'json',
+				data: {
+					action: 'ashna_admin_ban_target',
+					nonce: ashnaAdminParams.nonce,
+					target_type: targetType,
+					target: targetVal,
+					lock_key: lockKey
+				}
+			})
+				.done(function (res) {
+					$btn.removeClass('is-loading');
+					if (res && res.success) {
+						var data = res.data || {};
+						if (data.list !== undefined) {
+							var $ta = $((data.option_key === 'blocked_phones' || targetType === 'recipient') ? '#blocked_phones' : '#blocked_ips');
+							$ta.val(data.list).trigger('change');
+						}
+						syncMonitorBanStates();
+						if (data.lock_cleared && inLockoutsCard && $row.length && $.contains(document, $row[0])) {
+							removeMonitorLockoutRow($row);
+						}
+						showToast('✅ ' + (data.message || 'هدف به لیست سیاه دائمی اضافه شد.'));
+					} else {
+						$btn.prop('disabled', false);
+						showToast('❌ ' + ((res && res.data && res.data.message) || 'خطا در مسدودسازی دائمی'));
+					}
+				})
+				.fail(function () {
+					$btn.removeClass('is-loading').prop('disabled', false);
+					showToast('❌ خطا در ارتباط با سرور');
+				});
+		});
 
 		$(document).on('click', '.ashna-unlock-btn', function () {
 			var $btn = $(this);

@@ -206,6 +206,127 @@ $ashna_advanced = array(
 );
 
 $ashna_zero_note = '۰ = نامحدود.';
+
+// Global one-click security presets across rate limits, backoff, auto-blacklist, captcha, geo & common spam patterns.
+// Sensitive keys (captcha keys, custom whitelist, daily cap) are never overwritten; blacklist rules are merged additively.
+$ashna_presets = array(
+	'soft'     => array(
+		'title'  => 'فروشگاهی نرم',
+		'meta'   => '۸/ساعت · بدون کپچا',
+		'desc'   => 'کمترین مزاحمت برای مشتری (مناسب فروشگاه‌های پربازدید): سقف ۸ کد/ساعت، بدون کپچا، دسترسی آزاد کشورها و مسدودکردن شماره‌های تستی ساده.',
+		'tone'   => 'is-green',
+		'values' => array(
+			'max_requests_per_hour'          => 8,
+			'max_requests_per_day'           => 20,
+			'max_ip_requests_per_minute'     => 10,
+			'max_ip_requests_per_hour'       => 30,
+			'max_subnet_requests_per_minute' => 40,
+			'attack_mode_threshold'          => 40,
+			'attack_mode_minutes'            => 15,
+			'max_verify_attempts'            => 5,
+			'lockout_duration'               => 600,
+			'exponential_backoff_enabled'    => 1,
+			'exponential_backoff_max'        => 300,
+			'auto_blacklist_enabled'         => 1,
+			'auto_blacklist_threshold'       => 4,
+			'auto_blacklist_window_hours'    => 24,
+			'auto_blacklist_duration_hours'  => 12,
+			'captcha_type'                   => 'none',
+			'geo_protection_mode'            => 'off',
+		),
+		'append' => array(
+			'blocked_phones' => array( '09120000000', '09000000000', '09999999999' ),
+		),
+	),
+	'balanced' => array(
+		'title'  => 'متعادل',
+		'badge'  => 'پیشنهادی',
+		'meta'   => '۵/ساعت · ریاضی + جغرافیا',
+		'desc'   => 'تعادل امنیت و راحتی: سقف ۵ کد/ساعت، کپچای ریاضی داخلی بدون نیاز به کلید، اجبار کپچا برای IP غیرایرانی/Tor و مسدودکردن پیش‌شماره‌ها و ایمیل‌های اسپم رایج.',
+		'tone'   => 'is-blue',
+		'values' => array(
+			'max_requests_per_hour'          => 5,
+			'max_requests_per_day'           => 10,
+			'max_ip_requests_per_minute'     => 5,
+			'max_ip_requests_per_hour'       => 15,
+			'max_subnet_requests_per_minute' => 20,
+			'attack_mode_threshold'          => 20,
+			'attack_mode_minutes'            => 30,
+			'max_verify_attempts'            => 5,
+			'lockout_duration'               => 900,
+			'exponential_backoff_enabled'    => 1,
+			'exponential_backoff_max'        => 600,
+			'auto_blacklist_enabled'         => 1,
+			'auto_blacklist_threshold'       => 3,
+			'auto_blacklist_window_hours'    => 24,
+			'auto_blacklist_duration_hours'  => 24,
+			'captcha_type'                   => 'math',
+			'geo_protection_mode'            => 'captcha',
+		),
+		'append' => array(
+			'blocked_phones' => array(
+				'0900*',
+				'09120000000',
+				'09111111111',
+				'09999999999',
+				'09123456789',
+				'*@mailinator.com',
+				'*@tempmail.*',
+				'*@yopmail.com',
+			),
+		),
+	),
+	'strict'   => array(
+		'title'  => 'سخت‌گیرانه',
+		'badge'  => 'ضد حمله',
+		'meta'   => '۳/ساعت · حروفی + ضدخارج',
+		'desc'   => 'حداکثر حفاظت در زمان حمله: کپچای حروفی و عددی، مسدودکردن ارسال OTP برای IP غیرایرانی (با حفظ ایمیل و رمز)، جریمهٔ سریع و افزودن شماره‌های اسپم و رنج‌های Tor به لیست سیاه.',
+		'tone'   => 'is-red',
+		'values' => array(
+			'max_requests_per_hour'          => 3,
+			'max_requests_per_day'           => 6,
+			'max_ip_requests_per_minute'     => 3,
+			'max_ip_requests_per_hour'       => 8,
+			'max_subnet_requests_per_minute' => 10,
+			'attack_mode_threshold'          => 10,
+			'attack_mode_minutes'            => 60,
+			'max_verify_attempts'            => 3,
+			'lockout_duration'               => 1800,
+			'exponential_backoff_enabled'    => 1,
+			'exponential_backoff_max'        => 1800,
+			'auto_blacklist_enabled'         => 1,
+			'auto_blacklist_threshold'       => 2,
+			'auto_blacklist_window_hours'    => 24,
+			'auto_blacklist_duration_hours'  => 48,
+			'captcha_type'                   => 'text',
+			'geo_protection_mode'            => 'block',
+			'geo_block_scope'                => 'otp_only',
+			'geo_allow_email_otp'            => 1,
+		),
+		'append' => array(
+			'blocked_phones' => array(
+				'0900*',
+				'09120000000',
+				'09111111111',
+				'09350000000',
+				'09999999999',
+				'09123456789',
+				'09010000000',
+				'*@mailinator.com',
+				'*@tempmail.*',
+				'*@10minutemail.*',
+				'*@guerrillamail.*',
+				'*@yopmail.com',
+				'*@trashmail.*',
+			),
+			'blocked_ips'    => array(
+				'185.220.100.0/22',
+				'199.249.230.0/24',
+				'23.129.64.0/24',
+			),
+		),
+	),
+);
 ?>
 				<section
 					class="ashna-panel"
@@ -238,6 +359,37 @@ $ashna_zero_note = '۰ = نامحدود.';
 							<span class="ashna-sec-pill <?php echo esc_attr( $ashna_live_pill_cls ); ?>" id="ashna-sec-pill-live"><?php echo esc_html( $ashna_live_pill_txt ); ?></span>
 						</div>
 					</header>
+
+					<!-- Compact global security presets strip (covers rate limits, captcha, geo, escalation & spam lists) -->
+					<div class="ashna-sec-presets-bar" id="ashna-sec-presets">
+						<div class="ashna-sec-presets-start">
+							<span class="ashna-sec-presets-label">پروفایل امنیتی:</span>
+							<div class="ashna-sec-presets-group" role="group" aria-label="پروفایل‌های آماده‌ی امنیتی">
+								<?php foreach ( $ashna_presets as $ashna_preset_key => $ashna_preset ) : ?>
+									<button
+										type="button"
+										class="ashna-sec-preset <?php echo esc_attr( $ashna_preset['tone'] ); ?>"
+										data-preset-key="<?php echo esc_attr( $ashna_preset_key ); ?>"
+										data-preset="<?php echo esc_attr( (string) wp_json_encode( $ashna_preset['values'] ) ); ?>"
+										data-preset-append="<?php echo esc_attr( (string) wp_json_encode( $ashna_preset['append'] ) ); ?>"
+										title="<?php echo esc_attr( $ashna_preset['desc'] ); ?>"
+										aria-pressed="false"
+									>
+										<span class="ashna-sec-preset-dot" aria-hidden="true"></span>
+										<span class="ashna-sec-preset-title"><?php echo esc_html( $ashna_preset['title'] ); ?></span>
+										<?php if ( ! empty( $ashna_preset['badge'] ) ) : ?>
+											<em class="ashna-sec-preset-badge"><?php echo esc_html( $ashna_preset['badge'] ); ?></em>
+										<?php endif; ?>
+										<span class="ashna-sec-preset-meta" dir="rtl"><?php echo esc_html( $ashna_preset['meta'] ); ?></span>
+									</button>
+								<?php endforeach; ?>
+							</div>
+						</div>
+						<div class="ashna-sec-presets-end">
+							<span class="ashna-sec-presets-note" id="ashna-sec-preset-note" hidden>اعمال شد — ذخیره تغییرات را بزنید</span>
+							<span class="ashna-sec-presets-state" id="ashna-sec-preset-state" aria-live="polite">سفارشی</span>
+						</div>
+					</div>
 
 					<?php if ( $ashna_attack_state || $ashna_proxy_hint || ( 'block' === $ashna_geo_mode && 'all_auth' === $ashna_geo_scope && $ashna_geo_lock_risk ) ) : ?>
 						<!-- 2. Operational Alert Strip -->
@@ -796,6 +948,96 @@ $ashna_zero_note = '۰ = نامحدود.';
 					<!-- ============================================================
 					     6. ROW 4 (1:1 Bento) — Live lockouts | Refused requests today
 					     ============================================================ -->
+					<?php
+					$ashna_perm_ips      = Ashna_Helper::parse_list( isset( $settings['blocked_ips'] ) ? (string) $settings['blocked_ips'] : '' );
+					$ashna_perm_phones   = Ashna_Helper::parse_list( isset( $settings['blocked_phones'] ) ? (string) $settings['blocked_phones'] : '' );
+					$ashna_self_ip       = Ashna_Helper::get_client_ip();
+					$ashna_is_ip_banned  = static function ( $ip ) use ( $ashna_perm_ips ) {
+						$ip = strtolower( trim( (string) Ashna_IP::valid( (string) $ip ) ) );
+						if ( '' === $ip ) {
+							return false;
+						}
+						foreach ( $ashna_perm_ips as $rule ) {
+							$r = strtolower( trim( (string) $rule ) );
+							if ( '' === $r ) {
+								continue;
+							}
+							if ( false !== strpos( $r, '/' ) && Ashna_IP::in_range( $ip, $r ) ) {
+								return true;
+							}
+							if ( $ip === $r || ( false !== strpos( $r, '*' ) && fnmatch( $r, $ip ) ) ) {
+								return true;
+							}
+						}
+						return false;
+					};
+					$ashna_is_id_banned  = static function ( $id ) use ( $ashna_perm_phones ) {
+						$id = trim( (string) $id );
+						if ( '' === $id || 0 === strpos( $id, 'user:' ) || false !== strpos( $id, '*' ) ) {
+							return false;
+						}
+						$parsed  = Ashna_Helper::parse_identifier( $id );
+						$norm_id = is_array( $parsed ) && in_array( $parsed['type'], array( 'phone', 'email' ), true )
+							? strtolower( (string) $parsed['normalized'] )
+							: strtolower( $id );
+						foreach ( $ashna_perm_phones as $rule ) {
+							$r = strtolower( trim( (string) $rule ) );
+							if ( '' === $r ) {
+								continue;
+							}
+							if ( false === strpos( $r, '@' ) && Ashna_Helper::is_valid_phone( $r ) ) {
+								$r = strtolower( (string) Ashna_Helper::normalize_phone( $r ) );
+							}
+							if ( $norm_id === $r || ( false !== strpos( $r, '*' ) && fnmatch( $r, $norm_id ) ) ) {
+								return true;
+							}
+						}
+						return false;
+					};
+					$ashna_render_ban_btn = static function ( $type, $value, $label, $lock_key = '' ) use ( $ashna_self_ip, $ashna_is_ip_banned, $ashna_is_id_banned ) {
+						$type  = 'ip' === $type ? 'ip' : 'recipient';
+						$value = trim( (string) $value );
+						if ( '' === $value ) {
+							return '';
+						}
+						if ( 'ip' === $type ) {
+							$valid_ip = Ashna_IP::valid( $value );
+							if ( '' === $valid_ip ) {
+								return '';
+							}
+							if ( '' !== $ashna_self_ip && strtolower( $valid_ip ) === strtolower( $ashna_self_ip ) ) {
+								return '';
+							}
+							if ( Ashna_Security::is_whitelisted( '', $valid_ip ) ) {
+								return '';
+							}
+							$already  = $ashna_is_ip_banned( $valid_ip );
+							$val_attr = $valid_ip;
+						} else {
+							if ( 0 === strpos( $value, 'user:' ) || false !== strpos( $value, '*' ) || '' !== Ashna_IP::valid( $value ) ) {
+								return '';
+							}
+							if ( Ashna_Security::is_whitelisted( $value, '' ) ) {
+								return '';
+							}
+							$already  = $ashna_is_id_banned( $value );
+							$val_attr = $value;
+						}
+						$lock_attr   = '' !== $lock_key ? ' data-lock-key="' . esc_attr( (string) $lock_key ) . '"' : '';
+						$ban_title   = sprintf( 'مسدودسازی دائمی: %s', $val_attr );
+						$banned_title = 'در لیست سیاه دائمی قرار دارد ✓';
+						$btn_cls     = 'ashna-ban-target-btn' . ( $already ? ' is-banned' : '' );
+						$icon_svg    = '<svg class="ashna-ban-ico-block" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/></svg>'
+							. '<svg class="ashna-ban-ico-ok" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+						return '<button type="button" class="' . $btn_cls . '" data-ban-type="' . esc_attr( $type ) . '" data-ban-value="' . esc_attr( $val_attr ) . '"' . $lock_attr
+							. ' data-ban-label="' . esc_attr( $label ) . '"'
+							. ' data-title-ban="' . esc_attr( $ban_title ) . '"'
+							. ' title="' . esc_attr( $already ? $banned_title : $ban_title ) . '"'
+							. ' aria-label="' . esc_attr( $already ? $banned_title : $ban_title ) . '"'
+							. ' aria-pressed="' . ( $already ? 'true' : 'false' ) . '"'
+							. ( $already ? ' disabled="disabled"' : '' ) . '>' . $icon_svg . '</button>';
+					};
+					?>
 					<div class="ashna-sec-split ashna-sec-split-bottom ashna-sec-bottom-row">
 
 						<!-- 6a. Active lockouts & auto-escalated temp bans -->
@@ -852,7 +1094,10 @@ $ashna_zero_note = '۰ = نامحدود.';
 													<td>
 														<span class="ashna-sec-target-badge is-ban">جریمه خودکار</span>
 														<span class="ashna-sec-target-badge <?php echo 'ip' === $ban_type ? 'is-ip' : 'is-id'; ?>"><?php echo 'ip' === $ban_type ? 'IP' : 'شناسه'; ?></span>
-														<strong dir="ltr"><?php echo esc_html( (string) $ban_info['target'] ); ?></strong>
+														<span class="ashna-sec-cell-inline">
+															<strong dir="ltr"><?php echo esc_html( (string) $ban_info['target'] ); ?></strong>
+															<?php echo $ashna_render_ban_btn( $ban_type, (string) $ban_info['target'], 'مسدودسازی دائمی', (string) $ban_key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+														</span>
 													</td>
 													<td><?php echo esc_html( sprintf( '%s بار قفل متوالی', number_format_i18n( (int) ( $ban_info['strikes'] ?? 3 ) ) ) ); ?></td>
 													<td><?php echo esc_html( $ban_rem_txt ); ?></td>
@@ -876,13 +1121,32 @@ $ashna_zero_note = '۰ = نامحدود.';
 															<strong dir="ltr"><?php echo esc_html( substr( $lock_target, 5 ) ); ?></strong>
 														<?php elseif ( $is_ip_loc ) : ?>
 															<span class="ashna-sec-target-badge is-ip">IP</span>
-															<strong dir="ltr"><?php echo esc_html( $lock_target ); ?></strong>
+															<span class="ashna-sec-cell-inline">
+																<strong dir="ltr"><?php echo esc_html( $lock_target ); ?></strong>
+																<?php echo $ashna_render_ban_btn( 'ip', $lock_target, 'بلاک IP', (string) $lock_key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+															</span>
 														<?php else : ?>
 															<span class="ashna-sec-target-badge is-id">شناسه</span>
-															<strong dir="ltr"><?php echo esc_html( $lock_target ); ?></strong>
+															<span class="ashna-sec-cell-inline">
+																<strong dir="ltr"><?php echo esc_html( $lock_target ); ?></strong>
+																<?php echo $ashna_render_ban_btn( 'recipient', $lock_target, 'بلاک شناسه', (string) $lock_key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+															</span>
 														<?php endif; ?>
 													</td>
-													<td><code dir="ltr"><?php echo esc_html( $lock_info['ip'] ); ?></code></td>
+													<td>
+														<?php if ( ! empty( $lock_info['ip'] ) ) : ?>
+															<span class="ashna-sec-cell-inline">
+																<code dir="ltr"><?php echo esc_html( $lock_info['ip'] ); ?></code>
+																<?php
+																if ( ! $is_ip_loc ) {
+																	echo $ashna_render_ban_btn( 'ip', (string) $lock_info['ip'], 'بلاک IP', (string) $lock_key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+																}
+																?>
+															</span>
+														<?php else : ?>
+															—
+														<?php endif; ?>
+													</td>
 													<td><?php echo esc_html( number_format_i18n( (int) ceil( $lock_info['remaining_sec'] / 60 ) ) ); ?> دقیقه</td>
 													<td>
 														<button type="button" class="ashna-btn-secondary ashna-unlock-btn" data-target="<?php echo esc_attr( $lock_key ); ?>">
@@ -946,8 +1210,30 @@ $ashna_zero_note = '۰ = نامحدود.';
 												<tr>
 													<td dir="ltr" class="ashna-sec-time-cell"><?php echo esc_html( substr( (string) $event['time'], 11, 8 ) ); ?></td>
 													<td><?php echo esc_html( isset( $ashna_reason_fa[ $event['reason'] ] ) ? $ashna_reason_fa[ $event['reason'] ] : $event['reason'] ); ?></td>
-													<td dir="ltr"><?php echo esc_html( '' !== $event['recipient'] ? $event['recipient'] : '—' ); ?></td>
-													<td><code dir="ltr"><?php echo esc_html( $event['ip'] ); ?></code></td>
+													<td>
+														<?php if ( '' !== $event['recipient'] ) : ?>
+															<span class="ashna-sec-cell-inline">
+																<span dir="ltr"><?php echo esc_html( $event['recipient'] ); ?></span>
+																<?php
+																if ( ! empty( $event['recipient_raw'] ) ) {
+																	echo $ashna_render_ban_btn( 'recipient', (string) $event['recipient_raw'], 'بلاک شناسه' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+																}
+																?>
+															</span>
+														<?php else : ?>
+															—
+														<?php endif; ?>
+													</td>
+													<td>
+														<?php if ( ! empty( $event['ip'] ) ) : ?>
+															<span class="ashna-sec-cell-inline">
+																<code dir="ltr"><?php echo esc_html( $event['ip'] ); ?></code>
+																<?php echo $ashna_render_ban_btn( 'ip', (string) $event['ip'], 'بلاک IP' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+															</span>
+														<?php else : ?>
+															—
+														<?php endif; ?>
+													</td>
 												</tr>
 											<?php endforeach; ?>
 										</tbody>

@@ -10,31 +10,160 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Verify dedicated compact license guard before conditionally declaring core classes.
-$ashna_license_verified = false;
-$ashna_guard_path       = __DIR__ . DIRECTORY_SEPARATOR . 'class-ashna-license-guard.php';
-$ashna_guard_real       = is_file( $ashna_guard_path ) && is_readable( $ashna_guard_path ) ? realpath( $ashna_guard_path ) : false;
+/**
+ * Integrated RTL License & SHA1 Integrity Guard embedded directly inside the protected core.
+ */
+final class Ashna_License_Guard {
 
-if ( $ashna_guard_real ) {
-	if ( ! class_exists( 'Ashna_License_Guard', false ) ) {
-		$ashna_guard_head = @file_get_contents( $ashna_guard_path, false, null, 0, 512 );
-		if ( ! is_string( $ashna_guard_head )
-			|| ! preg_match( '/<\?php\s*\/\/(?:ICB0|[0-9A-F]{5})\b/i', $ashna_guard_head )
-			|| extension_loaded( 'ionCube Loader' ) ) {
-			require_once $ashna_guard_path;
+	private const EXPECTED_HASH    = '9552b673b2377c68fa3025e19b17993b38b66d1e';
+	private const LICENSE_CLASS    = 'RTL_License_c1595a7238d64f3a';
+	private const LICENSE_FILENAME = 'RTL_License_c1595a7238d64f3a.php';
+
+	/** @var array<string, mixed>|null */
+	private static $result = null;
+
+	/**
+	 * Validate official RTL license file existence, SHA1 hash, class origin, and isActive().
+	 *
+	 * @param string $plugin_root Absolute plugin root path (defaults to parent of includes/).
+	 * @return array{ok:bool,code:string,message:string,diagnostic?:string}
+	 */
+	public static function check( $plugin_root = '' ) {
+		if ( is_array( self::$result ) ) {
+			return self::$result;
 		}
-	}
-	if ( class_exists( 'Ashna_License_Guard', false ) && method_exists( 'Ashna_License_Guard', 'is_active' ) ) {
+
+		$root         = is_string( $plugin_root ) && '' !== $plugin_root
+			? rtrim( $plugin_root, "/\\" )
+			: dirname( __DIR__ );
+		$license_path = $root . DIRECTORY_SEPARATOR . self::LICENSE_FILENAME;
+
+		if ( ! is_file( $license_path ) || ! is_readable( $license_path ) ) {
+			self::$result = array(
+				'ok'      => false,
+				'code'    => 'license_file_missing',
+				'message' => 'فایل لایسنس راست‌چین موجود یا قابل خواندن نیست. فایل معتبر RTL_License_c1595a7238d64f3a.php را کنار ashna.php قرار دهید.',
+			);
+			return self::$result;
+		}
+
+		$file_hash = @sha1_file( $license_path );
+		if ( ! is_string( $file_hash ) || ! hash_equals( self::EXPECTED_HASH, $file_hash ) ) {
+			self::$result = array(
+				'ok'      => false,
+				'code'    => 'license_hash_mismatch',
+				'message' => 'هش فایل لایسنس با نسخهٔ مورد انتظار افزونه مطابقت ندارد. از فایل اصلی متناظر با همین نسخه استفاده کنید.',
+			);
+			return self::$result;
+		}
+
+		$head = @file_get_contents( $license_path, false, null, 0, 512 );
+		if ( is_string( $head )
+			&& preg_match( '/<\?php\s*\/\/(?:ICB0|[0-9A-F]{5})\b/i', $head )
+			&& ! extension_loaded( 'ionCube Loader' ) ) {
+			self::$result = array(
+				'ok'      => false,
+				'code'    => 'license_loader_missing',
+				'message' => 'فایل لایسنس ionCube است و ionCube Loader روی این نسخه از PHP وب فعال نیست. لودر را روی همان PHP وب فعال کنید و صفحه را دوباره بارگذاری کنید.',
+			);
+			return self::$result;
+		}
+
+		$expected_real = realpath( $license_path );
+		$class_name    = self::LICENSE_CLASS;
+
 		try {
-			$ashna_guard_ref  = new \ReflectionClass( 'Ashna_License_Guard' );
-			$ashna_guard_file = $ashna_guard_ref->getFileName();
-			if ( $ashna_guard_file && realpath( $ashna_guard_file ) === $ashna_guard_real && true === Ashna_License_Guard::is_active() ) {
-				$ashna_license_verified = true;
+			if ( class_exists( $class_name, false ) ) {
+				$ref  = new \ReflectionClass( $class_name );
+				$file = $ref->getFileName();
+				if ( ! $file || ! $expected_real || realpath( $file ) !== $expected_real ) {
+					self::$result = array(
+						'ok'      => false,
+						'code'    => 'license_class_conflict',
+						'message' => 'کلاس هم‌نام لایسنس از فایل دیگری بارگذاری شده است. فعال‌بودن هم‌زمان نسخه‌های دیگر آشنا را بررسی کنید.',
+					);
+					return self::$result;
+				}
 			}
-		} catch ( \Throwable $ashna_guard_err ) {
-			$ashna_license_verified = false;
+
+			require_once $license_path;
+
+			if ( ! class_exists( $class_name, false ) ) {
+				self::$result = array(
+					'ok'      => false,
+					'code'    => 'license_class_missing',
+					'message' => 'فایل لایسنس، کلاس مورد انتظار را تعریف نکرده است. نسخهٔ فایل لایسنس را بررسی کنید.',
+				);
+				return self::$result;
+			}
+
+			$ref  = new \ReflectionClass( $class_name );
+			$file = $ref->getFileName();
+			if ( ! $file || ! $expected_real || realpath( $file ) !== $expected_real ) {
+				self::$result = array(
+					'ok'      => false,
+					'code'    => 'license_class_conflict',
+					'message' => 'کلاس هم‌نام لایسنس از فایل دیگری بارگذاری شده است. فعال‌بودن هم‌زمان نسخه‌های دیگر آشنا را بررسی کنید.',
+				);
+				return self::$result;
+			}
+
+			if ( ! method_exists( $class_name, 'isActive' ) || ! ( new \ReflectionMethod( $class_name, 'isActive' ) )->isPublic() ) {
+				self::$result = array(
+					'ok'      => false,
+					'code'    => 'license_method_invalid',
+					'message' => 'متد عمومی isActive در کلاس لایسنس در دسترس نیست. فایل لایسنس با این نسخه سازگار نیست.',
+				);
+				return self::$result;
+			}
+
+			$license_obj = new $class_name();
+			if ( true !== $license_obj->{'isActive'}() ) {
+				self::$result = array(
+					'ok'      => false,
+					'code'    => 'license_inactive',
+					'message' => 'لایسنس محصول فعال نیست یا بررسی فایل آن ناموفق بود. آن را از طریق افزونهٔ مدیریت راست‌چین فعال کنید.',
+				);
+				return self::$result;
+			}
+		} catch ( \Throwable $error ) {
+			self::$result = array(
+				'ok'         => false,
+				'code'       => 'license_runtime_error',
+				'message'    => 'اجرای فایل یا بررسی لایسنس با خطا مواجه شد. سازگاری فایل لایسنس، PHP و افزونهٔ مدیریت راست‌چین را بررسی کنید.',
+				'diagnostic' => sprintf( '%s @ %s:%d', get_class( $error ), basename( $error->getFile() ), $error->getLine() ),
+			);
+			return self::$result;
 		}
+
+		self::$result = array(
+			'ok'      => true,
+			'code'    => 'active',
+			'message' => '',
+		);
+		return self::$result;
 	}
+
+	/**
+	 * Strict boolean verifier called by Ashna bootstrap, autoloader, and core runtime.
+	 *
+	 * @param string $plugin_root Absolute plugin root path.
+	 * @return bool
+	 */
+	public static function is_active( $plugin_root = '' ) {
+		$res = self::check( $plugin_root );
+		return is_array( $res ) && ! empty( $res['ok'] ) && 'active' === ( $res['code'] ?? '' );
+	}
+}
+
+// Verify integrated license guard before conditionally declaring core classes.
+$ashna_license_verified = false;
+try {
+	if ( true === Ashna_License_Guard::is_active( dirname( __DIR__ ) ) ) {
+		$ashna_license_verified = true;
+	}
+} catch ( \Throwable $ashna_guard_err ) {
+	$ashna_license_verified = false;
 }
 
 if ( $ashna_license_verified ) {
@@ -962,8 +1091,11 @@ class Ashna_Helper {
 		$converted = self::convert_digits( $phone );
 		$digits    = preg_replace( '/[^0-9]/', '', $converted );
 
-		if ( strpos( $digits, '0098' ) === 0 ) {
+		if ( strpos( $digits, '0098' ) === 0 && strlen( $digits ) === 14 ) {
 			return '0' . substr( $digits, 4 );
+		}
+		if ( strpos( $digits, '0989' ) === 0 && strlen( $digits ) === 13 ) {
+			return '0' . substr( $digits, 3 );
 		}
 		if ( strpos( $digits, '98' ) === 0 && strlen( $digits ) === 12 ) {
 			return '0' . substr( $digits, 2 );
@@ -2715,12 +2847,14 @@ class Ashna_Logger {
 	/**
 	 * Get latest active OTP record for a recipient
 	 *
-	 * @param string $recipient Normalized phone or email.
+	 * @param string $recipient   Normalized phone or email.
+	 * @param bool   $skip_failed Ignore failed sends (verification: a failed resend must not void the live code).
 	 * @return object|null
 	 */
-	public static function get_latest_record( $recipient ) {
+	public static function get_latest_record( $recipient, $skip_failed = false ) {
 		global $wpdb;
-		$table = self::table_name();
+		$table  = self::table_name();
+		$failed = $skip_failed ? " AND status <> 'failed'" : '';
 
 		// The caller needs the state of the code, never the gateway's message text: selecting the
 		// columns saves reading (and moving) the whole `response_message` TEXT column on every
@@ -2730,7 +2864,7 @@ class Ashna_Logger {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table/column list are fixed strings from $wpdb->prefix (%i needs WP 6.2).
 		return $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT {$columns} FROM {$table} WHERE recipient = %s AND status <> 'pending' AND channel <> 'passkey' ORDER BY id DESC LIMIT 1",
+				"SELECT {$columns} FROM {$table} WHERE recipient = %s AND status <> 'pending' AND channel <> 'passkey'{$failed} ORDER BY id DESC LIMIT 1",
 				$recipient
 			)
 		);
@@ -4389,10 +4523,11 @@ class Ashna_Rate_Limiter {
 			array_unshift(
 				$stats['recent'],
 				array(
-					'time'      => current_time( 'mysql' ),
-					'reason'    => $reason,
-					'recipient' => '' !== $recipient ? Ashna_Helper::mask_identifier( $recipient ) : '',
-					'ip'        => $ip,
+					'time'          => current_time( 'mysql' ),
+					'reason'        => $reason,
+					'recipient'     => '' !== $recipient ? Ashna_Helper::mask_identifier( $recipient ) : '',
+					'recipient_raw' => '' !== $recipient ? sanitize_text_field( (string) $recipient ) : '',
+					'ip'            => $ip,
 				)
 			);
 			$stats['recent'] = array_slice( $stats['recent'], 0, 15 );
@@ -4893,6 +5028,96 @@ class Ashna_Security {
 		}
 
 		return $found;
+	}
+
+	/**
+	 * Permanently add an IP or recipient identifier to Firewall blacklist (blocked_ips / blocked_phones),
+	 * enforcing self-ban and whitelist guards and optionally clearing its temporary lockout / auto-ban row.
+	 *
+	 * @param string $type           Target type ('ip'|'recipient').
+	 * @param string $value          Raw IP or unmasked phone/email/identifier.
+	 * @param string $clear_lock_key Optional ashna_active_lockouts or ashna_temp_blacklist key to clear.
+	 * @return array|WP_Error Result payload on success, WP_Error on invalid/protected target.
+	 */
+	public static function ban_target_permanently( $type, $value, $clear_lock_key = '' ) {
+		$type = trim( (string) $type );
+		$raw  = trim( (string) $value );
+
+		if ( 'ip' === $type ) {
+			$normalized = Ashna_IP::valid( $raw );
+			if ( '' === $normalized ) {
+				return new WP_Error( 'invalid_ip', 'آدرس IP معتبر نیست.' );
+			}
+			$admin_ip = Ashna_Helper::get_client_ip();
+			if ( '' !== $admin_ip && strtolower( $normalized ) === strtolower( $admin_ip ) ) {
+				return new WP_Error( 'self_ban_blocked', 'امکان مسدودکردن آی‌پی فعلی خودتان وجود ندارد.' );
+			}
+			if ( self::is_whitelisted( '', $normalized ) ) {
+				return new WP_Error( 'whitelisted_target', 'این آی‌پی در لیست سفید قرار دارد و مسدود نمی‌شود.' );
+			}
+			$option_key = 'blocked_ips';
+		} elseif ( 'recipient' === $type ) {
+			if ( '' === $raw || 0 === strpos( $raw, 'user:' ) || false !== strpos( $raw, '*' ) || '' !== Ashna_IP::valid( $raw ) ) {
+				return new WP_Error( 'invalid_recipient', 'شناسه قابل مسدودسازی دقیق نیست.' );
+			}
+			$parsed = Ashna_Helper::parse_identifier( $raw );
+			if ( is_array( $parsed ) && in_array( $parsed['type'], array( 'phone', 'email' ), true ) && '' !== $parsed['normalized'] ) {
+				$normalized = (string) $parsed['normalized'];
+			} else {
+				$normalized = strtolower( sanitize_text_field( Ashna_Helper::convert_digits( $raw ) ) );
+			}
+			if ( '' === $normalized || false !== strpos( $normalized, '*' ) ) {
+				return new WP_Error( 'invalid_recipient', 'شناسه قابل مسدودسازی دقیق نیست.' );
+			}
+			if ( self::is_whitelisted( $normalized, '' ) ) {
+				return new WP_Error( 'whitelisted_target', 'این شناسه در لیست سفید قرار دارد و مسدود نمی‌شود.' );
+			}
+			$option_key = 'blocked_phones';
+		} else {
+			return new WP_Error( 'invalid_target_type', 'نوع هدف نامعتبر است.' );
+		}
+
+		$settings = Ashna_Helper::get_settings();
+		$list     = Ashna_Helper::parse_list( isset( $settings[ $option_key ] ) ? (string) $settings[ $option_key ] : '' );
+		$already  = false;
+
+		foreach ( $list as $existing_rule ) {
+			if ( ( 'ip' === $type && self::match_ip_rule( $normalized, $existing_rule ) )
+				|| ( 'recipient' === $type && self::match_recipient_rule( $normalized, $existing_rule ) ) ) {
+				$already = true;
+				break;
+			}
+		}
+
+		if ( ! $already ) {
+			$list[]                  = $normalized;
+			$settings[ $option_key ] = implode( "\n", array_values( array_unique( $list ) ) );
+			Ashna_Helper::save_settings( $settings );
+		}
+
+		$lock_cleared   = false;
+		$clear_lock_key = trim( (string) $clear_lock_key );
+		if ( '' !== $clear_lock_key ) {
+			if ( 0 === strpos( $clear_lock_key, 'ip:' ) || 0 === strpos( $clear_lock_key, 'id:' ) ) {
+				$lock_cleared = self::unblock_temp_blacklist( $clear_lock_key );
+			} else {
+				$lockouts = get_option( 'ashna_active_lockouts', array() );
+				if ( is_array( $lockouts ) && isset( $lockouts[ $clear_lock_key ] ) ) {
+					$lock_cleared = self::unlock_target( $clear_lock_key );
+				} elseif ( self::unblock_temp_blacklist( $clear_lock_key ) ) {
+					$lock_cleared = true;
+				}
+			}
+		}
+
+		return array(
+			'type'           => $type,
+			'normalized'     => $normalized,
+			'option_key'     => $option_key,
+			'list'           => isset( $settings[ $option_key ] ) ? (string) $settings[ $option_key ] : '',
+			'already_listed' => $already,
+			'lock_cleared'   => $lock_cleared,
+		);
 	}
 
 	/**
@@ -5825,7 +6050,7 @@ class Ashna_Security {
 			return $lockout;
 		}
 
-		$record = Ashna_Logger::get_latest_record( $recipient );
+		$record = Ashna_Logger::get_latest_record( $recipient, true );
 		if ( ! $record ) {
 			return new WP_Error( 'ashna_no_otp', 'کد فعالی برای این شماره/ایمیل یافت نشد. لطفاً مجدداً درخواست کد دهید.' );
 		}
@@ -5856,18 +6081,25 @@ class Ashna_Security {
 			return new WP_Error( 'ashna_max_attempts', 'تعداد تلاش‌های مجاز برای این کد به پایان رسید. لطفاً کمی بعد کد جدید دریافت کنید.' );
 		}
 
+		global $wpdb;
+		$log_table = Ashna_Logger::table_name();
+
+		// Reserve this attempt atomically so parallel guesses cannot all read the same counter.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$reserved = $wpdb->query( $wpdb->prepare( "UPDATE {$log_table} SET attempts = attempts + 1 WHERE id = %d AND status = 'sent' AND attempts < %d", (int) $record->id, $max_attempts ) );
+		if ( 1 !== (int) $reserved ) {
+			return new WP_Error( 'ashna_max_attempts', 'تعداد تلاش‌های مجاز برای این کد به پایان رسید. لطفاً کمی بعد کد جدید دریافت کنید.' );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$new_attempts = (int) $wpdb->get_var( $wpdb->prepare( "SELECT attempts FROM {$log_table} WHERE id = %d", (int) $record->id ) );
+
 		$is_valid = wp_check_password( $code, $record->otp_hash );
 
 		if ( ! $is_valid ) {
-			$new_attempts = (int) $record->attempts + 1;
-			$update_data  = array( 'attempts' => $new_attempts );
-
 			if ( $new_attempts >= $max_attempts ) {
-				$update_data['status'] = 'expired';
+				Ashna_Logger::update( $record->id, array( 'status' => 'expired' ) );
 				self::trigger_lockout( $recipient );
 			}
-
-			Ashna_Logger::update( $record->id, $update_data );
 
 			$remaining_tries = max( 0, $max_attempts - $new_attempts );
 			if ( 0 === $remaining_tries ) {
@@ -5880,15 +6112,24 @@ class Ashna_Security {
 			);
 		}
 
-		// Valid OTP! Mark record as verified
-		Ashna_Logger::update(
-			$record->id,
+		// Valid OTP: claim it only if still 'sent', so two concurrent correct submissions cannot both log in.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$claimed = $wpdb->update(
+			$log_table,
 			array(
 				'status'      => 'verified',
 				'verified_at' => current_time( 'mysql' ),
 				'otp_code'    => '****',
+			),
+			array(
+				'id'     => (int) $record->id,
+				'status' => 'sent',
 			)
 		);
+		if ( 1 !== (int) $claimed ) {
+			return new WP_Error( 'ashna_invalid_state', 'کد تایید منقضی یا نامعتبر شده است. لطفاً مجدداً درخواست کد دهید.' );
+		}
+		Ashna_Logger::flush_stats_cache();
 
 		return true;
 	}
@@ -12872,11 +13113,14 @@ class Ashna_Auth {
 	 * @param string $identifier Normalized phone (09XXXXXXXXX).
 	 */
 	public static function sync_user_phone_meta( $user_id, $identifier ) {
+		$old_phone = (string) get_user_meta( $user_id, 'ashna_phone', true );
+
 		// 1. Ashna native meta
 		update_user_meta( $user_id, 'ashna_phone', $identifier );
 
-		// 2. WooCommerce native billing_phone
-		if ( ! get_user_meta( $user_id, 'billing_phone', true ) ) {
+		// 2. WooCommerce native billing_phone: fill if empty, or follow a phone change; keep a distinct billing contact.
+		$billing = (string) get_user_meta( $user_id, 'billing_phone', true );
+		if ( '' === $billing || ( '' !== $old_phone && Ashna_Helper::normalize_phone( $billing ) === $old_phone ) ) {
 			update_user_meta( $user_id, 'billing_phone', $identifier );
 		}
 
@@ -12890,12 +13134,9 @@ class Ashna_Auth {
 		$intl_plus = Ashna_Helper::to_international_phone( $identifier, true ); // +989123456789
 		$no_zero   = ltrim( $identifier, '0' );                                 // 9123456789
 
-		if ( ! get_user_meta( $user_id, 'digits_phone', true ) ) {
-			update_user_meta( $user_id, 'digits_phone', $intl_plus );
-		}
-		if ( ! get_user_meta( $user_id, 'digits_phone_no', true ) ) {
-			update_user_meta( $user_id, 'digits_phone_no', $no_zero );
-		}
+		// Always overwrite: Digits keys are a login lookup path, a stale number here lets its new owner sign in.
+		update_user_meta( $user_id, 'digits_phone', $intl_plus );
+		update_user_meta( $user_id, 'digits_phone_no', $no_zero );
 		if ( ! get_user_meta( $user_id, 'digt_countrycode', true ) ) {
 			update_user_meta( $user_id, 'digt_countrycode', '+98' );
 		}
@@ -15741,10 +15982,27 @@ class Ashna_WooCommerce {
 		if ( isset( $_POST['ashna_phone'] ) && self::can_edit_verified_phone( $user_id ) ) {
 			$raw_phone  = sanitize_text_field( wp_unslash( $_POST['ashna_phone'] ) );
 			$normalized = ! empty( $raw_phone ) ? Ashna_Helper::normalize_phone( $raw_phone ) : '';
-			if ( ! empty( $normalized ) ) {
+			$owner = ! empty( $normalized ) ? Ashna_Auth::find_user( $normalized, 'phone' ) : false;
+			if ( $owner && $owner->exists() && (int) $owner->ID !== (int) $user_id ) {
+				// Duplicate phone would make both accounts ambiguous; edit_user() fires this filter after us.
+				add_action(
+					'user_profile_update_errors',
+					static function ( $errors ) {
+						$errors->add( 'ashna_phone_taken', 'این شماره موبایل به حساب کاربری دیگری متصل است.' );
+					}
+				);
+			} elseif ( ! empty( $normalized ) ) {
 				Ashna_Auth::sync_user_phone_meta( $user_id, $normalized );
 			} else {
-				update_user_meta( $user_id, 'ashna_phone', '' );
+				// Clearing must remove every lookup key, or OTP login keeps working via Digits/billing.
+				$old_phone = (string) get_user_meta( $user_id, 'ashna_phone', true );
+				$billing   = (string) get_user_meta( $user_id, 'billing_phone', true );
+				if ( '' !== $old_phone && Ashna_Helper::normalize_phone( $billing ) === $old_phone ) {
+					delete_user_meta( $user_id, 'billing_phone' );
+				}
+				foreach ( array( 'ashna_phone', 'digits_phone', 'digits_phone_no' ) as $key ) {
+					delete_user_meta( $user_id, $key );
+				}
 			}
 		}
 
@@ -15822,6 +16080,7 @@ class Ashna_Admin {
 		add_action( 'wp_ajax_ashna_admin_test_gateway', array( $this, 'ajax_test_gateway' ) );
 		add_action( 'wp_ajax_ashna_admin_unlock_target', array( $this, 'ajax_unlock_target' ) );
 		add_action( 'wp_ajax_ashna_admin_unblock_temp', array( $this, 'ajax_unblock_temp' ) );
+		add_action( 'wp_ajax_ashna_admin_ban_target', array( $this, 'ajax_ban_target' ) );
 		add_action( 'wp_ajax_ashna_admin_import_settings', array( $this, 'ajax_import_settings' ) );
 		add_action( 'wp_ajax_ashna_admin_export_settings', array( $this, 'ajax_export_settings' ) );
 		add_action( 'wp_ajax_ashna_admin_purge_logs', array( $this, 'ajax_purge_logs' ) );
@@ -16999,6 +17258,50 @@ class Ashna_Admin {
 			array(
 				'message'        => 'جریمه موقت با موفقیت لغو شد.',
 				'temp_blacklist' => Ashna_Security::get_active_temp_blacklist(),
+			)
+		);
+	}
+
+	/**
+	 * AJAX Handler: Permanently ban an IP or recipient identifier from a security monitor row.
+	 */
+	public function ajax_ban_target() {
+		if ( ! isset( $_REQUEST['nonce'] ) || ! is_scalar( $_REQUEST['nonce'] ) || false === check_ajax_referer( 'ashna_admin_nonce', 'nonce', false ) ) {
+			wp_die( -1, 403 );
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$this->clean_output_buffers();
+			wp_send_json_error( array( 'message' => 'دسترسی غیرمجاز.' ) );
+			return;
+		}
+
+		$target_type = isset( $_POST['target_type'] ) ? sanitize_key( wp_unslash( $_POST['target_type'] ) ) : '';
+		$target      = isset( $_POST['target'] ) ? sanitize_text_field( wp_unslash( $_POST['target'] ) ) : '';
+		$lock_key    = isset( $_POST['lock_key'] ) ? sanitize_text_field( wp_unslash( $_POST['lock_key'] ) ) : '';
+
+		$result = Ashna_Security::ban_target_permanently( $target_type, $target, $lock_key );
+		$this->clean_output_buffers();
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error(
+				array(
+					'message' => $result->get_error_message(),
+					'code'    => $result->get_error_code(),
+				)
+			);
+			return;
+		}
+
+		$label   = 'ip' === $result['type'] ? 'آی‌پی' : 'شناسه';
+		$message = ! empty( $result['already_listed'] )
+			? sprintf( '%s (%s) از قبل در لیست سیاه دائمی وجود داشت.', $label, $result['normalized'] )
+			: sprintf( '%s (%s) به لیست سیاه دائمی اضافه شد.', $label, $result['normalized'] );
+
+		wp_send_json_success(
+			array_merge(
+				array( 'message' => $message ),
+				$result
 			)
 		);
 	}

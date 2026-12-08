@@ -68,20 +68,20 @@ final class Ashna_License_Bootstrap {
 		self::$status = 'checking';
 
 		$guard_class = 'Ashna_License_Guard';
-		$guard_path  = ASHNA_OTP_PATH . 'includes' . DIRECTORY_SEPARATOR . 'class-ashna-license-guard.php';
+		$core_path   = ASHNA_OTP_PATH . 'includes' . DIRECTORY_SEPARATOR . 'class-ashna-protected-core.php';
 
-		if ( ! is_file( $guard_path ) || ! is_readable( $guard_path ) ) {
-			self::fail( 'license_guard_missing', 'فایل بررسی لایسنس آشنا (includes/class-ashna-license-guard.php) موجود یا قابل خواندن نیست.' );
+		if ( ! is_file( $core_path ) || ! is_readable( $core_path ) ) {
+			self::fail( 'license_runtime_error', 'فایل هستهٔ افزونه موجود یا قابل خواندن نیست. فایل‌های کامل این نسخه را دوباره نصب کنید.' );
 			return;
 		}
 
 		try {
-			// Detect ionCube-encoded guard before inclusion so missing Loader fails with a safe notice.
-			$guard_head = @file_get_contents( $guard_path, false, null, 0, 512 );
-			if ( is_string( $guard_head )
-				&& preg_match( '/<\?php\s*\/\/(?:ICB0|[0-9A-F]{5})\b/i', $guard_head )
+			// Detect ionCube-encoded protected core before inclusion so missing Loader fails with a safe notice.
+			$core_head = @file_get_contents( $core_path, false, null, 0, 512 );
+			if ( is_string( $core_head )
+				&& preg_match( '/<\?php\s*\/\/(?:ICB0|[0-9A-F]{5})\b/i', $core_head )
 				&& ! extension_loaded( 'ionCube Loader' ) ) {
-				self::fail( 'license_loader_missing', 'فایل بررسی لایسنس ionCube است و ionCube Loader روی این نسخه از PHP وب فعال نیست. لودر را روی همان PHP وب فعال کنید و صفحه را دوباره بارگذاری کنید.' );
+				self::fail( 'license_loader_missing', 'فایل محافظت‌شدهٔ آشنا به ionCube Loader سازگار روی PHP وب نیاز دارد. لودر را فعال کنید و صفحه را دوباره بارگذاری کنید.' );
 				return;
 			}
 
@@ -89,22 +89,22 @@ final class Ashna_License_Bootstrap {
 			if ( class_exists( $guard_class, false ) ) {
 				$reflection = new ReflectionClass( $guard_class );
 				$class_file = $reflection->getFileName();
-				if ( ! $class_file || realpath( $class_file ) !== realpath( $guard_path ) ) {
+				if ( ! $class_file || realpath( $class_file ) !== realpath( $core_path ) ) {
 					self::fail( 'license_class_conflict', 'کلاس بررسی لایسنس از فایل دیگری بارگذاری شده است. فعال‌بودن هم‌زمان نسخه‌های دیگر آشنا را بررسی کنید.' );
 					return;
 				}
 			}
 
-			require_once $guard_path;
+			require_once $core_path;
 
 			if ( ! class_exists( $guard_class, false ) || ! method_exists( $guard_class, 'check' ) || ! method_exists( $guard_class, 'is_active' ) ) {
-				self::fail( 'license_guard_invalid', 'فایل بررسی لایسنس ساختار معتبر ندارد. فایل‌های کامل نسخهٔ ۳.۲.۰ را بررسی کنید.' );
+				self::fail( 'license_guard_invalid', 'فایل هسته ساختار بررسی لایسنس معتبر ندارد. فایل‌های کامل نسخهٔ ۳.۲.۰ را بررسی کنید.' );
 				return;
 			}
 
 			$reflection = new ReflectionClass( $guard_class );
 			$class_file = $reflection->getFileName();
-			if ( ! $class_file || realpath( $class_file ) !== realpath( $guard_path ) ) {
+			if ( ! $class_file || realpath( $class_file ) !== realpath( $core_path ) ) {
 				self::fail( 'license_class_conflict', 'کلاس بررسی لایسنس از فایل دیگری بارگذاری شده است. فعال‌بودن هم‌زمان نسخه‌های دیگر آشنا را بررسی کنید.' );
 				return;
 			}
@@ -115,21 +115,6 @@ final class Ashna_License_Bootstrap {
 				$err_msg  = is_array( $license_check ) && ! empty( $license_check['message'] ) ? (string) $license_check['message'] : 'لایسنس محصول فعال نیست یا بررسی فایل آن ناموفق بود.';
 				$err_diag = is_array( $license_check ) && ! empty( $license_check['diagnostic'] ) ? (string) $license_check['diagnostic'] : '';
 				self::fail( $err_code, $err_msg, $err_diag );
-				return;
-			}
-
-			// Verify the core runtime file before autoloading plugin services.
-			$core_path = ASHNA_OTP_PATH . 'includes/class-ashna-protected-core.php';
-			if ( ! is_file( $core_path ) || ! is_readable( $core_path ) ) {
-				self::fail( 'license_runtime_error', 'فایل هستهٔ افزونه موجود یا قابل خواندن نیست. فایل‌های کامل این نسخه را دوباره نصب کنید.' );
-				return;
-			}
-			// If the core is also ionCube-encoded, ensure Loader is present before loading it.
-			$core_head = @file_get_contents( $core_path, false, null, 0, 512 );
-			if ( is_string( $core_head )
-				&& preg_match( '/<\?php\s*\/\/(?:ICB0|[0-9A-F]{5})\b/i', $core_head )
-				&& ! extension_loaded( 'ionCube Loader' ) ) {
-				self::fail( 'license_loader_missing', 'فایل محافظت‌شدهٔ آشنا به ionCube Loader سازگار روی PHP وب نیاز دارد. لودر را فعال کنید و صفحه را دوباره بارگذاری کنید.' );
 				return;
 			}
 		} catch ( Throwable $error ) {
@@ -182,6 +167,21 @@ final class Ashna_License_Bootstrap {
 		add_action( 'admin_notices', $notice );
 		add_action( 'network_admin_notices', $notice );
 	}
+}
+
+if ( function_exists( 'add_filter' ) ) {
+	add_filter(
+		'cron_schedules',
+		static function ( $schedules ) {
+			if ( ! isset( $schedules['ashna_five_minutes'] ) ) {
+				$schedules['ashna_five_minutes'] = array(
+					'interval' => 300,
+					'display'  => 'هر ۵ دقیقه (آشنا)',
+				);
+			}
+			return $schedules;
+		}
+	);
 }
 
 if ( did_action( 'plugins_loaded' ) ) {
