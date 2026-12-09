@@ -549,15 +549,8 @@
   /* ---------------- Admin panel (the real dashboard, in a scroll window) ----------------
      The panel keeps its own type scale and reflows with container queries in
      style.css; this script only wires the controls inside it. */
-  var panelShell = $("#ashna-app-shell");
-  var themeToggle = $("#ashna-theme-toggle");
-  if (panelShell && themeToggle) {
-    themeToggle.addEventListener("click", function () {
-      var isDark = panelShell.classList.toggle("is-dark");
-      themeToggle.setAttribute("aria-pressed", isDark ? "true" : "false");
-      themeToggle.setAttribute("title", isDark ? "برگشت به حالت روشن" : "تغییر حالت روشن / تاریک (Dark Mode)");
-    });
-  }
+  /* The dark-mode toggle inside the panel is the plugin's own (#ashna-theme-toggle,
+     wired by assets/js/ashna-admin.js), so nothing is re-implemented here. */
 
   var copyShortcode = $("#ashna-copy-shortcode");
   if (copyShortcode) {

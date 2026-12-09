@@ -24,3 +24,12 @@ products/rasadkhaneh/    محصول «رصدخانه» — افزونهٔ ورد
 ashna-landing-3.2.0.zip   محتوای products/ashna/ashna-landing  → public_html/ashna/
 parsena-website.zip       محتوای website/                     → ریشهٔ parsena.ir
   ساخت مجدد: ./scripts/build-site-zips.sh
+
+پنل داخل صفحهٔ فرود (بخش #admin)
+---------------------------------
+مارک‌آپ پنل، رندر واقعی includes/admin/views/settings-page.php است و CSS/JS آن
+همان فایل‌های خود افزونه؛ هیچ بازسازی دستی‌ای در کار نیست. اگر ویوهای افزونه
+عوض شدند، سه اسکریپت زیر دوباره اجرا می‌شوند (نیازمند @php-wasm/node):
+  node scripts/panel-render/render.js
+  python3 scripts/panel-render/make-panel.py
+  python3 scripts/panel-render/inject-panel.py
