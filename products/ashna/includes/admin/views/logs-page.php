@@ -32,14 +32,59 @@ $export_csv_url = wp_nonce_url(
 	'nonce'
 );
 ?>
-<div class="ashna-app-shell" id="ashna-app-shell" dir="rtl">
+<!-- Icon sprite used by the page hero -->
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol fill="none" id="ashna-i-dashboard" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z"></path></symbol>
+<symbol fill="none" id="ashna-i-flow" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"></circle><circle cx="18" cy="18" r="2.5"></circle><path d="M8.5 6h4a4 4 0 0 1 4 4v5.5M16 18H12a4 4 0 0 1-4-4V8.5"></path><path d="m14 15 2.5 2.5L19 15"></path></symbol>
+<symbol fill="none" id="ashna-i-sms" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><rect height="19" rx="3" width="12" x="6" y="2.5"></rect><path d="M10 5h4M11 18.5h2"></path></symbol>
+<symbol fill="none" id="ashna-i-mail" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><rect height="14" rx="3" width="18" x="3" y="5"></rect><path d="m4 7 8 6 8-6"></path></symbol>
+<symbol fill="none" id="ashna-i-design" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="m12 3 2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3Z"></path><path d="m19 17 .8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8L19 17Z"></path></symbol>
+<symbol fill="none" id="ashna-i-social" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"></circle><path d="M3.5 19v-1.5A4.5 4.5 0 0 1 8 13h2a4.5 4.5 0 0 1 4.5 4.5V19"></path><path d="M16 5.5a3 3 0 0 1 0 5.8M18 13.5a4.5 4.5 0 0 1 2.5 4V19"></path></symbol>
+<symbol fill="none" id="ashna-i-store" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-5 2.2A3 3 0 0 1 12 12a3 3 0 0 1-4 .2A3 3 0 0 1 3 10Z"></path><path d="M9 20v-5h6v5"></path></symbol>
+<symbol fill="none" id="ashna-i-shield" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-3Z"></path><path d="m8.5 12 2.2 2.2 4.8-5"></path></symbol>
+<symbol fill="none" id="ashna-i-tools" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5-5L12 4 9 7 6.5 4.5a4 4 0 0 0 5 5L4 17l3 3 7.5-7.5a4 4 0 0 0 5-5L17 10l-3-3 2.5-2.5"></path></symbol>
+<symbol fill="none" id="ashna-i-chart" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></symbol>
+<symbol fill="none" id="ashna-i-logs" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M5 3h14v18H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path></symbol>
+</defs></svg>
+<div class="ashna-app-shell ashna-logs-shell" id="ashna-app-shell" dir="rtl">
+	<script>
+	(function () {
+		var shell = document.getElementById('ashna-app-shell');
+		if (!shell) { return; }
+		document.documentElement.classList.add('ashna-admin-page');
+		try {
+			if (localStorage.getItem('ashna_admin_dark_mode') === '1') {
+				shell.classList.add('is-dark');
+				document.documentElement.classList.add('ashna-admin-dark');
+			}
+			if (localStorage.getItem('ashna_admin_seasonal_snow') !== '0') {
+				shell.classList.add('is-seasonal');
+				document.documentElement.classList.add('ashna-admin-seasonal');
+			}
+			if (localStorage.getItem('ashna_admin_seasonal_seen') !== '1') {
+				shell.classList.add('ashna-seasonal-unseen');
+			}
+		} catch (e) {}
+	})();
+	</script>
 	<style>
 		#ashna-app-shell .ashna-theme-linear-icon { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; line-height: 0 !important; }
 		#ashna-app-shell .ashna-icon-moon { display: block !important; width: 20px !important; height: 20px !important; flex-shrink: 0 !important; }
 		#ashna-app-shell .ashna-icon-sun { display: none !important; width: 20px !important; height: 20px !important; flex-shrink: 0 !important; }
 		#ashna-app-shell.is-dark .ashna-icon-moon { display: none !important; }
 		#ashna-app-shell.is-dark .ashna-icon-sun { display: block !important; }
+		#ashna-app-shell .ashna-seasonal-icon-wrap { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: 20px !important; height: 20px !important; line-height: 0 !important; }
+		#ashna-app-shell .ashna-icon-snowflake { display: block !important; width: 20px !important; height: 20px !important; flex-shrink: 0 !important; }
+		#ashna-app-shell .ashna-seasonal-dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 2px var(--s-bg-surface, #ffffff); opacity: 0; transform: scale(0.5); transition: opacity 0.18s ease, transform 0.18s ease; pointer-events: none; }
+		#ashna-app-shell.is-seasonal .ashna-seasonal-dot { opacity: 1; transform: scale(1); }
 	</style>
+	<?php
+	// Refreshed UI layers: printed right after this page's own styles so their
+	// overrides win the cascade (core -> page -> refresh -> refinement).
+	if ( wp_style_is( 'ashna-ui-refresh', 'registered' ) ) {
+		wp_print_styles( array( 'ashna-ui-refresh', 'ashna-refinement-2026' ) );
+	}
+	?>
 	<header class="ashna-topbar">
 		<div class="ashna-topbar-brand">
 			<div class="ashna-brand-logo">
@@ -55,11 +100,18 @@ $export_csv_url = wp_nonce_url(
 		</div>
 
 		<div class="ashna-topbar-actions">
-			<button type="button" id="ashna-theme-toggle" class="ashna-icon-btn" title="تغییر حالت روشن / تاریک" style="padding:0 !important;width:40px !important;height:40px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">
+			<button type="button" id="ashna-theme-toggle" class="ashna-icon-btn" aria-label="تغییر حالت روشن و تاریک گزارش‌ها" title="تغییر حالت روشن و تاریک گزارش‌ها" style="padding:0 !important;width:40px !important;height:40px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;">
 				<span class="ashna-theme-linear-icon">
 					<svg class="ashna-icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
 					<svg class="ashna-icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
 				</span>
+			</button>
+
+			<button type="button" id="ashna-seasonal-toggle" class="ashna-icon-btn ashna-seasonal-toggle-btn" aria-label="حالت زمستانی و بارش برف" title="حالت زمستانی و بارش برف (روشن/خاموش)" aria-pressed="true" style="padding:0 !important;width:40px !important;height:40px !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;position:relative;">
+				<span class="ashna-seasonal-icon-wrap" aria-hidden="true">
+					<svg class="ashna-icon-snowflake" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 15h.01"/><path d="M8 19h.01"/><path d="M12 17h.01"/><path d="M12 21h.01"/><path d="M16 15h.01"/><path d="M16 19h.01"/></svg>
+				</span>
+				<span class="ashna-seasonal-dot" aria-hidden="true"></span>
 			</button>
 
 			<a href="<?php echo esc_url( $export_csv_url ); ?>" class="ashna-btn-secondary">
@@ -68,14 +120,14 @@ $export_csv_url = wp_nonce_url(
 			</a>
 
 			<a href="<?php echo esc_url( admin_url( 'admin.php?page=ashna-otp' ) ); ?>" class="ashna-btn-save" style="text-decoration:none;">
-				<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px;flex-shrink:0;display:block;"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+				<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:17px;height:17px;flex-shrink:0;display:block;"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
 				<span>بازگشت به تنظیمات</span>
 			</a>
 		</div>
 	</header>
 
-	<div style="padding:24px;">
-		<!-- KPI Summary -->
+	<div class="ashna-logs-content" style="padding:24px;">
+<section class="ashna-page-hero" data-page-hero="logs" aria-label="گزارش کدهای یکبارمصرف"><div class="ashna-page-hero-copy"><span class="ashna-page-eyebrow">پایش و گزارش‌ها</span><div class="ashna-title-with-help"><h2>هر کد ارسالی، یک ردیف روشن در گزارش‌ها</h2><button type="button" class="ashna-help-tip" data-help-tip="true" aria-expanded="false" aria-label="راهنما: هر کد ارسالی، یک ردیف روشن در گزارش‌ها"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.75"></circle><path d="M9.55 9a2.55 2.55 0 1 1 3.55 2.32c-.85.4-1.1 1-1.1 1.88"></path><path d="M12 16.75h.01"></path></svg><span class="ashna-help-bubble" role="tooltip">ارسال‌ها، ورودهای موفق، خطاها و کانال‌ها را جست‌وجو و فیلتر کنید و در صورت نیاز لاگ‌های قدیمی را پاکسازی کنید.</span></button></div><p class="ashna-help-source" data-help-source="true">ارسال‌ها، ورودهای موفق، خطاها و کانال‌ها را جست‌وجو و فیلتر کنید و در صورت نیاز لاگ‌های قدیمی را پاکسازی کنید.</p></div><div class="ashna-page-hero-side"><span aria-hidden="true" class="ashna-page-hero-icon"><svg aria-hidden="true" class="ashna-hero-svg"><use href="#ashna-i-logs"></use></svg></span><span class="ashna-page-hero-badge">نمای شفاف از وضعیت ارسال</span></div><span aria-hidden="true" class="ashna-page-hero-orb is-one"></span><span aria-hidden="true" class="ashna-page-hero-orb is-two"></span></section>		<!-- KPI Summary -->
 		<div class="ashna-kpi-grid" style="margin-bottom:20px;">
 			<div class="ashna-kpi-card">
 				<div class="ashna-kpi-main">
@@ -132,15 +184,15 @@ $export_csv_url = wp_nonce_url(
 			<div class="ashna-logs-toolbar">
 				<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="ashna-logs-filter-form">
 					<input type="hidden" name="page" value="ashna-otp-logs" />
-					<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="جستجوی شماره، ایمیل یا IP..." style="min-width:220px;" />
-					<select name="status">
+					<input type="search" name="s" aria-label="جست‌وجوی گزارش‌ها" value="<?php echo esc_attr( $search ); ?>" placeholder="جستجوی شماره، ایمیل یا IP..." style="min-width:220px;" />
+					<select name="status" aria-label="فیلتر وضعیت">
 						<option value="">همه وضعیت‌ها</option>
 						<option value="sent" <?php selected( $status, 'sent' ); ?>>ارسال شده (فعال)</option>
 						<option value="verified" <?php selected( $status, 'verified' ); ?>>تایید شده</option>
 						<option value="failed" <?php selected( $status, 'failed' ); ?>>ناموفق</option>
 						<option value="expired" <?php selected( $status, 'expired' ); ?>>منقضی شده</option>
 					</select>
-					<select name="channel">
+					<select name="channel" aria-label="فیلتر کانال">
 						<option value="">همه کانال‌ها</option>
 						<option value="sms" <?php selected( $channel, 'sms' ); ?>>پیامک (SMS)</option>
 						<option value="bale" <?php selected( $channel, 'bale' ); ?>>پیام‌رسان بله</option>
@@ -155,7 +207,7 @@ $export_csv_url = wp_nonce_url(
 
 				<form method="post" action="" onsubmit="return confirm('آیا از پاکسازی لاگ‌ها اطمینان دارید؟');" style="display:flex;gap:8px;align-items:center;">
 					<?php wp_nonce_field( 'ashna_clear_logs_action', 'ashna_logs_nonce' ); ?>
-					<select name="clear_type">
+					<select name="clear_type" aria-label="بازه پاکسازی گزارش‌ها">
 						<option value="old">حذف لاگ‌های قدیمی</option>
 						<option value="all">پاک کردن تمام لاگ‌ها</option>
 					</select>
@@ -165,7 +217,7 @@ $export_csv_url = wp_nonce_url(
 		</div>
 
 		<!-- Table Card -->
-		<div class="ashna-card" style="padding:0;overflow:hidden;">
+		<div class="ashna-card ashna-table-scroll" role="region" tabindex="0" aria-label="جدول گزارش؛ در صفحه‌های کوچک با پیمایش افقی" style="padding:0;overflow:hidden;">
 			<table class="ashna-modern-table">
 				<thead>
 					<tr>

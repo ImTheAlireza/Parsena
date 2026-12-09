@@ -13,11 +13,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 $form_layout    = isset( $settings['form_layout'] ) ? $settings['form_layout'] : 'card';
 $card_position  = isset( $settings['card_position'] ) ? $settings['card_position'] : 'center';
 $modal_style    = isset( $settings['modal_style'] ) ? $settings['modal_style'] : 'center';
-$canvas_bg      = isset( $settings['canvas_bg_style'] ) ? $settings['canvas_bg_style'] : 'mesh_light';
+$canvas_bg      = isset( $settings['canvas_bg_style'] ) ? $settings['canvas_bg_style'] : 'mesh_dark';
 $button_bg_mode = isset( $settings['button_bg_mode'] ) ? $settings['button_bg_mode'] : 'solid';
-$card_shadow    = isset( $settings['card_shadow'] ) ? $settings['card_shadow'] : 'medium';
-$card_border    = isset( $settings['card_border_style'] ) ? $settings['card_border_style'] : 'subtle';
-$bg_pattern     = isset( $settings['bg_pattern'] ) ? $settings['bg_pattern'] : 'none';
+$card_shadow     = isset( $settings['card_shadow'] ) ? $settings['card_shadow'] : 'medium';
+$card_border     = isset( $settings['card_border_style'] ) ? $settings['card_border_style'] : 'subtle';
+$card_glow_color = isset( $settings['card_glow_color'] ) ? $settings['card_glow_color'] : ( isset( $settings['primary_color'] ) ? $settings['primary_color'] : '#2563eb' );
 $font_family    = isset( $settings['font_family'] ) ? $settings['font_family'] : 'vazirmatn';
 $input_style    = isset( $settings['input_style'] ) ? $settings['input_style'] : 'filled';
 $input_addon    = isset( $settings['input_addon_style'] ) ? $settings['input_addon_style'] : 'icon';
@@ -27,8 +27,33 @@ $svg_check_mark = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" s
 
 $split_features_raw  = isset( $settings['split_features'] ) ? $settings['split_features'] : '';
 $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) $split_features_raw ) ) );
+$ashna_layout_labels = array(
+	'card'        => 'چیدمان: کارت تکی',
+	'split_right' => 'چیدمان: دوتایی (فرم راست)',
+	'split_left'  => 'چیدمان: دوتایی (فرم چپ)',
+);
+$ashna_modal_labels = array(
+	'center'       => 'پاپ‌آپ: وسط صفحه',
+	'drawer_left'  => 'پاپ‌آپ: کشویی چپ',
+	'drawer_right' => 'پاپ‌آپ: کشویی راست',
+	'bottom_sheet' => 'پاپ‌آپ: شیت پایین',
+);
+$ashna_pill_layout_text = isset( $ashna_layout_labels[ $form_layout ] ) ? $ashna_layout_labels[ $form_layout ] : 'چیدمان: کارت تکی';
+$ashna_pill_modal_text  = isset( $ashna_modal_labels[ $modal_style ] ) ? $ashna_modal_labels[ $modal_style ] : 'پاپ‌آپ: وسط صفحه';
+$ashna_glass_on         = ! empty( $settings['glassmorphism'] );
 ?>
 				<section class="ashna-panel" id="ashna-tab-appearance_studio">
+					<header class="ashna-studio-header" data-page-hero="appearance_studio" aria-label="طراحی ظاهر فرم">
+						<div class="ashna-studio-header-copy">
+							<h2>طراحی ظاهر فرم</h2>
+							<p class="ashna-studio-subtitle">چیدمان، رنگ، تایپوگرافی و افکت‌های فرم ورود را تنظیم کنید و نتیجه را زنده ببینید.</p>
+						</div>
+						<div class="ashna-studio-summary-pills" aria-live="polite">
+							<span class="ashna-studio-pill is-blue" id="ashna-studio-pill-layout"><?php echo esc_html( $ashna_pill_layout_text ); ?></span>
+							<span class="ashna-studio-pill is-purple" id="ashna-studio-pill-modal"><?php echo esc_html( $ashna_pill_modal_text ); ?></span>
+							<span class="ashna-studio-pill <?php echo $ashna_glass_on ? 'is-green' : 'is-muted'; ?>" id="ashna-studio-pill-fx"><?php echo esc_html( $ashna_glass_on ? 'افکت شیشه‌ای: فعال' : 'افکت شیشه‌ای: خاموش' ); ?></span>
+						</div>
+					</header>
 					<div class="ashna-studio-layout">
 						<!-- Studio Controls (Right Column) -->
 						<div class="ashna-studio-controls">
@@ -46,7 +71,6 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 										</div>
 									</div>
 									<div style="display:flex;align-items:center;gap:10px;">
-										<span class="ashna-pill is-info">پیش‌نمایش زنده</span>
 										<span class="ashna-accordion-chevron"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span>
 									</div>
 								</div>
@@ -55,38 +79,24 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 								<label class="ashna-section-label">الف) اسکلت و ساختار فرم ورود</label>
 								<div class="ashna-choice-grid ashna-cols-3">
 									<!-- 1. Classic Single Card -->
-									<label class="ashna-choice-card <?php echo 'card' === $form_layout ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'card' === $form_layout ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[form_layout]" value="card" <?php checked( $form_layout, 'card' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش</span>
 											<div class="ashna-mv-card">
 												<span class="ashna-mv-line"></span>
 												<span class="ashna-mv-input"></span>
 												<span class="ashna-mv-btn"></span>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<div class="ashna-flow-icons" title="کارت تکی کلاسیک">
-												<span class="ashna-flow-node is-phone">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="3" width="12" height="18" rx="2"/><line x1="9" y1="9" x2="15" y2="9"/><line x1="9" y1="13" x2="15" y2="13"/></svg>
-												</span>
-											</div>
-											<div class="ashna-choice-top-left">
-												<span class="ashna-choice-tag is-blue">مینیمال</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>کارت تکی کلاسیک</strong>
-											<small>نمایش فرم ورود در یک کارت مستقل و جمع‌وجور</small>
 										</div>
 									</label>
 
 									<!-- 2. Split-Screen: Form Right + Banner Left -->
-									<label class="ashna-choice-card <?php echo 'split_right' === $form_layout ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'split_right' === $form_layout ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[form_layout]" value="split_right" <?php checked( $form_layout, 'split_right' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش</span>
 											<div class="ashna-mv-split">
 												<div class="ashna-mv-card">
 													<span class="ashna-mv-line"></span>
@@ -100,28 +110,15 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<div class="ashna-flow-icons" title="فرم راست + بنر چپ">
-												<span class="ashna-flow-node is-sms">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/><path d="M15 9h3"/><path d="M15 13h3"/><circle cx="7.5" cy="12" r="2"/></svg>
-												</span>
-											</div>
-											<div class="ashna-choice-top-left">
-												<span class="ashna-choice-tag is-green">محبوب فروشگاهی</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>دوتایی (فرم راست + بنر چپ)</strong>
-											<small>فرم در سمت راست و بنر تصویری/برند در سمت چپ</small>
 										</div>
 									</label>
 
 									<!-- 3. Split-Screen: Form Left + Banner Right -->
-									<label class="ashna-choice-card <?php echo 'split_left' === $form_layout ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'split_left' === $form_layout ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[form_layout]" value="split_left" <?php checked( $form_layout, 'split_left' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش</span>
 											<div class="ashna-mv-split is-reverse">
 												<div class="ashna-mv-card">
 													<span class="ashna-mv-line"></span>
@@ -135,19 +132,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<div class="ashna-flow-icons" title="فرم چپ + بنر راست">
-												<span class="ashna-flow-node is-passkey">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/><path d="M6 9h3"/><path d="M6 13h3"/><circle cx="16.5" cy="12" r="2"/></svg>
-												</span>
-											</div>
-											<div class="ashna-choice-top-left">
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>دوتایی (فرم چپ + بنر راست)</strong>
-											<small>بنر معرفی برند در سمت راست و فرم در سمت چپ</small>
 										</div>
 									</label>
 								</div>
@@ -201,10 +187,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 								<!-- Card Horizontal Alignment / Position -->
 								<label class="ashna-section-label" style="margin-top:20px;">ب) موقعیت افقی قرارگیری کارت در صفحه (Card Alignment)</label>
 								<div class="ashna-choice-grid ashna-cols-3">
-									<label class="ashna-choice-card <?php echo 'right' === $card_position ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'right' === $card_position ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[card_position]" value="right" <?php checked( $card_position, 'right' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش</span>
 											<div class="ashna-mv-pos-track is-right">
 												<div class="ashna-mv-card" style="width:42px;height:44px;">
 													<span class="ashna-mv-line"></span>
@@ -213,22 +198,15 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<span class="ashna-flow-node is-phone">
-												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="13" y="6" width="6" height="12" rx="1" fill="currentColor" fill-opacity="0.25"/></svg>
-											</span>
-											<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>شناور در سمت راست</strong>
 											<small>مناسب وقتی تصویر پس‌زمینه در سمت چپ است</small>
 										</div>
 									</label>
 
-									<label class="ashna-choice-card <?php echo 'center' === $card_position ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'center' === $card_position ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[card_position]" value="center" <?php checked( $card_position, 'center' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش</span>
 											<div class="ashna-mv-pos-track is-center">
 												<div class="ashna-mv-card" style="width:42px;height:44px;">
 													<span class="ashna-mv-line"></span>
@@ -237,25 +215,15 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<span class="ashna-flow-node is-sms">
-												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="8.5" y="6" width="7" height="12" rx="1" fill="currentColor" fill-opacity="0.25"/></svg>
-											</span>
-											<div class="ashna-choice-top-left">
-												<span class="ashna-choice-tag is-green">پیش‌فرض</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>وسط‌چین (مرکز صفحه)</strong>
-											<small>قرارگیری متوازن کارت در مرکز صفحه</small>
+											<small>چیدمان کلاسیک و متعادل در مرکز صفحه</small>
 										</div>
 									</label>
 
-									<label class="ashna-choice-card <?php echo 'left' === $card_position ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'left' === $card_position ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[card_position]" value="left" <?php checked( $card_position, 'left' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش</span>
 											<div class="ashna-mv-pos-track is-left">
 												<div class="ashna-mv-card" style="width:42px;height:44px;">
 													<span class="ashna-mv-line"></span>
@@ -263,12 +231,6 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 													<span class="ashna-mv-btn"></span>
 												</div>
 											</div>
-										</div>
-										<div class="ashna-choice-card-top">
-											<span class="ashna-flow-node is-passkey">
-												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="5" y="6" width="6" height="12" rx="1" fill="currentColor" fill-opacity="0.25"/></svg>
-											</span>
-											<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 										</div>
 										<div class="ashna-choice-body">
 											<strong>شناور در سمت چپ</strong>
@@ -280,7 +242,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							</div>
 
 							<!-- CARD 2: Slide-Over Drawer Modal & Standalone Full-Page Canvas -->
-							<div class="ashna-card ashna-accordion-card" style="margin-bottom:16px;">
+							<div class="ashna-card ashna-accordion-card" id="ashna-studio-modal-page-card" style="margin-bottom:16px;">
 								<div class="ashna-card-head ashna-accordion-trigger">
 									<div class="ashna-card-head-title">
 										<span class="ashna-card-icon is-green">
@@ -288,7 +250,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 										</span>
 										<div>
 											<h2>۲. استایل پاپ‌آپ (Drawer / Modal) و قالب تمام‌صفحه اختصاصی</h2>
-											<p>تنظیم نحوه باز شدن مودال ورود (با کلیک روی هر گزینه، انیمیشن آن در پیش‌نمایش زنده اجرا می‌شود)</p>
+											<p>تنظیم نحوه باز شدن مودال/دراور ورود و انتخاب «برگه ورود تمام‌صفحه اختصاصی»</p>
 										</div>
 									</div>
 									<div style="display:flex;align-items:center;gap:10px;">
@@ -299,10 +261,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 								<label class="ashna-section-label">الف) نحوه باز شدن پنجره پاپ‌آپ سراسری (Global Modal &amp; Slide-Over Drawer)</label>
 								<div class="ashna-choice-grid ashna-cols-2">
-									<label class="ashna-choice-card <?php echo 'center' === $modal_style ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'center' === $modal_style ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[modal_style]" value="center" <?php checked( $modal_style, 'center' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش انیمیشن</span>
 											<div class="ashna-mv-screen">
 												<div class="ashna-mv-screen-bg"><i style="width:45%;"></i><i style="width:85%;"></i><i style="width:65%;"></i></div>
 												<div class="ashna-mv-modal-center">
@@ -312,25 +273,15 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<span class="ashna-flow-node is-phone">
-												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="3" width="20" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
-											</span>
-											<div class="ashna-choice-top-left">
-												<span class="ashna-choice-tag is-blue">کلاسیک</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>پاپ‌آپ وسط صفحه (Center Modal)</strong>
 											<small>باز شدن پنجره در مرکز تصویر با افکت تار شدن پس‌زمینه</small>
 										</div>
 									</label>
 
-									<label class="ashna-choice-card <?php echo 'drawer_left' === $modal_style ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'drawer_left' === $modal_style ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[modal_style]" value="drawer_left" <?php checked( $modal_style, 'drawer_left' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش انیمیشن</span>
 											<div class="ashna-mv-screen">
 												<div class="ashna-mv-screen-bg"><i style="width:55%;"></i><i style="width:90%;"></i><i style="width:70%;"></i></div>
 												<div class="ashna-mv-drawer-left">
@@ -340,25 +291,14 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<span class="ashna-flow-node is-sms">
-												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="10" y1="3" x2="10" y2="21"/><path d="m15 10-3 2 3 2"/></svg>
-											</span>
-											<div class="ashna-choice-top-left">
-												<span class="ashna-choice-tag is-green">مدرن</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>دراور کشویی از چپ (Slide-Over Left)</strong>
-											<small>باز شدن پنل تمام‌قد به صورت کشویی از لبه چپ صفحه</small>
 										</div>
 									</label>
 
-									<label class="ashna-choice-card <?php echo 'drawer_right' === $modal_style ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'drawer_right' === $modal_style ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[modal_style]" value="drawer_right" <?php checked( $modal_style, 'drawer_right' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش انیمیشن</span>
 											<div class="ashna-mv-screen">
 												<div class="ashna-mv-screen-bg"><i style="width:55%;"></i><i style="width:90%;"></i><i style="width:70%;"></i></div>
 												<div class="ashna-mv-drawer-right">
@@ -368,22 +308,14 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<span class="ashna-flow-node is-passkey">
-												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="14" y1="3" x2="14" y2="21"/><path d="m9 10 3 2-3 2"/></svg>
-											</span>
-											<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>دراور کشویی از راست (Slide-Over Right)</strong>
-											<small>باز شدن پنل تمام‌قد به صورت کشویی از لبه راست صفحه</small>
 										</div>
 									</label>
 
-									<label class="ashna-choice-card <?php echo 'bottom_sheet' === $modal_style ? 'selected' : ''; ?>">
+									<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'bottom_sheet' === $modal_style ? 'selected' : ''; ?>">
 										<input type="radio" name="ashna[modal_style]" value="bottom_sheet" <?php checked( $modal_style, 'bottom_sheet' ); ?> />
 										<div class="ashna-mini-video">
-											<span class="ashna-mini-video-badge">پیشنمایش انیمیشن</span>
 											<div class="ashna-mv-screen">
 												<div class="ashna-mv-screen-bg"><i style="width:55%;"></i><i style="width:90%;"></i></div>
 												<div class="ashna-mv-bottom-sheet">
@@ -393,15 +325,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</div>
 										</div>
-										<div class="ashna-choice-card-top">
-											<span class="ashna-flow-node is-email">
-												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="14" x2="21" y2="14"/><line x1="10" y1="17" x2="14" y2="17"/></svg>
-											</span>
-											<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-										</div>
 										<div class="ashna-choice-body">
 											<strong>شیت کشویی از پایین (Bottom Sheet)</strong>
-											<small>باز شدن از پایین صفحه به سبک اپلیکیشن‌های موبایل</small>
 										</div>
 									</label>
 								</div>
@@ -421,7 +346,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 								<div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--s-border);">
 									<label class="ashna-section-label">ب) قالب تمام‌صفحه اختصاصی بدون هدر و فوتر قالب (Standalone Full-Page Canvas)</label>
 									<div class="ashna-fields-grid ashna-cols-2">
-										<div class="ashna-field">
+										<div class="ashna-field" id="ashna-standalone-page-field">
 											<label for="standalone_page_id">برگه ورود تمام‌صفحه (حذف خودکار هدر و فوتر قالب)</label>
 											<select name="ashna[standalone_page_id]" id="standalone_page_id">
 												<option value="0" <?php selected( (int) $settings['standalone_page_id'], 0 ); ?>>غیرفعال (فقط روی wp-login.php اعمال شود)</option>
@@ -533,7 +458,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											<option value="soft" <?php selected( $card_shadow, 'soft' ); ?>>سایه ملایم و ظریف (Soft)</option>
 											<option value="medium" <?php selected( $card_shadow, 'medium' ); ?>>سایه استاندارد مدرن (Medium)</option>
 											<option value="deep" <?php selected( $card_shadow, 'deep' ); ?>>سایه عمیق و معلق (Deep 3D)</option>
-											<option value="glow" <?php selected( $card_shadow, 'glow' ); ?>>هاله نوری همرنگ برند (Brand Glow)</option>
+											<option value="glow" <?php selected( $card_shadow, 'glow' ); ?>>هاله نوری رنگی (Glow)</option>
 										</select>
 									</div>
 
@@ -543,13 +468,24 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											<option value="subtle" <?php selected( $card_border, 'subtle' ); ?>>کادر ظریف استاندارد (1px)</option>
 											<option value="none" <?php selected( $card_border, 'none' ); ?>>بدون کادر (Borderless)</option>
 											<option value="top_accent" <?php selected( $card_border, 'top_accent' ); ?>>نوار رنگی برجسته بالای کارت (Top Bar)</option>
-											<option value="glow" <?php selected( $card_border, 'glow' ); ?>>کادر درخشان همرنگ برند (Glowing)</option>
+											<option value="glow" <?php selected( $card_border, 'glow' ); ?>>کادر درخشان رنگی (Glowing)</option>
 										</select>
 									</div>
 
 									<div class="ashna-field">
 										<label for="card_padding">فاصله داخلی کارت (Padding): <strong id="padding_val_label"><?php echo esc_html( (string) $settings['card_padding'] ); ?>px</strong></label>
 										<input type="range" name="ashna[card_padding]" id="card_padding" min="20" max="48" value="<?php echo esc_attr( (string) $settings['card_padding'] ); ?>" />
+									</div>
+								</div>
+
+								<!-- Progressive Disclosure: Custom Glow Color Picker (shown when card shadow or border uses Glow) -->
+								<div id="ashna-card-glow-color-wrap" style="margin-top:14px;padding:14px 16px;border-radius:12px;background:var(--s-bg-subtle);border:1px solid var(--s-border-input);<?php echo ( 'glow' === $card_shadow || 'glow' === $card_border ) ? '' : 'display:none;'; ?>">
+									<div class="ashna-field" style="max-width:320px;">
+										<label for="card_glow_color">رنگ هاله و کادر درخشان (Glow Color)</label>
+										<div class="ashna-color-input-wrap">
+											<input type="color" name="ashna[card_glow_color]" id="card_glow_color" value="<?php echo esc_attr( $card_glow_color ); ?>" />
+											<span id="card_glow_color_hex"><?php echo esc_html( $card_glow_color ); ?></span>
+										</div>
 									</div>
 								</div>
 
@@ -572,100 +508,6 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												<span id="secondary_color_hex"><?php echo esc_html( $settings['secondary_color'] ); ?></span>
 											</div>
 										</div>
-									</div>
-								</div>
-
-								<!-- 4. SVG Background Patterns -->
-								<div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--s-border);">
-									<label class="ashna-section-label">پترن و بافت گرافیکی پس‌زمینه (SVG Background Pattern)</label>
-									<div class="ashna-choice-grid ashna-cols-3">
-										<label class="ashna-choice-card <?php echo 'none' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="none" <?php checked( $bg_pattern, 'none' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:radial-gradient(circle at top right, #1e293b, #0f172a);">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-phone">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
-												</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-											<div class="ashna-choice-body">
-												<strong>ساده (بدون پترن)</strong>
-												<small>پس‌زمینه صاف و یکدست بدون بافت</small>
-											</div>
-										</label>
-
-										<label class="ashna-choice-card <?php echo 'dots' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="dots" <?php checked( $bg_pattern, 'dots' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:radial-gradient(rgba(96,165,250,0.45) 1.5px, transparent 1.5px), #0f172a;background-size:12px 12px, auto;">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-sms">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="6" cy="6" r="1"/><circle cx="12" cy="6" r="1"/><circle cx="18" cy="6" r="1"/><circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/><circle cx="6" cy="18" r="1"/><circle cx="12" cy="18" r="1"/><circle cx="18" cy="18" r="1"/></svg>
-												</span>
-												<div class="ashna-choice-top-left">
-													<span class="ashna-choice-tag is-blue">مدرن</span>
-													<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-												</div>
-											</div>
-											<div class="ashna-choice-body">
-												<strong>ماتریس نقطه‌ای (Dots)</strong>
-												<small>نقطه‌های ظریف و منظم به سبک پنل‌های SaaS</small>
-											</div>
-										</label>
-
-										<label class="ashna-choice-card <?php echo 'grid' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="grid" <?php checked( $bg_pattern, 'grid' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:linear-gradient(to right, rgba(148,163,184,0.25) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.25) 1px, transparent 1px), #0f172a;background-size:14px 14px, 14px 14px, auto;">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-passkey">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
-												</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-											<div class="ashna-choice-body">
-												<strong>شبکه‌ای مهندسی (Micro-Grid)</strong>
-												<small>خطوط شطرنجی بسیار ظریف و مدرن</small>
-											</div>
-										</label>
-
-										<label class="ashna-choice-card <?php echo 'waves' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="waves" <?php checked( $bg_pattern, 'waves' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:repeating-radial-gradient(circle at 0 0, transparent 0, rgba(96,165,250,0.18) 10px, transparent 20px), #0f172a;">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-email">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>
-												</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-											<div class="ashna-choice-body">
-												<strong>موج‌های موازی (Waves)</strong>
-												<small>بافت خطوط منحنی و موجی در پس‌زمینه</small>
-											</div>
-										</label>
-
-										<label class="ashna-choice-card <?php echo 'geometric' === $bg_pattern ? 'selected' : ''; ?>">
-											<input type="radio" name="ashna[bg_pattern]" value="geometric" <?php checked( $bg_pattern, 'geometric' ); ?> />
-											<div class="ashna-mini-video" style="height:56px;background:linear-gradient(30deg, rgba(96,165,250,0.22) 12%, transparent 12.5%, transparent 87%, rgba(96,165,250,0.22) 87.5%), #0f172a;background-size:20px 34px, auto;">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-phone">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-												</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
-											</div>
-											<div class="ashna-choice-body">
-												<strong>هندسی الماسی (Geometric)</strong>
-												<small>الگوی چندضلعی ظریف روی محیط پس‌زمینه</small>
-											</div>
-										</label>
 									</div>
 								</div>
 								</div>
@@ -735,21 +577,11 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 								<div style="margin-top:20px;padding-top:18px;border-top:1px solid var(--s-border);">
 									<label class="ashna-section-label">استایل ظاهری کادر فیلدهای ورودی (Input Field Style)</label>
 									<div class="ashna-choice-grid ashna-cols-2">
-										<label class="ashna-choice-card <?php echo 'filled' === $input_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'filled' === $input_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[input_style]" value="filled" <?php checked( $input_style, 'filled' ); ?> />
 											<div class="ashna-mini-video" style="height:62px;">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="width:130px;height:28px;border-radius:7px;background:#f8fafc;border:1.5px solid #3b82f6;display:flex;align-items:center;padding:0 8px;">
 													<span style="width:65%;height:5px;border-radius:3px;background:#64748b;"></span>
-												</div>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-phone">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="6" width="18" height="12" rx="3" fill="currentColor" fill-opacity="0.18"/></svg>
-												</span>
-												<div class="ashna-choice-top-left">
-													<span class="ashna-choice-tag is-blue">پیش‌فرض</span>
-													<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 												</div>
 											</div>
 											<div class="ashna-choice-body">
@@ -758,19 +590,12 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											</div>
 										</label>
 
-										<label class="ashna-choice-card <?php echo 'outlined' === $input_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'outlined' === $input_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[input_style]" value="outlined" <?php checked( $input_style, 'outlined' ); ?> />
 											<div class="ashna-mini-video" style="height:62px;">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="width:130px;height:28px;border-radius:7px;background:transparent;border:1.5px solid #60a5fa;display:flex;align-items:center;padding:0 8px;">
 													<span style="width:65%;height:5px;border-radius:3px;background:#93c5fd;"></span>
 												</div>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-sms">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="6" width="18" height="12" rx="3"/></svg>
-												</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 											</div>
 											<div class="ashna-choice-body">
 												<strong>کادر خطی شفاف (Outlined Clean)</strong>
@@ -778,19 +603,12 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											</div>
 										</label>
 
-										<label class="ashna-choice-card <?php echo 'underlined' === $input_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'underlined' === $input_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[input_style]" value="underlined" <?php checked( $input_style, 'underlined' ); ?> />
 											<div class="ashna-mini-video" style="height:62px;">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="width:130px;height:28px;border-bottom:2.5px solid #38bdf8;display:flex;align-items:center;padding:0 4px;">
 													<span style="width:65%;height:5px;border-radius:3px;background:#cbd5e1;"></span>
 												</div>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-passkey">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="3" y1="18" x2="21" y2="18"/><line x1="6" y1="11" x2="14" y2="11"/></svg>
-												</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 											</div>
 											<div class="ashna-choice-body">
 												<strong>خط زیرین مینیمال (Underlined)</strong>
@@ -798,19 +616,12 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											</div>
 										</label>
 
-										<label class="ashna-choice-card <?php echo 'soft_pill' === $input_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'soft_pill' === $input_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[input_style]" value="soft_pill" <?php checked( $input_style, 'soft_pill' ); ?> />
 											<div class="ashna-mini-video" style="height:62px;">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="width:130px;height:28px;border-radius:99px;background:rgba(241,245,249,0.95);display:flex;align-items:center;padding:0 12px;">
 													<span style="width:65%;height:5px;border-radius:99px;background:#64748b;"></span>
 												</div>
-											</div>
-											<div class="ashna-choice-card-top">
-												<span class="ashna-flow-node is-email">
-													<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="6" width="20" height="12" rx="6"/></svg>
-												</span>
-												<span class="ashna-choice-check"><?php echo $svg_check_mark; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 											</div>
 											<div class="ashna-choice-body">
 												<strong>کپسولی گرد (Soft Pill)</strong>
@@ -876,10 +687,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 									<!-- 1. OTP Digit Box Styles with Animated Mini-Video Previews -->
 									<label class="ashna-section-label">الف) استایل ظاهری خانه‌های کد تایید (OTP Digit Boxes)</label>
 									<div class="ashna-choice-grid ashna-cols-3">
-										<label class="ashna-choice-card <?php echo 'box' === $digit_box_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'box' === $digit_box_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[digit_box_style]" class="ashna-cat4-control" value="box" <?php checked( $digit_box_style, 'box' ); ?> />
 											<div class="ashna-mini-video">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="display:flex;gap:5px;direction:ltr;">
 													<span style="width:22px;height:26px;border-radius:6px;background:#f8fafc;border:1.5px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">5</span>
 													<span style="width:22px;height:26px;border-radius:6px;background:#f8fafc;border:1.5px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">8</span>
@@ -893,10 +703,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											</div>
 										</label>
 
-										<label class="ashna-choice-card <?php echo 'underline' === $digit_box_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'underline' === $digit_box_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[digit_box_style]" class="ashna-cat4-control" value="underline" <?php checked( $digit_box_style, 'underline' ); ?> />
 											<div class="ashna-mini-video">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="display:flex;gap:6px;direction:ltr;">
 													<span style="width:20px;height:26px;border-bottom:2.5px solid #38bdf8;color:#f8fafc;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">5</span>
 													<span style="width:20px;height:26px;border-bottom:2.5px solid #38bdf8;color:#f8fafc;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">8</span>
@@ -910,10 +719,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											</div>
 										</label>
 
-										<label class="ashna-choice-card <?php echo 'pill' === $digit_box_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'pill' === $digit_box_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[digit_box_style]" class="ashna-cat4-control" value="pill" <?php checked( $digit_box_style, 'pill' ); ?> />
 											<div class="ashna-mini-video">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="display:flex;gap:5px;direction:ltr;">
 													<span style="width:22px;height:26px;border-radius:99px;background:#f8fafc;border:1.5px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">5</span>
 													<span style="width:22px;height:26px;border-radius:99px;background:#f8fafc;border:1.5px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">8</span>
@@ -927,10 +735,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											</div>
 										</label>
 
-										<label class="ashna-choice-card <?php echo 'separated_glow' === $digit_box_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'separated_glow' === $digit_box_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[digit_box_style]" class="ashna-cat4-control" value="separated_glow" <?php checked( $digit_box_style, 'separated_glow' ); ?> />
 											<div class="ashna-mini-video">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="display:flex;gap:5px;direction:ltr;">
 													<span style="width:22px;height:26px;border-radius:7px;background:rgba(56,189,248,0.15);border:1.5px solid #38bdf8;box-shadow:0 0 10px rgba(56,189,248,0.45);color:#f8fafc;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">5</span>
 													<span style="width:22px;height:26px;border-radius:7px;background:rgba(56,189,248,0.15);border:1.5px solid #38bdf8;box-shadow:0 0 10px rgba(56,189,248,0.45);color:#f8fafc;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">8</span>
@@ -944,10 +751,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											</div>
 										</label>
 
-										<label class="ashna-choice-card <?php echo 'connected' === $digit_box_style ? 'selected' : ''; ?>">
+										<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'connected' === $digit_box_style ? 'selected' : ''; ?>">
 											<input type="radio" name="ashna[digit_box_style]" class="ashna-cat4-control" value="connected" <?php checked( $digit_box_style, 'connected' ); ?> />
 											<div class="ashna-mini-video">
-												<span class="ashna-mini-video-badge">پیشنمایش</span>
 												<div style="display:inline-flex;border-radius:8px;overflow:hidden;border:1.5px solid #94a3b8;background:#f8fafc;direction:ltr;">
 													<span style="width:22px;height:26px;border-right:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">5</span>
 													<span style="width:22px;height:26px;border-right:1px solid #cbd5e1;color:#0f172a;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;">8</span>
@@ -978,10 +784,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 									<div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--s-border);">
 										<label class="ashna-section-label">ب) استایل تایمر شمارش معکوس ارسال مجدد کد (Countdown Timer)</label>
 										<div class="ashna-choice-grid ashna-cols-2">
-											<label class="ashna-choice-card <?php echo 'progress_bar' === $timer_style ? 'selected' : ''; ?>">
+											<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'progress_bar' === $timer_style ? 'selected' : ''; ?>">
 												<input type="radio" name="ashna[timer_style]" class="ashna-cat4-control" value="progress_bar" <?php checked( $timer_style, 'progress_bar' ); ?> />
 												<div class="ashna-mini-video">
-													<span class="ashna-mini-video-badge">پیشنمایش</span>
 													<div style="width:120px;display:flex;flex-direction:column;gap:5px;align-items:center;">
 														<span style="font-size:10px;color:#e2e8f0;font-weight:700;">۰۱:۴۵ تا ارسال مجدد</span>
 														<div style="width:100%;height:5px;border-radius:99px;background:rgba(148,163,184,0.25);overflow:hidden;">
@@ -995,10 +800,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</label>
 
-											<label class="ashna-choice-card <?php echo 'circular_ring' === $timer_style ? 'selected' : ''; ?>">
+											<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'circular_ring' === $timer_style ? 'selected' : ''; ?>">
 												<input type="radio" name="ashna[timer_style]" class="ashna-cat4-control" value="circular_ring" <?php checked( $timer_style, 'circular_ring' ); ?> />
 												<div class="ashna-mini-video">
-													<span class="ashna-mini-video-badge">پیشنمایش</span>
 													<div style="display:inline-flex;align-items:center;gap:8px;background:rgba(15,23,42,0.55);padding:5px 12px;border-radius:99px;border:1px solid rgba(56,189,248,0.3);">
 														<svg width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(-90deg);">
 															<circle cx="12" cy="12" r="9" fill="none" stroke="rgba(148,163,184,0.25)" stroke-width="2.5"/>
@@ -1013,10 +817,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</label>
 
-											<label class="ashna-choice-card <?php echo 'minimal_badge' === $timer_style ? 'selected' : ''; ?>">
+											<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'minimal_badge' === $timer_style ? 'selected' : ''; ?>">
 												<input type="radio" name="ashna[timer_style]" class="ashna-cat4-control" value="minimal_badge" <?php checked( $timer_style, 'minimal_badge' ); ?> />
 												<div class="ashna-mini-video">
-													<span class="ashna-mini-video-badge">پیشنمایش</span>
 													<div class="ashna-mini-clock-tick" style="display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;background:rgba(59,130,246,0.18);border:1px solid rgba(59,130,246,0.4);color:#93c5fd;font-size:10.5px;font-weight:700;">
 														<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
 														<span>ارسال مجدد: ۰۱:۴۵</span>
@@ -1028,10 +831,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</label>
 
-											<label class="ashna-choice-card <?php echo 'simple_text' === $timer_style ? 'selected' : ''; ?>">
+											<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'simple_text' === $timer_style ? 'selected' : ''; ?>">
 												<input type="radio" name="ashna[timer_style]" class="ashna-cat4-control" value="simple_text" <?php checked( $timer_style, 'simple_text' ); ?> />
 												<div class="ashna-mini-video">
-													<span class="ashna-mini-video-badge">پیشنمایش</span>
 													<span style="font-size:11px;color:#cbd5e1;font-weight:600;">ارسال مجدد کد تا <strong style="color:#38bdf8;">۰۱:۴۵</strong> دیگر</span>
 												</div>
 												<div class="ashna-choice-body">
@@ -1046,10 +848,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 									<div style="margin-top:22px;padding-top:18px;border-top:1px solid var(--s-border);">
 										<label class="ashna-section-label">ج) انیمیشن ورود فرم و تغییر مراحل (Form Entrance &amp; Step Choreography)</label>
 										<div class="ashna-choice-grid ashna-cols-2" style="margin-bottom:14px;">
-											<label class="ashna-choice-card <?php echo 'fade_up' === $form_animation ? 'selected' : ''; ?>">
+											<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'fade_up' === $form_animation ? 'selected' : ''; ?>">
 												<input type="radio" name="ashna[form_animation]" class="ashna-anim-radio" value="fade_up" <?php checked( $form_animation, 'fade_up' ); ?> />
 												<div class="ashna-mini-video">
-													<span class="ashna-mini-video-badge">پیشنمایش</span>
 													<div class="ashna-mv-card-anim is-fade-up">
 														<span class="ashna-mv-line w-60"></span>
 														<span class="ashna-mv-line w-90"></span>
@@ -1062,10 +863,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</label>
 
-											<label class="ashna-choice-card <?php echo 'zoom_spring' === $form_animation ? 'selected' : ''; ?>">
+											<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'zoom_spring' === $form_animation ? 'selected' : ''; ?>">
 												<input type="radio" name="ashna[form_animation]" class="ashna-anim-radio" value="zoom_spring" <?php checked( $form_animation, 'zoom_spring' ); ?> />
 												<div class="ashna-mini-video">
-													<span class="ashna-mini-video-badge">پیشنمایش</span>
 													<div class="ashna-mv-card-anim is-zoom-spring">
 														<span class="ashna-mv-line w-60"></span>
 														<span class="ashna-mv-line w-90"></span>
@@ -1078,10 +878,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</label>
 
-											<label class="ashna-choice-card <?php echo 'slide_rtl' === $form_animation ? 'selected' : ''; ?>">
+											<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'slide_rtl' === $form_animation ? 'selected' : ''; ?>">
 												<input type="radio" name="ashna[form_animation]" class="ashna-anim-radio" value="slide_rtl" <?php checked( $form_animation, 'slide_rtl' ); ?> />
 												<div class="ashna-mini-video">
-													<span class="ashna-mini-video-badge">پیشنمایش</span>
 													<div class="ashna-mv-card-anim is-slide-rtl">
 														<span class="ashna-mv-line w-60"></span>
 														<span class="ashna-mv-line w-90"></span>
@@ -1094,10 +893,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 											</label>
 
-											<label class="ashna-choice-card <?php echo 'none' === $form_animation ? 'selected' : ''; ?>">
+											<label class="ashna-choice-card ashna-preview-choice-clean <?php echo 'none' === $form_animation ? 'selected' : ''; ?>">
 												<input type="radio" name="ashna[form_animation]" class="ashna-anim-radio" value="none" <?php checked( $form_animation, 'none' ); ?> />
 												<div class="ashna-mini-video">
-													<span class="ashna-mini-video-badge">پیشنمایش</span>
 													<div class="ashna-mv-card-anim">
 														<span class="ashna-mv-line w-60"></span>
 														<span class="ashna-mv-line w-90"></span>
@@ -1106,7 +904,6 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 												</div>
 												<div class="ashna-choice-body">
 													<strong>بدون انیمیشن (Instant)</strong>
-													<small>نمایش فوری فرم بدون افکت حرکتی</small>
 												</div>
 											</label>
 										</div>
@@ -1160,7 +957,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							</div>
 
 							<!-- CARD 3: Color Presets, Card Colors & Dimensions -->
-							<div class="ashna-card ashna-accordion-card" style="margin-bottom:16px;">
+							<div class="ashna-card ashna-accordion-card" id="ashna-studio-colors-card" style="margin-bottom:16px;">
 								<div class="ashna-card-head ashna-accordion-trigger">
 									<div class="ashna-card-head-title">
 										<span class="ashna-card-icon is-purple">
@@ -1289,7 +1086,6 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 						<div class="ashna-studio-preview-col">
 							<div class="ashna-preview-box">
 								<div class="ashna-preview-toolbar">
-									<span style="display:inline-flex;align-items:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg> پیش‌نمایش زنده پویا</span>
 									<div class="ashna-preview-step-btns">
 										<button type="button" class="ashna-prev-step-btn active" data-step="1">مرحله ۱: شماره</button>
 										<button type="button" class="ashna-prev-step-btn" data-step="2">مرحله ۲: کد تایید</button>
@@ -1308,7 +1104,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 									</button>
 								</div>
 
-								<div class="ashna-preview-canvas" id="ashna-preview-canvas" style="display:flex;flex-direction:column;align-items:<?php echo 'right' === $card_position ? 'flex-start' : ( 'left' === $card_position ? 'flex-end' : 'center' ); ?>;transition:background 0.4s ease, align-items 0.25s ease;">
+								<div class="ashna-preview-canvas" id="ashna-preview-canvas" style="display:flex;flex-direction:column;align-items:<?php echo 'right' === $card_position ? 'flex-start' : ( 'left' === $card_position ? 'flex-end' : 'center' ); ?>;">
 
 									<!-- Ambient Decorative Glass Orbs (Makes Backdrop-Filter Blur Slider Visibly Blur Background Shapes in Real Time) -->
 									<div id="ashna-prev-glass-orbs" class="ashna-prev-glass-orbs" aria-hidden="true">
@@ -1334,10 +1130,10 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 									<!-- Proportional Viewport Wrapper (Scales 720px Split-Screen smoothly so text never squishes) -->
 									<div id="ashna-preview-viewport" class="ashna-preview-viewport <?php echo $is_split ? 'is-scaled-split' : ''; ?>" style="align-items:<?php echo 'right' === $card_position ? 'flex-start' : ( 'left' === $card_position ? 'flex-end' : 'center' ); ?>;">
-										<div id="ashna-live-preview-shell" class="ashna-prev-shell <?php echo $is_split ? 'is-split' : ''; ?> <?php echo 'split_left' === $form_layout ? 'is-split-left' : ''; ?>" style="width:100%;max-width:<?php echo $is_split ? '720px' : '360px'; ?>;border-radius:<?php echo esc_attr( (string) $settings['border_radius'] ); ?>px;overflow:hidden;box-shadow:0 16px 36px -8px rgba(15,23,42,0.16);display:flex;flex-direction:<?php echo 'split_left' === $form_layout ? 'row-reverse' : 'row'; ?>;transition:all 0.35s ease;">
+										<div id="ashna-live-preview-shell" class="ashna-prev-shell <?php echo $is_split ? 'is-split' : ''; ?> <?php echo 'split_left' === $form_layout ? 'is-split-left' : ''; ?>" style="width:100%;max-width:<?php echo $is_split ? '720px' : '360px'; ?>;border-radius:<?php echo esc_attr( (string) $settings['border_radius'] ); ?>px;overflow:hidden;box-shadow:0 16px 36px -8px rgba(15,23,42,0.16);display:flex;flex-direction:<?php echo 'split_left' === $form_layout ? 'row-reverse' : 'row'; ?>;">
 
 											<!-- Form Column -->
-											<div id="ashna-live-preview-card" class="ashna-prev-card" style="flex:1;min-width:0;margin:0;box-shadow:none;overflow:hidden;background-clip:padding-box;background:<?php echo esc_attr( $settings['card_bg_color'] ); ?>;color:<?php echo esc_attr( $settings['text_color'] ); ?>;border-radius:<?php echo esc_attr( (string) $settings['border_radius'] ); ?>px;transition:color 0.42s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.42s cubic-bezier(0.4, 0, 0.2, 1), backdrop-filter 0.2s ease, -webkit-backdrop-filter 0.2s ease, box-shadow 0.3s ease, border-color 0.3s ease;">
+											<div id="ashna-live-preview-card" class="ashna-prev-card" style="flex:1;min-width:0;margin:0;box-shadow:none;overflow:hidden;background-clip:padding-box;background:<?php echo esc_attr( $settings['card_bg_color'] ); ?>;color:<?php echo esc_attr( $settings['text_color'] ); ?>;border-radius:<?php echo esc_attr( (string) $settings['border_radius'] ); ?>px;">
 												<div id="ashna-prev-header-block" class="ashna-stagger-el" style="text-align:center;margin-bottom:18px;">
 													<div id="ashna-prev-logo-wrap" style="<?php echo empty( $settings['logo_url'] ) ? 'display:none;' : ''; ?>margin-bottom:12px;">
 														<img id="ashna-prev-logo-img" src="<?php echo esc_url( $settings['logo_url'] ); ?>" alt="Logo" style="max-height:48px;" />
@@ -1345,8 +1141,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 													<div id="ashna-prev-badge-icon" style="<?php echo ! empty( $settings['logo_url'] ) ? 'display:none;' : 'display:inline-flex;'; ?>width:48px;height:48px;border-radius:12px;align-items:center;justify-content:center;background:rgba(37,99,235,0.12);color:<?php echo esc_attr( $settings['primary_color'] ); ?>;margin-bottom:10px;">
 														<img src="<?php echo esc_url( ASHNA_OTP_URL . 'assets/images/ashna-icon.svg' ); ?>" width="38" height="38" alt="آشنا" style="display:block;object-fit:contain;" />
 													</div>
-													<h3 id="ashna-prev-title" style="margin:0 0 6px 0;font-size:17px;color:inherit;transition:color 0.42s cubic-bezier(0.4, 0, 0.2, 1);"><?php echo esc_html( $settings['form_title'] ); ?></h3>
-													<p id="ashna-prev-subtitle" style="margin:0;font-size:12.5px;opacity:0.82;line-height:1.6;color:inherit;transition:color 0.42s cubic-bezier(0.4, 0, 0.2, 1);"><?php echo esc_html( $settings['form_subtitle'] ); ?></p>
+													<h3 id="ashna-prev-title" style="margin:0 0 6px 0;font-size:17px;color:inherit;"><?php echo esc_html( $settings['form_title'] ); ?></h3>
+													<p id="ashna-prev-subtitle" style="margin:0;font-size:12.5px;opacity:0.82;line-height:1.6;color:inherit;"><?php echo esc_html( $settings['form_subtitle'] ); ?></p>
 												</div>
 
 												<!-- Animated Error Banner Toast inside Preview Card -->
@@ -1359,19 +1155,19 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 												<!-- Preview Step 1 -->
 												<div id="ashna-prev-step-1">
-													<label id="ashna-prev-field-label" class="ashna-stagger-el" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;color:inherit;transition:color 0.42s cubic-bezier(0.4, 0, 0.2, 1);">شماره موبایل یا ایمیل</label>
+													<label id="ashna-prev-field-label" class="ashna-stagger-el" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;color:inherit;">شماره موبایل یا ایمیل</label>
 													<div id="ashna-prev-input-wrap" class="ashna-stagger-el" style="position:relative;margin-bottom:16px;">
-														<input type="text" class="ashna-prev-input" placeholder="شماره موبایل (0912...) یا ایمیل" dir="rtl" readonly style="margin-bottom:0 !important;transition:background-color 0.38s ease, color 0.38s ease, border-color 0.38s ease;" />
-														<span id="ashna-prev-input-addon" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#64748b;pointer-events:none;transition:color 0.38s ease;" dir="ltr"></span>
+														<input type="text" class="ashna-prev-input" placeholder="شماره موبایل (0912...) یا ایمیل" dir="rtl" readonly style="margin-bottom:0 !important;" />
+														<span id="ashna-prev-input-addon" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#64748b;pointer-events:none;transition:color 0.42s cubic-bezier(0.8, 0, 0.2, 1);" dir="ltr"></span>
 													</div>
-													<button type="button" id="ashna-prev-btn-1" class="ashna-stagger-el" style="width:100%;height:44px;border:none;border-radius:10px;background:<?php echo esc_attr( $settings['primary_color'] ); ?>;color:#fff;font-weight:700;font-size:14px;cursor:pointer;transition:all 0.35s cubic-bezier(0.22, 1, 0.36, 1);">
+													<button type="button" id="ashna-prev-btn-1" class="ashna-stagger-el" style="width:100%;height:44px;border:none;border-radius:10px;background:<?php echo esc_attr( $settings['primary_color'] ); ?>;color:#fff;font-weight:700;font-size:14px;cursor:pointer;">
 														<?php echo esc_html( $settings['button_text'] ); ?>
 													</button>
 												</div>
 
 												<!-- Preview Step 2 -->
 												<div id="ashna-prev-step-2" style="display:none;">
-													<div class="ashna-stagger-el" style="display:flex;justify-content:space-between;background:rgba(156,163,175,0.15);padding:8px 12px;border-radius:8px;margin-bottom:14px;font-size:12px;color:inherit;transition:color 0.42s ease;">
+													<div class="ashna-stagger-el" style="display:flex;justify-content:space-between;background:rgba(156,163,175,0.15);padding:8px 12px;border-radius:8px;margin-bottom:14px;font-size:12px;color:inherit;transition:color 0.42s cubic-bezier(0.8, 0, 0.2, 1);">
 														<strong dir="ltr">0912***6789</strong>
 														<span id="ashna-prev-edit-num" style="color:<?php echo esc_attr( $settings['primary_color'] ); ?>;font-weight:600;cursor:pointer;">ویرایش</span>
 													</div>
@@ -1383,14 +1179,14 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 														<span class="ashna-prev-digit" data-idx="4">1</span>
 													</div>
 													<div id="ashna-prev-timer-box" class="ashna-stagger-el" style="margin-bottom:14px;text-align:center;"></div>
-													<button type="button" id="ashna-prev-btn-2" class="ashna-stagger-el" style="width:100%;height:44px;border:none;border-radius:10px;background:<?php echo esc_attr( $settings['primary_color'] ); ?>;color:#fff;font-weight:600;font-size:14px;cursor:pointer;transition:all 0.35s cubic-bezier(0.22, 1, 0.36, 1);">
+													<button type="button" id="ashna-prev-btn-2" class="ashna-stagger-el" style="width:100%;height:44px;border:none;border-radius:10px;background:<?php echo esc_attr( $settings['primary_color'] ); ?>;color:#fff;font-weight:600;font-size:14px;cursor:pointer;">
 														<?php echo esc_html( $settings['verify_button_text'] ); ?>
 													</button>
 												</div>
 											</div>
 
 											<!-- Split-Screen Side Banner Preview Column -->
-											<div id="ashna-prev-split-banner" style="<?php echo $is_split ? 'display:flex;' : 'display:none;'; ?>flex:1;min-width:0;padding:28px 24px;overflow:hidden;background-clip:padding-box;flex-direction:column;justify-content:space-between;color:#ffffff;background-color:<?php echo esc_attr( $settings['split_bg_color'] ); ?>;background-image:<?php echo ! empty( $settings['split_image_url'] ) ? 'linear-gradient(135deg, rgba(15,23,42,0.72), rgba(30,58,138,0.78)), url(' . esc_url( $settings['split_image_url'] ) . ')' : 'radial-gradient(circle at top left, rgba(255,255,255,0.16), transparent 65%)'; ?>;background-size:cover;background-position:center;transition:color 0.42s ease, background 0.42s ease;">
+											<div id="ashna-prev-split-banner" style="<?php echo $is_split ? 'display:flex;' : 'display:none;'; ?>flex:1;min-width:0;padding:28px 24px;overflow:hidden;background-clip:padding-box;flex-direction:column;justify-content:space-between;color:#ffffff;background-color:<?php echo esc_attr( $settings['split_bg_color'] ); ?>;background-image:<?php echo ! empty( $settings['split_image_url'] ) ? 'linear-gradient(135deg, rgba(15,23,42,0.72), rgba(30,58,138,0.78)), url(' . esc_url( $settings['split_image_url'] ) . ')' : 'radial-gradient(circle at top left, rgba(255,255,255,0.16), transparent 65%)'; ?>;background-size:cover;background-position:center;">
 												<div>
 													<span id="ashna-prev-split-badge" style="display:inline-block;padding:4px 12px;border-radius:99px;font-size:11.5px;font-weight:700;background:rgba(255,255,255,0.18);backdrop-filter:blur(4px);margin-bottom:14px;transition:color 0.42s ease, background 0.42s ease;"><?php echo esc_html( $settings['split_badge_text'] ); ?></span>
 													<h4 id="ashna-prev-split-title" style="margin:0 0 10px 0;font-size:18px;font-weight:800;color:inherit;line-height:1.45;transition:color 0.42s ease;"><?php echo esc_html( $settings['split_title'] ); ?></h4>
@@ -1416,6 +1212,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 					jQuery(function($){
 						var currentPreviewMode = 'page';
 						var imgLuminanceCache = {};
+						var ease80 = ($.easing && $.easing.ashna8080) ? 'ashna8080' : 'swing';
 
 						// 1. Keep Sticky Preview Box Completely Visible Below Sticky Topbar on Scroll/Resize
 						function syncStickyPreviewOffset() {
@@ -1440,15 +1237,15 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 							// Close all other open accordion cards first
 							$('.ashna-accordion-card.is-open').not($card).each(function(){
-								$(this).removeClass('is-open').children('.ashna-accordion-body').stop(true, true).slideUp(220);
+								$(this).removeClass('is-open').children('.ashna-accordion-body').stop(true, true).slideUp(280, ease80);
 							});
 
 							if (isAlreadyOpen) {
 								$card.removeClass('is-open');
-								$body.stop(true, true).slideUp(220);
+								$body.stop(true, true).slideUp(280, ease80);
 							} else {
 								$card.addClass('is-open');
-								$body.stop(true, true).slideDown(240, function(){
+								$body.stop(true, true).slideDown(300, ease80, function(){
 									syncStickyPreviewOffset();
 									var wpBarH = ($('#wpadminbar').length && $('#wpadminbar').is(':visible')) ? ($('#wpadminbar').outerHeight() || 32) : 0;
 									var topbarH = $('.ashna-topbar').length ? ($('.ashna-topbar').outerHeight() || 76) : 76;
@@ -1463,6 +1260,41 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 								});
 							}
 						});
+
+						var studioLayoutLabels = {
+							card: 'چیدمان: کارت تکی',
+							split_right: 'چیدمان: دوتایی (فرم راست)',
+							split_left: 'چیدمان: دوتایی (فرم چپ)'
+						};
+						var studioModalLabels = {
+							center: 'پاپ‌آپ: وسط صفحه',
+							drawer_left: 'پاپ‌آپ: کشویی چپ',
+							drawer_right: 'پاپ‌آپ: کشویی راست',
+							bottom_sheet: 'پاپ‌آپ: شیت پایین'
+						};
+						function safeCssUrl(rawUrl) {
+							var clean = String(rawUrl || '').trim();
+							if (!clean || /^(?:javascript|data|vbscript):/i.test(clean)) {
+								return '';
+							}
+							return clean.replace(/["'()\r\n\\]/g, '');
+						}
+						function syncStudioHeaderAndPresets(formLayout, modalStyle, isGlass, primary, bg, radius) {
+							$('#ashna-studio-pill-layout').text(studioLayoutLabels[formLayout] || studioLayoutLabels.card);
+							$('#ashna-studio-pill-modal').text(studioModalLabels[modalStyle] || studioModalLabels.center);
+							$('#ashna-studio-pill-fx')
+								.toggleClass('is-green', !!isGlass)
+								.toggleClass('is-muted', !isGlass)
+								.text(isGlass ? 'افکت شیشه‌ای: فعال' : 'افکت شیشه‌ای: خاموش');
+							$('.ashna-preset-btn').each(function () {
+								var $p = $(this);
+								var isMatch =
+									($p.attr('data-primary') || '').toLowerCase() === String(primary || '').toLowerCase() &&
+									($p.attr('data-bg') || '').toLowerCase() === String(bg || '').toLowerCase() &&
+									String($p.attr('data-radius') || '') === String(Math.round(radius));
+								$p.toggleClass('is-active', isMatch).attr('aria-pressed', isMatch ? 'true' : 'false');
+							});
+						}
 
 						function parseHexRgb(hex){
 							var c = String(hex || '#ffffff').replace('#','').trim();
@@ -1525,37 +1357,83 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							img.src = cleanUrl;
 						}
 
-						// Smooth stage switching: when the stage type changes, fade the card out,
-						// swap the layout while it is hidden, then let the entrance play.
+						// Smooth stage switching: fade the old form out cleanly, swap layout while hidden,
+						// then reveal the new form with unified 80/80 ease.
 						var lastPreviewKey = null;
 						var previewSwitchTimer = null;
+						var previewEnterTimer = null;
+						var previewSwitchSeq = 0;
+						var isSwitchingStage = false;
+						function prefersReducedMotion(){
+							return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+						}
 						function previewStateKey(){
-							return currentPreviewMode === 'modal'
-								? 'modal:' + ($('input[name=\"ashna[modal_style]\"]:checked').val() || 'center')
-								: 'page';
+							var formLayout = $('input[name="ashna[form_layout]"]:checked').val() || 'card';
+							var cardPos = $('input[name="ashna[card_position]"]:checked').val() || 'center';
+							if (currentPreviewMode === 'modal') {
+								var modalStyle = $('input[name="ashna[modal_style]"]:checked').val() || 'center';
+								return 'modal:' + modalStyle + ':' + (modalStyle === 'center' ? formLayout : 'single');
+							}
+							return 'page:' + formLayout + ':' + cardPos;
 						}
 						function requestPreviewSwitch(){
 							var key = previewStateKey();
+							var $viewportEl = $('#ashna-preview-viewport');
 							var $shellEl = $('#ashna-live-preview-shell');
-							var changed = lastPreviewKey !== null && key !== lastPreviewKey && $shellEl.length;
+							var changed = lastPreviewKey !== null && key !== lastPreviewKey && $viewportEl.length && $shellEl.length;
 							lastPreviewKey = key;
+
 							if (!changed) {
+								if (!isSwitchingStage) {
+									syncStudioCat2();
+								}
+								return;
+							}
+
+							var mySeq = ++previewSwitchSeq;
+							clearTimeout(previewSwitchTimer);
+							clearTimeout(previewEnterTimer);
+
+							if (prefersReducedMotion()) {
+								isSwitchingStage = false;
+								$viewportEl.removeClass('is-switching-out is-switching-hidden');
 								syncStudioCat2();
 								return;
 							}
-							// Apply the new stage in one step. Modal/drawer/sheet entrances (CSS) play once from their start position;
-							// page mode gets a short fade. No hidden gap, no second animation.
-							syncStudioCat2();
-							clearTimeout(previewSwitchTimer);
+
+							isSwitchingStage = true;
 							$shellEl.removeClass('is-switch-in');
-							void $shellEl[0].offsetWidth;
-							$shellEl.addClass('is-switch-in');
+							$viewportEl.removeClass('is-switching-hidden').addClass('is-switching-out');
+
 							previewSwitchTimer = setTimeout(function(){
-								$shellEl.removeClass('is-switch-in');
-							}, 450);
+								if (mySeq !== previewSwitchSeq) {
+									return;
+								}
+								$viewportEl.addClass('is-switching-hidden').removeClass('is-switching-out');
+								isSwitchingStage = false;
+								syncStudioCat2();
+								void $viewportEl[0].offsetWidth;
+
+								window.requestAnimationFrame(function(){
+									if (mySeq !== previewSwitchSeq) {
+										return;
+									}
+									$viewportEl.removeClass('is-switching-hidden');
+									void $shellEl[0].offsetWidth;
+									$shellEl.addClass('is-switch-in');
+									previewEnterTimer = setTimeout(function(){
+										if (mySeq === previewSwitchSeq) {
+											$shellEl.removeClass('is-switch-in');
+										}
+									}, 440);
+								});
+							}, 220);
 						}
 
 						function syncStudioCat2(e){
+							if (isSwitchingStage) {
+								return;
+							}
 							var triggeredById = (e && e.target && e.target.id) ? e.target.id : '';
 							var isWidePreview = $('.ashna-studio-layout').hasClass('is-wide-preview');
 							var primary = $('#primary_color').val() || '#2563eb';
@@ -1569,13 +1447,13 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							var blurPx = parseFloat($('#backdrop_blur').val() || 16);
 							var cardShadow = $('#card_shadow').val() || 'medium';
 							var cardBorder = $('#card_border_style').val() || 'subtle';
+							var cardGlowColor = $('#card_glow_color').val() || primary;
 							var cardPadding = parseFloat($('#card_padding').val() || 32);
-							var bgPattern = $('input[name="ashna[bg_pattern]"]:checked').val() || 'none';
-							var canvasBgStyle = $('#canvas_bg_style').val() || 'mesh_light';
-							var canvasBgColor = $('#canvas_bg_color').val() || '#f1f5f9';
-							var canvasBgImg = ($('#canvas_bg_image').val() || '').trim();
+							var canvasBgStyle = $('#canvas_bg_style').val() || 'mesh_dark';
+							var canvasBgColor = $('#canvas_bg_color').val() || '#0f172a';
+							var canvasBgImg = safeCssUrl($('#canvas_bg_image').val());
 							var splitBgColor = $('#split_bg_color').val() || '#1e3a8a';
-							var splitImgUrl = ($('#split_image_url').val() || '').trim();
+							var splitImgUrl = safeCssUrl($('#split_image_url').val());
 							var splitBadge = $('#split_badge_text').val() || '';
 							var splitTitle = $('#split_title').val() || '';
 							var splitSub = $('#split_subtitle').val() || '';
@@ -1612,9 +1490,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 							// Progressive disclosure for Split-Screen & Canvas background sub-controls
 							if (isSplit) {
-								$('#ashna-split-banner-settings').slideDown(180);
+								$('#ashna-split-banner-settings').stop(true, true).slideDown(240, ease80);
 							} else {
-								$('#ashna-split-banner-settings').slideUp(180);
+								$('#ashna-split-banner-settings').stop(true, true).slideUp(240, ease80);
 							}
 							$('#ashna-canvas-color-wrap').toggle(canvasBgStyle === 'solid' || canvasBgStyle === 'mesh_light');
 							$('#ashna-canvas-image-wrap').toggle(canvasBgStyle === 'custom_image');
@@ -1624,7 +1502,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 							// 4. Smart Automatic Dark/Light Theme & Image Contrast Detection
 							var cardLum = hexLuminance(bg);
-							var canvasLum = 0.14;
+							var canvasLum = 0.08;
 							if (canvasBgStyle === 'mesh_dark') {
 								canvasLum = 0.08;
 							} else if (canvasBgStyle === 'solid') {
@@ -1637,10 +1515,9 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 									sampleImageLuminance(canvasBgImg, function(){ syncStudioCat2(); });
 								}
 							} else if (canvasBgStyle === 'brand_gradient') {
-								canvasLum = 0.22;
+								canvasLum = 0.85;
 							} else {
-								// Default rich dark slate studio backdrop in Page mode too (as requested)
-								canvasLum = 0.14;
+								canvasLum = (hexLuminance(canvasBgColor) * 0.65) + 0.30;
 							}
 
 							var alpha = isGlass ? Math.max(0.15, Math.min(1, cardOpacity / 100)) : 1;
@@ -1649,26 +1526,23 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							// Card surface is dark when card_bg_color itself is dark (cardLum < 0.48) OR when glass opacity is low enough that effectiveFormLum < 0.48
 							var isDarkFormSurface = (cardLum < 0.48) || (isGlass && effectiveFormLum < 0.48);
 
-							// Automatically transition text color between white (#f8fafc) and dark (#111827) unless user is manually dragging #text_color right now
+							// Compute adaptive text/input colors for Live Preview surface without overwriting saved light/dark form pickers
+							var savedText = text;
+							var savedInputBg = inputBg;
+							var savedInputBorder = inputBorder;
 							if (triggeredById !== 'text_color') {
 								var targetTextColor = isDarkFormSurface ? '#f8fafc' : '#111827';
-								if (text.toLowerCase() !== targetTextColor) {
+								var curTextLum = hexLuminance(text);
+								if ((isDarkFormSurface && curTextLum < 0.5) || (!isDarkFormSurface && curTextLum > 0.72)) {
 									text = targetTextColor;
-									$('#text_color').val(targetTextColor);
-									$('#text_color_hex').text(targetTextColor);
 								}
-								// Also adapt input background/border for dark vs light surface if not manually editing input colors right now
 								if (triggeredById !== 'input_bg_color' && triggeredById !== 'input_border_color') {
-									if (isDarkFormSurface && hexLuminance(inputBg) > 0.7) {
+									if (isDarkFormSurface && hexLuminance(inputBg) > 0.5) {
 										inputBg = '#1e293b';
 										inputBorder = '#475569';
-										$('#input_bg_color').val(inputBg);
-										$('#input_border_color').val(inputBorder);
-									} else if (!isDarkFormSurface && inputBg.toLowerCase() === '#1e293b') {
+									} else if (!isDarkFormSurface && hexLuminance(inputBg) < 0.45) {
 										inputBg = '#f8fafc';
 										inputBorder = '#d1d5db';
-										$('#input_bg_color').val(inputBg);
-										$('#input_border_color').val(inputBorder);
 									}
 								}
 							}
@@ -1700,7 +1574,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							$('#primary_color_hex').text(primary);
 							$('#secondary_color_hex').text(secondary);
 							$('#card_bg_color_hex').text(bg);
-							$('#text_color_hex').text(text);
+							$('#card_glow_color_hex').text(cardGlowColor);
+							$('#text_color_hex').text(savedText);
 							$('#split_bg_color_hex').text(splitBgColor);
 							$('#canvas_bg_color_hex').text(canvasBgColor);
 							$('#radius_val_label').text(radius + 'px');
@@ -1711,8 +1586,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							$('#subtitle_size_val_label').text(subSize + 'px');
 							$('#btn_size_val_label').text(btnSize + 'px');
 							$('#input_height_val_label').text(inputHeight + 'px');
-							$('#input_bg_color_hex').text(inputBg);
-							$('#input_border_color_hex').text(inputBorder);
+							$('#input_bg_color_hex').text(savedInputBg);
+							$('#input_border_color_hex').text(savedInputBorder);
 							$('#digit_size_val_label').text(digitSize + 'px');
 							$('#digit_gap_val_label').text(digitGap + 'px');
 
@@ -1736,7 +1611,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 									display: 'flex',
 									backgroundColor: splitBgColor,
 									backgroundImage: splitImgUrl
-										? 'linear-gradient(135deg, rgba(15,23,42,0.72), rgba(30,58,138,0.78)), url(' + splitImgUrl + ')'
+										? 'linear-gradient(135deg, rgba(15,23,42,0.72), rgba(30,58,138,0.78)), url("' + splitImgUrl + '")'
 										: 'radial-gradient(circle at top left, rgba(255,255,255,0.16), transparent 65%)'
 								});
 								$('#ashna-prev-split-badge').text(splitBadge).toggle(!!splitBadge);
@@ -1754,7 +1629,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 								$('#ashna-prev-split-banner').hide();
 							}
 
-							if (isGlass) { $('#ashna-glassmorphism-controls').slideDown(180); } else { $('#ashna-glassmorphism-controls').slideUp(180); }
+							if (isGlass) { $('#ashna-glassmorphism-controls').stop(true, true).slideDown(240, ease80); } else { $('#ashna-glassmorphism-controls').stop(true, true).slideUp(240, ease80); }
+							if (cardShadow === 'glow' || cardBorder === 'glow') { $('#ashna-card-glow-color-wrap').stop(true, true).slideDown(200, ease80); } else { $('#ashna-card-glow-color-wrap').stop(true, true).slideUp(200, ease80); }
 							$('#ashna-secondary-color-wrap').css('opacity', btnBgMode === 'gradient' ? '1' : '0.65');
 
 							// Show vibrant ambient orbs behind card so Glassmorphism backdrop-filter blur is unmistakably visible
@@ -1762,31 +1638,20 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							$('#ashna-prev-glass-orbs .orb-1').css('background', primary);
 							$('#ashna-prev-glass-orbs .orb-2').css('background', secondary);
 
-							// Rich Dark Slate Backdrop in both Page View (نمای صفحه ورود) and Modal View so frosted/light cards pop with high contrast
+							syncStudioHeaderAndPresets(formLayout, modalStyle, isGlass, primary, bg, radius);
+
+							// Backdrop matched 1:1 with Ashna_Frontend::render_standalone_canvas()
 							var canvasBgCss = '';
 							if (canvasBgStyle === 'mesh_dark') {
-								canvasBgCss = 'radial-gradient(circle at top right, #1e1b4b 0%, #0f172a 60%, #020617 100%)';
+								canvasBgCss = 'radial-gradient(circle at top right, #1e1b4b 0%, #0f172a 58%, #020617 100%)';
 							} else if (canvasBgStyle === 'brand_gradient') {
-								canvasBgCss = 'linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #090d16 100%)';
+								canvasBgCss = 'radial-gradient(circle at top right, ' + primary + '28 0%, #f8fafc 58%, ' + secondary + '1a 100%)';
 							} else if (canvasBgStyle === 'custom_image' && canvasBgImg) {
-								canvasBgCss = 'linear-gradient(rgba(15,23,42,0.58), rgba(15,23,42,0.68)), url(' + canvasBgImg + ') center/cover no-repeat';
+								canvasBgCss = 'linear-gradient(rgba(15,23,42,0.45), rgba(15,23,42,0.45)), url("' + canvasBgImg + '") center/cover no-repeat';
 							} else if (canvasBgStyle === 'solid') {
-								canvasBgCss = (canvasBgColor.toLowerCase() === '#f1f5f9') ? '#1e293b' : canvasBgColor;
+								canvasBgCss = canvasBgColor;
 							} else {
-								canvasBgCss = 'radial-gradient(circle at top right, #334155 0%, #1e293b 52%, #0f172a 100%)';
-							}
-							var patternLayer = 'radial-gradient(rgba(148, 163, 184, 0.22) 1px, transparent 1px), ', patternSize = '18px 18px, auto';
-							if (bgPattern === 'dots') {
-								patternLayer = 'radial-gradient(rgba(129, 140, 248, 0.32) 1.35px, transparent 1.35px), ';
-								patternSize = '18px 18px, auto';
-							} else if (bgPattern === 'grid') {
-								patternLayer = 'linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px), ';
-								patternSize = '22px 22px, 22px 22px, auto';
-							} else if (bgPattern === 'waves') {
-								patternLayer = 'repeating-radial-gradient(circle at 0 0, transparent 0, rgba(99, 102, 241, 0.12) 12px, transparent 24px), ';
-							} else if (bgPattern === 'geometric') {
-								patternLayer = 'linear-gradient(30deg, rgba(99, 102, 241, 0.12) 12%, transparent 12.5%, transparent 87%, rgba(99, 102, 241, 0.12) 87.5%), ';
-								patternSize = '28px 48px, auto';
+								canvasBgCss = 'radial-gradient(circle at top right, #e0e7ff 0%, #f8fafc 55%, ' + canvasBgColor + ' 100%)';
 							}
 
 							var alignFlex = cardPosition === 'right' ? 'flex-start' : cardPosition === 'left' ? 'flex-end' : 'center';
@@ -1800,8 +1665,8 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 
 							$canvas.css({
 								alignItems: alignFlex,
-								background: patternLayer + canvasBgCss,
-								backgroundSize: patternSize
+								background: canvasBgCss,
+								backgroundSize: 'auto'
 							});
 
 							$viewport.toggleClass('is-scaled-split', showSplitBanner);
@@ -1811,11 +1676,11 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							if (cardShadow === 'none') shadowCss = 'none';
 							else if (cardShadow === 'soft') shadowCss = '0 8px 24px -4px rgba(2, 6, 23, 0.25)';
 							else if (cardShadow === 'deep') shadowCss = '0 28px 64px -10px rgba(2, 6, 23, 0.65), 0 12px 28px -6px rgba(2, 6, 23, 0.35)';
-							else if (cardShadow === 'glow') shadowCss = '0 0 38px -2px ' + hexRgba(primary, 55) + ', 0 16px 36px -6px rgba(2, 6, 23, 0.45)';
+							else if (cardShadow === 'glow') shadowCss = '0 0 38px -2px ' + hexRgba(cardGlowColor, 55) + ', 0 16px 36px -6px rgba(2, 6, 23, 0.45)';
 
 							var borderCss = '1px solid rgba(148, 163, 184, 0.28)', borderTopCss = borderCss;
 							if (cardBorder === 'none') { borderCss = 'none'; borderTopCss = 'none'; }
-							else if (cardBorder === 'glow') { borderCss = '1.5px solid ' + hexRgba(primary, 70); borderTopCss = borderCss; }
+							else if (cardBorder === 'glow') { borderCss = '1.5px solid ' + hexRgba(cardGlowColor, 70); borderTopCss = borderCss; }
 							else if (cardBorder === 'top_accent') { borderTopCss = '4px solid ' + primary; }
 
 							// Compute exact corner border-radius & hardware clip-path so backdrop-filter blur NEVER bleeds into 90-degree corners
@@ -1882,7 +1747,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							}
 
 							// 3. Apply Glassmorphism Backdrop Blur directly via native setProperty + clip-path to eliminate corner bleed
-							var effectiveGlassOpacity = isGlass ? Math.min(cardOpacity, 88) : 100;
+							var effectiveGlassOpacity = isGlass ? cardOpacity : 100;
 							var cardBgValue = isGlass ? hexRgba(bg, effectiveGlassOpacity) : bg;
 							var blurValue = isGlass ? ('blur(' + blurPx + 'px) saturate(160%)') : 'none';
 							var previewScaleFactor = isWidePreview ? (showSplitBanner ? 0.88 : 1.0) : (showSplitBanner ? 0.62 : 0.85);
@@ -2023,7 +1888,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 										color: isFocusIdx ? primary : text,
 										boxShadow: 'none',
 										cursor: 'pointer',
-										transition: 'all 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+										transition: 'all 0.42s cubic-bezier(0.8, 0, 0.2, 1)',
 										fontSize: Math.round(scaledDigitSize * 0.4) + 'px'
 									});
 								});
@@ -2055,7 +1920,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											color: isFocusIdx ? primary : text,
 											boxShadow: 'none',
 											cursor: 'pointer',
-											transition: 'all 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+											transition: 'all 0.42s cubic-bezier(0.8, 0, 0.2, 1)',
 											fontSize: Math.round(scaledDigitSize * 0.42) + 'px'
 										});
 									} else if (digitStyle === 'pill') {
@@ -2072,7 +1937,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											color: text,
 											boxShadow: isFocusIdx ? ('0 0 0 3.5px ' + hexRgba(primary, 22)) : 'none',
 											cursor: 'pointer',
-											transition: 'all 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+											transition: 'all 0.42s cubic-bezier(0.8, 0, 0.2, 1)',
 											fontSize: Math.round(scaledDigitSize * 0.4) + 'px'
 										});
 									} else if (digitStyle === 'separated_glow') {
@@ -2089,7 +1954,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											color: text,
 											boxShadow: '0 0 ' + (isFocusIdx ? '16px ' : '10px ') + hexRgba(primary, isFocusIdx ? 60 : 28),
 											cursor: 'pointer',
-											transition: 'all 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+											transition: 'all 0.42s cubic-bezier(0.8, 0, 0.2, 1)',
 											fontSize: Math.round(scaledDigitSize * 0.4) + 'px'
 										});
 									} else {
@@ -2106,7 +1971,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 											color: text,
 											boxShadow: isFocusIdx ? ('0 0 0 3.5px ' + hexRgba(primary, 20)) : 'none',
 											cursor: 'pointer',
-											transition: 'all 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
+											transition: 'all 0.42s cubic-bezier(0.8, 0, 0.2, 1)',
 											fontSize: Math.round(scaledDigitSize * 0.4) + 'px'
 										});
 									}
@@ -2221,12 +2086,14 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							$('.ashna-prev-step-btn').removeClass('active');
 							$(this).addClass('active');
 							if (step === '2') {
-								$('#ashna-prev-step-1').hide();
-								$('#ashna-prev-step-2').fadeIn(180);
+								$('#ashna-prev-step-1').stop(true, true).fadeOut(150, ease80, function(){
+									$('#ashna-prev-step-2').stop(true, true).fadeIn(240, ease80);
+								});
 							} else {
-								$('#ashna-prev-error-toast').hide();
-								$('#ashna-prev-step-2').hide();
-								$('#ashna-prev-step-1').fadeIn(180);
+								$('#ashna-prev-error-toast').stop(true, true).hide();
+								$('#ashna-prev-step-2').stop(true, true).fadeOut(150, ease80, function(){
+									$('#ashna-prev-step-1').stop(true, true).fadeIn(240, ease80);
+								});
 							}
 						});
 
@@ -2254,7 +2121,7 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 						});
 
 						// Auto-switch Live Preview to Page mode when user changes Form Layout or Card Position
-						$('input[name="ashna[form_layout]"], input[name="ashna[card_position]"], #canvas_bg_style, input[name="ashna[bg_pattern]"]').on('change', function(){
+						$('input[name="ashna[form_layout]"], input[name="ashna[card_position]"], #canvas_bg_style').on('change', function(){
 							currentPreviewMode = 'page';
 							$('.ashna-prev-mode-btn').removeClass('active');
 							$('.ashna-prev-mode-btn[data-mode="page"]').addClass('active');
@@ -2265,8 +2132,10 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 						$(document).on('input change', '.ashna-cat4-control', function(){
 							$('.ashna-prev-step-btn').removeClass('active');
 							$('.ashna-prev-step-btn[data-step="2"]').addClass('active');
-							$('#ashna-prev-step-1').hide();
-							$('#ashna-prev-step-2').fadeIn(150);
+							if (!$('#ashna-prev-step-2').is(':visible')) {
+								$('#ashna-prev-step-1').stop(true, true).hide();
+								$('#ashna-prev-step-2').stop(true, true).fadeIn(220, ease80);
+							}
 							syncStudioCat2();
 						});
 
@@ -2289,40 +2158,37 @@ $split_features_list = array_filter( array_map( 'trim', explode( "\n", (string) 
 							}
 						});
 
-						// When user adjusts Glassmorphism blur or opacity slider, auto-Lower opacity slightly if it was 100% so blur is immediately visible
+						// When user enables or adjusts Glassmorphism blur while opacity is 100%, lower opacity slightly so blur is visible
 						$('#backdrop_blur').on('input change', function(){
 							if (!$('#glassmorphism').is(':checked')) {
 								$('#glassmorphism').prop('checked', true);
 							}
 							var curOp = parseFloat($('#card_bg_opacity').val() || 85);
-							if (curOp > 82) {
-								$('#card_bg_opacity').val(68);
+							if (curOp >= 100) {
+								$('#card_bg_opacity').val(85);
 							}
 							syncStudioCat2();
 						});
 
-						// Toggle Wide / Zoomed Preview Column & Card Size
+						// Toggle Wide / Zoomed Preview Column & Card Size in one synchronized frame
 						$('#ashna-prev-expand-btn').off('click').on('click', function(){
 							var $btn = $(this);
 							$btn.toggleClass('active');
 							var isNowWide = $btn.hasClass('active');
-							$('.ashna-studio-layout').toggleClass('is-wide-preview', isNowWide);
 							$btn.find('span').text(isNowWide ? 'کوچک‌نمایی' : 'بزرگ‌نمایی');
-							syncStudioCat2();
+							window.requestAnimationFrame(function(){
+								$('.ashna-studio-layout').toggleClass('is-wide-preview', isNowWide);
+								syncStudioCat2();
+							});
 						});
 
-						// Preset Theme Buttons Sync
-						$('.ashna-preset-btn').off('click.ashnaPreset').on('click.ashnaPreset', function(){
-							var $btn = $(this);
-							$('#primary_color').val($btn.attr('data-primary'));
-							$('#card_bg_color').val($btn.attr('data-bg'));
-							$('#text_color').val($btn.attr('data-text'));
-							$('#border_radius').val($btn.attr('data-radius'));
-							syncStudioCat2();
-						});
-
-						$('#ashna-tab-appearance_studio').on('input change', 'input, select, textarea', syncStudioCat2);
+						$('#ashna-tab-appearance_studio').on(
+							'input change',
+							'input:not([name="ashna[modal_style]"]):not([name="ashna[form_layout]"]):not([name="ashna[card_position]"]), select:not(#canvas_bg_style), textarea',
+							syncStudioCat2
+						);
 						syncStudioCat2();
+						lastPreviewKey = previewStateKey();
 					});
 					</script>
 				</section>

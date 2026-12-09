@@ -19,6 +19,73 @@
 	var codeInput = card.querySelector('.ashna-sso-code-input');
 	var sentNote = card.querySelector('.ashna-sso-phone-sent');
 	var currentPhone = '';
+	var webOtpCtrl = null;
+
+	function toAsciiDigits(val) {
+		return String(val || '')
+			.replace(/[۰-۹]/g, function (d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); })
+			.replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+			.replace(/\D/g, '');
+	}
+
+	function abortWebOTP() {
+		if (webOtpCtrl) {
+			try {
+				webOtpCtrl.abort();
+			} catch (e) {}
+			webOtpCtrl = null;
+		}
+	}
+
+	function startWebOTP() {
+		abortWebOTP();
+		var host = String((window.location && window.location.hostname) || '').toLowerCase();
+		var secureOk = window.isSecureContext || host === 'localhost' || host === '127.0.0.1';
+		if (
+			cfg.webOtpEnabled === false ||
+			!secureOk ||
+			!('OTPCredential' in window) ||
+			!navigator.credentials ||
+			typeof navigator.credentials.get !== 'function'
+		) {
+			return;
+		}
+
+		webOtpCtrl = typeof window.AbortController === 'function' ? new window.AbortController() : null;
+		if (cfg.i18n && cfg.i18n.webOtpWaiting) {
+			say(cfg.i18n.webOtpWaiting);
+		}
+
+		var ac = webOtpCtrl;
+		navigator.credentials
+			.get({
+				otp: { transport: ['sms'] },
+				signal: ac ? ac.signal : undefined
+			})
+			.then(function (otp) {
+				if (ac && webOtpCtrl === ac) {
+					webOtpCtrl = null;
+				}
+				if (otp && otp.code && codeInput) {
+					var clean = toAsciiDigits(otp.code);
+					if (clean) {
+						codeInput.value = clean;
+						if (cfg.i18n && cfg.i18n.webOtpFilled) {
+							say(cfg.i18n.webOtpFilled);
+						}
+						var verifyBtn = card.querySelector('[data-ashna-sso="verify"]');
+						if (verifyBtn) {
+							verifyBtn.click();
+						}
+					}
+				}
+			})
+			.catch(function () {
+				if (ac && webOtpCtrl === ac) {
+					webOtpCtrl = null;
+				}
+			});
+	}
 
 	function step(name) {
 		bodies.forEach(function (body) {
@@ -62,6 +129,7 @@
 	}
 
 	function hide() {
+		abortWebOTP();
 		card.classList.add('is-dismissed');
 		window.setTimeout(function () { card.remove(); }, 200);
 	}
@@ -101,17 +169,14 @@
 		}
 
 		if (action === 'back') {
+			abortWebOTP();
 			say('');
 			step(currentPhone ? 'phone' : 'intro');
 			return;
 		}
 
 		if (action === 'send') {
-			var phone = (phoneInput.value || '').replace(/[۰-۹]/g, function (d) {
-				return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-			}).replace(/[٠-٩]/g, function (d) {
-				return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-			}).replace(/\D/g, '');
+			var phone = toAsciiDigits(phoneInput.value || '');
 
 			if (!phone) {
 				say(cfg.i18n.wrong, true);
@@ -133,6 +198,9 @@
 				}
 				say('');
 				step('code');
+				if (json.data && json.data.webotp_eligible !== false) {
+					startWebOTP();
+				}
 			}).catch(function () {
 				busy(trigger, false);
 				say(cfg.i18n.error, true);
@@ -141,11 +209,8 @@
 		}
 
 		if (action === 'verify') {
-			var code = (codeInput.value || '').replace(/[۰-۹]/g, function (d) {
-				return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-			}).replace(/[٠-٩]/g, function (d) {
-				return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-			}).replace(/\D/g, '');
+			abortWebOTP();
+			var code = toAsciiDigits(codeInput.value || '');
 
 			if (!code) {
 				say(cfg.i18n.wrong, true);

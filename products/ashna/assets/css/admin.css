@@ -2,7 +2,7 @@
  * Ashna - Refined Enterprise SaaS Admin Dashboard Stylesheet (RTL + High-Contrast Dark Mode)
  */
 
-#ashna-app-shell.ashna-app-shell {
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell {
 	--s-bg-app: #f1f5f9;
 	--s-bg-surface: #ffffff;
 	--s-bg-subtle: #f8fafc;
@@ -32,7 +32,7 @@
 }
 
 /* High-Contrast Dark Mode Theme */
-#ashna-app-shell.ashna-app-shell.is-dark {
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell.is-dark {
 	--s-bg-app: #0b1120;
 	--s-bg-surface: #151f32;
 	--s-bg-subtle: #1e293b;
@@ -52,19 +52,19 @@
 	border-color: #334155;
 }
 
-#ashna-app-shell.ashna-app-shell *,
-#ashna-app-shell.ashna-app-shell *::before,
-#ashna-app-shell.ashna-app-shell *::after,
-#ashna-app-shell.ashna-app-shell button,
-#ashna-app-shell.ashna-app-shell input,
-#ashna-app-shell.ashna-app-shell select,
-#ashna-app-shell.ashna-app-shell textarea {
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell *,
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell *::before,
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell *::after,
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell button,
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell input,
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell select,
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell textarea {
 	box-sizing: border-box;
 	font-family: 'Vazirmatn', Tahoma, -apple-system, BlinkMacSystemFont, sans-serif !important;
 }
 
-#ashna-app-shell.ashna-app-shell .dashicons,
-#ashna-app-shell.ashna-app-shell .dashicons::before {
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell .dashicons,
+:is(#ashna-app-shell,#ashna-logs-shell).ashna-app-shell .dashicons::before {
 	font-family: dashicons !important;
 }
 
@@ -101,7 +101,7 @@
 /* ==========================================
    TOPBAR (Sticky Glassmorphic Header)
    ========================================== */
-#ashna-app-shell .ashna-topbar {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-topbar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -117,7 +117,7 @@
 	backdrop-filter: blur(12px);
 }
 
-#ashna-app-shell.is-dark .ashna-topbar {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-topbar {
 	border-bottom: 1px solid #334155;
 }
 
@@ -153,7 +153,7 @@
 	gap: 10px;
 }
 
-#ashna-app-shell .ashna-brand-title-row h1 {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-brand-title-row h1 {
 	margin: 0;
 	padding: 0;
 	font-size: 20px;
@@ -213,7 +213,7 @@
 	box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
 }
 
-#ashna-app-shell .ashna-icon-btn {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-icon-btn {
 	width: 40px !important;
 	height: 40px !important;
 	padding: 0 !important;
@@ -232,13 +232,13 @@
 	transition: all 0.15s ease;
 }
 
-#ashna-app-shell .ashna-icon-btn:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-icon-btn:hover {
 	background: var(--s-bg-hover);
 	border-color: var(--s-primary);
 	color: var(--s-primary);
 }
 
-#ashna-app-shell .ashna-dark-icon {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-dark-icon {
 	display: inline-flex !important;
 	align-items: center !important;
 	justify-content: center !important;
@@ -247,34 +247,34 @@
 	line-height: 0;
 }
 
-#ashna-app-shell .ashna-icon-moon {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-icon-moon {
 	display: block !important;
 	width: 20px !important;
 	height: 20px !important;
 	flex-shrink: 0 !important;
 }
 
-#ashna-app-shell .ashna-icon-sun {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-icon-sun {
 	display: none !important;
 	width: 20px !important;
 	height: 20px !important;
 	flex-shrink: 0 !important;
 }
 
-#ashna-app-shell.is-dark .ashna-icon-moon {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-icon-moon {
 	display: none !important;
 }
 
-#ashna-app-shell.is-dark .ashna-icon-sun {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-icon-sun {
 	display: block !important;
 }
 
-#ashna-app-shell .ashna-topbar svg {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-topbar svg {
 	flex-shrink: 0 !important;
 	display: block;
 }
 
-#ashna-app-shell .ashna-btn-secondary {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-btn-secondary {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -294,13 +294,13 @@
 	transition: all 0.15s ease;
 }
 
-#ashna-app-shell .ashna-btn-secondary:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-btn-secondary:hover {
 	background: var(--s-bg-hover);
 	border-color: var(--s-primary);
 	color: var(--s-primary) !important;
 }
 
-#ashna-app-shell .ashna-btn-save {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-btn-save {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
@@ -319,11 +319,11 @@
 	transition: opacity 0.15s ease;
 }
 
-#ashna-app-shell .ashna-btn-save:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-btn-save:hover {
 	opacity: 0.92;
 }
 
-#ashna-app-shell .ashna-btn-danger {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-btn-danger {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -340,7 +340,7 @@
 	outline: none !important;
 }
 
-#ashna-app-shell .ashna-btn-danger:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-btn-danger:hover {
 	background: #ef4444;
 	color: #ffffff;
 }
@@ -362,7 +362,7 @@
 	min-height: 700px;
 }
 
-#ashna-app-shell .ashna-sidebar {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sidebar {
 	background: var(--s-bg-surface);
 	border-left: 1px solid #33415522;
 	padding: 24px 14px;
@@ -370,7 +370,7 @@
 	flex-direction: column;
 }
 
-#ashna-app-shell.is-dark .ashna-sidebar {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sidebar {
 	border-left: 1px solid #334155;
 }
 
@@ -393,7 +393,7 @@
 	gap: 5px;
 }
 
-#ashna-app-shell .ashna-nav-item {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-nav-item {
 	display: flex;
 	align-items: center;
 	gap: 11px;
@@ -415,19 +415,19 @@
 	position: relative;
 }
 
-#ashna-app-shell .ashna-nav-item:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-nav-item:hover {
 	background: var(--s-bg-hover);
 	color: var(--s-primary);
 }
 
-#ashna-app-shell .ashna-nav-item.active {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-nav-item.active {
 	background: var(--s-primary);
 	color: #ffffff !important;
 	font-weight: 700;
 	box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25) !important;
 }
 
-#ashna-app-shell .ashna-nav-item .dashicons {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-nav-item .dashicons {
 	font-size: 19px;
 	width: 19px;
 	height: 19px;
@@ -470,7 +470,7 @@
 /* ==========================================
    MAIN CONTENT AREA
    ========================================== */
-#ashna-app-shell .ashna-main {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-main {
 	padding: 28px 30px;
 }
 
@@ -519,7 +519,7 @@
 	border-color: var(--s-primary);
 }
 
-#ashna-app-shell.is-dark .ashna-kpi-card {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-kpi-card {
 	border-color: #334155;
 }
 
@@ -644,7 +644,7 @@
 	grid-column: span 4;
 }
 
-#ashna-app-shell .ashna-card {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-card {
 	background: var(--s-bg-surface);
 	border: 1px solid #33415522;
 	border-radius: 16px;
@@ -653,7 +653,7 @@
 	flex-direction: column;
 }
 
-#ashna-app-shell.is-dark .ashna-card {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-card {
 	border-color: #334155;
 }
 
@@ -774,11 +774,11 @@
 	margin-top: 14px;
 }
 
-#ashna-app-shell.is-dark .ashna-card-head {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-card-head {
 	border-bottom-color: #334155;
 }
 
-#ashna-app-shell .ashna-card-head h2 {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-card-head h2 {
 	margin: 0 0 4px 0;
 	font-size: 16px;
 	font-weight: 700;
@@ -956,7 +956,7 @@
 	grid-column: span 2;
 }
 
-#ashna-app-shell .ashna-choice-card {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card {
 	display: flex !important;
 	flex-direction: column !important;
 	align-items: stretch !important;
@@ -971,24 +971,24 @@
 	position: relative;
 }
 
-#ashna-app-shell .ashna-choice-card.is-row-card {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card.is-row-card {
 	flex-direction: row;
 	align-items: center;
 }
 
-#ashna-app-shell .ashna-choice-card:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card:hover {
 	border-color: var(--s-primary);
 	background: var(--s-bg-hover);
 	transform: translateY(-2px);
 }
 
-#ashna-app-shell .ashna-choice-card input[type="radio"] {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card input[type="radio"] {
 	position: absolute;
 	opacity: 0;
 	pointer-events: none;
 }
 
-#ashna-app-shell .ashna-choice-card.selected {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card.selected {
 	border-color: var(--s-primary);
 	background: var(--s-primary-soft);
 	box-shadow: 0 0 0 1px var(--s-primary), 0 8px 22px -6px rgba(37, 99, 235, 0.28);
@@ -1029,8 +1029,8 @@
 	transition: transform 0.18s ease;
 }
 
-#ashna-app-shell .ashna-choice-card:hover .ashna-choice-icon-svg,
-#ashna-app-shell .ashna-choice-card.selected .ashna-choice-icon-svg {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card:hover .ashna-choice-icon-svg,
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card.selected .ashna-choice-icon-svg {
 	transform: scale(1.05);
 }
 
@@ -1059,16 +1059,41 @@
 }
 
 /* MULTI-ICON FLOW BADGES (e.g. [SMS Icon] <- [Bale Real Logo], [Phone] + [Email]) */
+/* Fully-round test: pill container + circular nodes.
+   Radii are concentric: outer radius = node radius + padding (both are "full round").
+   To revert the test, change these three values to: 7px 11px / 14px / 11px. */
+:root {
+	--ashna-flow-pad: 6px;
+	--ashna-flow-radius: 999px;
+	--ashna-flow-node-radius: 50%;
+}
+
 .ashna-flow-icons {
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
-	padding: 7px 11px;
-	border-radius: 14px;
+	gap: 6px;
+	padding: var(--ashna-flow-pad);
+	border-radius: var(--ashna-flow-radius);
 	background: var(--s-bg-surface);
 	border: 1px solid var(--s-border-input);
 	flex-shrink: 0;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.ashna-flow-icons.is-compact {
+	--ashna-flow-pad: 5px;
+	gap: 4px;
+}
+
+.ashna-flow-icons.is-compact .ashna-flow-node {
+	width: 34px;
+	height: 34px;
+	padding: 7px;
+}
+
+.ashna-flow-icons.is-compact .ashna-flow-node svg:not(.ashna-bale-real-logo) {
+	width: 17px;
+	height: 17px;
 }
 
 .ashna-flow-node {
@@ -1076,7 +1101,7 @@
 	height: 40px;
 	padding: 8px;
 	box-sizing: border-box;
-	border-radius: 11px;
+	border-radius: var(--ashna-flow-node-radius);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1098,13 +1123,13 @@
 	transition: filter 0.2s ease, transform 0.2s ease;
 }
 
-#ashna-app-shell .ashna-choice-card:hover .ashna-bale-real-logo,
-#ashna-app-shell .ashna-choice-card.selected .ashna-bale-real-logo {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card:hover .ashna-bale-real-logo,
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card.selected .ashna-bale-real-logo {
 	filter: drop-shadow(0 0 10px rgba(44, 235, 191, 0.85));
 	transform: scale(1.06);
 }
 
-#ashna-app-shell .ashna-choice-card:hover .ashna-flow-node {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card:hover .ashna-flow-node {
 	transform: scale(1.04);
 }
 
@@ -1146,7 +1171,8 @@
 	font-size: 13px;
 	font-weight: 900;
 	color: var(--s-text-muted);
-	padding: 0 2px;
+	min-width: 16px;
+	padding: 0;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1360,7 +1386,7 @@
 	transition: all 0.18s ease;
 }
 
-#ashna-app-shell .ashna-choice-card.selected .ashna-choice-check {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-choice-card.selected .ashna-choice-check {
 	background: var(--s-primary);
 	border-color: var(--s-primary);
 	color: #ffffff;
@@ -1387,14 +1413,14 @@
 	color: var(--s-text);
 }
 
-#ashna-app-shell input[type="text"]:not(.ashna-prev-input),
-#ashna-app-shell input[type="url"],
-#ashna-app-shell input[type="email"],
-#ashna-app-shell input[type="password"],
-#ashna-app-shell input[type="number"],
-#ashna-app-shell input[type="search"],
-#ashna-app-shell select,
-#ashna-app-shell textarea {
+:is(#ashna-app-shell,#ashna-logs-shell) input[type="text"]:not(.ashna-prev-input),
+:is(#ashna-app-shell,#ashna-logs-shell) input[type="url"],
+:is(#ashna-app-shell,#ashna-logs-shell) input[type="email"],
+:is(#ashna-app-shell,#ashna-logs-shell) input[type="password"],
+:is(#ashna-app-shell,#ashna-logs-shell) input[type="number"],
+:is(#ashna-app-shell,#ashna-logs-shell) input[type="search"],
+:is(#ashna-app-shell,#ashna-logs-shell) select,
+:is(#ashna-app-shell,#ashna-logs-shell) textarea {
 	width: 100%;
 	max-width: 100%;
 	min-height: 42px;
@@ -1411,7 +1437,7 @@
 }
 
 /* Crucial Fix for Select Option Dropdown Readability in Light & Dark Mode */
-#ashna-app-shell select option {
+:is(#ashna-app-shell,#ashna-logs-shell) select option {
 	background-color: #ffffff !important;
 	color: #0f172a !important;
 	font-family: 'Vazirmatn', Tahoma, sans-serif;
@@ -1419,21 +1445,21 @@
 	padding: 8px;
 }
 
-#ashna-app-shell.is-dark select,
-#ashna-app-shell.is-dark input[type="text"]:not(.ashna-prev-input),
-#ashna-app-shell.is-dark input[type="url"],
-#ashna-app-shell.is-dark input[type="email"],
-#ashna-app-shell.is-dark input[type="password"],
-#ashna-app-shell.is-dark input[type="number"],
-#ashna-app-shell.is-dark input[type="search"],
-#ashna-app-shell.is-dark textarea {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark select,
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark input[type="text"]:not(.ashna-prev-input),
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark input[type="url"],
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark input[type="email"],
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark input[type="password"],
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark input[type="number"],
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark input[type="search"],
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark textarea {
 	background-color: #0f172a !important;
 	color: #f8fafc !important;
 	border-color: #475569 !important;
 }
 
 /* Live Preview Input - Isolated from Admin Dark Mode & Right-Aligned */
-#ashna-app-shell #ashna-live-preview-card input.ashna-prev-input {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-live-preview-card input.ashna-prev-input {
 	width: 100% !important;
 	height: 44px;
 	padding: 0 14px;
@@ -1450,24 +1476,24 @@
 	box-shadow: none;
 }
 
-#ashna-app-shell #ashna-live-preview-card input.ashna-prev-input::placeholder {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-live-preview-card input.ashna-prev-input::placeholder {
 	color: rgba(100, 116, 139, 0.78) !important;
 	opacity: 1 !important;
 }
 
-#ashna-app-shell #ashna-live-preview-card.is-dark-preview-card input.ashna-prev-input::placeholder {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-live-preview-card.is-dark-preview-card input.ashna-prev-input::placeholder {
 	color: rgba(203, 213, 225, 0.65) !important;
 	opacity: 1 !important;
 }
 
-#ashna-app-shell.is-dark select option {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark select option {
 	background-color: #1e293b !important;
 	color: #f8fafc !important;
 }
 
-#ashna-app-shell input:focus,
-#ashna-app-shell select:focus,
-#ashna-app-shell textarea:focus {
+:is(#ashna-app-shell,#ashna-logs-shell) input:focus,
+:is(#ashna-app-shell,#ashna-logs-shell) select:focus,
+:is(#ashna-app-shell,#ashna-logs-shell) textarea:focus {
 	border-color: var(--s-primary) !important;
 	box-shadow: 0 0 0 3px var(--s-primary-soft) !important;
 }
@@ -1559,7 +1585,7 @@
 	left: 4px;
 	top: 4px;
 	background-color: #ffffff;
-	transition: transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+	transition: transform 0.22s cubic-bezier(0.8, 0, 0.2, 1);
 	border-radius: 50%;
 	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
 }
@@ -1581,7 +1607,7 @@
 	gap: 12px;
 }
 
-#ashna-app-shell .ashna-gw-select-card {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-select-card {
 	display: flex;
 	align-items: center;
 	gap: 11px;
@@ -1600,12 +1626,12 @@
 	position: relative;
 }
 
-#ashna-app-shell .ashna-gw-select-card:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-select-card:hover {
 	border-color: var(--s-primary);
 	background: var(--s-bg-hover);
 }
 
-#ashna-app-shell .ashna-gw-select-card.selected {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-select-card.selected {
 	border-color: var(--s-primary);
 	background: var(--s-primary-soft);
 	box-shadow: 0 0 0 1px var(--s-primary);
@@ -1695,7 +1721,7 @@
 	gap: 8px;
 }
 
-#ashna-app-shell .ashna-gw-pill {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
@@ -1712,12 +1738,12 @@
 	transition: all 0.15s ease;
 }
 
-#ashna-app-shell .ashna-gw-pill:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-pill:hover {
 	border-color: var(--s-primary);
 	background: var(--s-bg-hover);
 }
 
-#ashna-app-shell .ashna-gw-pill.active {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-pill.active {
 	background: var(--s-primary);
 	border-color: var(--s-primary);
 	color: #ffffff !important;
@@ -1776,7 +1802,7 @@
 	gap: 10px;
 }
 
-#ashna-app-shell .ashna-preset-btn {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-preset-btn {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -1792,7 +1818,7 @@
 	outline: none !important;
 }
 
-#ashna-app-shell .ashna-preset-btn:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-preset-btn:hover {
 	border-color: var(--s-primary);
 	background: var(--s-bg-hover);
 }
@@ -1832,18 +1858,18 @@
 }
 
 /* Exclusive Collapsible Accordion Cards in Appearance Studio */
-#ashna-app-shell .ashna-accordion-card {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-accordion-card {
 	padding: 0 !important;
 	overflow: hidden;
 	transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-#ashna-app-shell .ashna-accordion-card.is-open {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-accordion-card.is-open {
 	border-color: var(--s-primary) !important;
 	box-shadow: 0 10px 28px -8px rgba(37, 99, 235, 0.14);
 }
 
-#ashna-app-shell .ashna-accordion-card > .ashna-accordion-trigger {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-accordion-card > .ashna-accordion-trigger {
 	margin: 0 !important;
 	padding: 20px 24px !important;
 	border-bottom: 1px solid transparent !important;
@@ -1852,16 +1878,16 @@
 	transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
-#ashna-app-shell .ashna-accordion-card > .ashna-accordion-trigger:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-accordion-card > .ashna-accordion-trigger:hover {
 	background-color: var(--s-bg-subtle);
 }
 
-#ashna-app-shell .ashna-accordion-card.is-open > .ashna-accordion-trigger {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-accordion-card.is-open > .ashna-accordion-trigger {
 	border-bottom-color: var(--s-border) !important;
 	background-color: var(--s-bg-subtle);
 }
 
-#ashna-app-shell .ashna-accordion-chevron {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-accordion-chevron {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -1871,23 +1897,23 @@
 	background: var(--s-bg-surface);
 	border: 1px solid var(--s-border-input);
 	color: var(--s-text-muted);
-	transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s ease, border-color 0.2s ease;
+	transition: transform 0.28s cubic-bezier(0.8, 0, 0.2, 1), color 0.2s ease, border-color 0.2s ease;
 	flex-shrink: 0;
 }
 
-#ashna-app-shell .ashna-accordion-card.is-open .ashna-accordion-chevron {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-accordion-card.is-open .ashna-accordion-chevron {
 	transform: rotate(180deg);
 	color: var(--s-primary);
 	border-color: var(--s-primary);
 	background: var(--s-primary-soft);
 }
 
-#ashna-app-shell .ashna-accordion-body {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-accordion-body {
 	padding: 22px 24px 24px 24px;
 }
 
 /* Ambient Glass Orbs Behind Live Preview Card */
-#ashna-app-shell .ashna-prev-glass-orbs {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-glass-orbs {
 	position: absolute;
 	inset: 0;
 	pointer-events: none;
@@ -1897,18 +1923,18 @@
 	overflow: hidden;
 }
 
-#ashna-app-shell .ashna-prev-glass-orbs.is-glass-active {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-glass-orbs.is-glass-active {
 	opacity: 0.92;
 }
 
-#ashna-app-shell .ashna-glass-orb {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-glass-orb {
 	position: absolute;
 	border-radius: 50%;
 	filter: blur(2px);
 	transition: background 0.35s ease;
 }
 
-#ashna-app-shell .ashna-glass-orb.orb-1 {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-glass-orb.orb-1 {
 	width: 150px;
 	height: 150px;
 	background: #3b82f6;
@@ -1917,7 +1943,7 @@
 	box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.45);
 }
 
-#ashna-app-shell .ashna-glass-orb.orb-2 {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-glass-orb.orb-2 {
 	width: 135px;
 	height: 135px;
 	background: #ec4899;
@@ -1926,7 +1952,7 @@
 	box-shadow: inset 0 0 24px rgba(255, 255, 255, 0.45);
 }
 
-#ashna-app-shell .ashna-glass-orb.orb-3 {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-glass-orb.orb-3 {
 	width: 95px;
 	height: 95px;
 	background: linear-gradient(135deg, #10b981, #f59e0b);
@@ -1959,7 +1985,7 @@
 	gap: 4px;
 }
 
-#ashna-app-shell .ashna-prev-step-btn {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-step-btn {
 	padding: 5px 10px;
 	border-radius: 6px;
 	border: 1px solid var(--s-border-input);
@@ -1971,7 +1997,7 @@
 	outline: none !important;
 }
 
-#ashna-app-shell .ashna-prev-step-btn.active {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-step-btn.active {
 	background: var(--s-primary);
 	border-color: var(--s-primary);
 	color: #fff;
@@ -2032,7 +2058,7 @@
 	text-align: left;
 }
 
-#ashna-app-shell .ashna-copy-btn {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-copy-btn {
 	align-self: flex-start;
 	padding: 6px 12px;
 	border-radius: 8px;
@@ -2100,7 +2126,7 @@
 	display: inline-block;
 }
 
-#ashna-app-shell .ashna-btn-save.has-unsaved {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-btn-save.has-unsaved {
 	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.28), 0 6px 16px rgba(37, 99, 235, 0.38);
 }
 
@@ -2192,7 +2218,7 @@
 	color: var(--s-text-muted);
 }
 
-#ashna-app-shell .ashna-jump-tab {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-jump-tab {
 	background: transparent;
 	border: none;
 	padding: 2px 6px;
@@ -2204,7 +2230,7 @@
 	transition: background 0.15s ease;
 }
 
-#ashna-app-shell .ashna-jump-tab:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-jump-tab:hover {
 	background: var(--s-primary-soft);
 }
 
@@ -2396,7 +2422,7 @@
 	flex-wrap: wrap;
 }
 
-#ashna-app-shell .ashna-checklist-jump {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-checklist-jump {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -2412,7 +2438,7 @@
 	transition: all 0.15s ease;
 }
 
-#ashna-app-shell .ashna-checklist-jump:hover {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-checklist-jump:hover {
 	background: var(--s-primary);
 	color: #ffffff;
 	border-color: var(--s-primary);
@@ -2441,7 +2467,7 @@
 	gap: 3px;
 }
 
-#ashna-app-shell .ashna-prev-mode-btn {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-mode-btn {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
@@ -2457,13 +2483,13 @@
 	transition: all 0.15s ease;
 }
 
-#ashna-app-shell .ashna-prev-mode-btn.active {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-mode-btn.active {
 	background: var(--s-primary);
 	color: #ffffff;
 	box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
 }
 
-#ashna-app-shell .ashna-prev-expand-btn {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-expand-btn {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
@@ -2479,8 +2505,8 @@
 	transition: all 0.15s ease;
 }
 
-#ashna-app-shell .ashna-prev-expand-btn:hover,
-#ashna-app-shell .ashna-prev-expand-btn.active {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-expand-btn:hover,
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-expand-btn.active {
 	border-color: var(--s-primary);
 	color: var(--s-primary);
 	background: var(--s-primary-soft);
@@ -2560,11 +2586,11 @@
    fade in/out instead of popping, and the shell slides in with a
    single smooth ease-out curve (no overshoot).
    ========================================================== */
-#ashna-app-shell #ashna-preview-canvas {
-	transition: background 0.4s ease, padding 0.45s cubic-bezier(0.22, 1, 0.36, 1), min-height 0.45s ease !important;
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas {
+	transition: background 0.4s ease, padding 0.45s cubic-bezier(0.8, 0, 0.2, 1), min-height 0.45s ease !important;
 }
 
-#ashna-app-shell .ashna-prev-modal-backdrop {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-modal-backdrop {
 	display: block;
 	position: absolute;
 	inset: 0;
@@ -2578,25 +2604,25 @@
 	transition: opacity 0.4s ease, visibility 0.4s ease;
 }
 
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode {
 	position: relative;
 	min-height: 460px !important;
 	padding: 0 !important;
 	overflow: hidden !important;
 }
 
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode .ashna-prev-site-skeleton {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode .ashna-prev-site-skeleton {
 	opacity: 0.45;
 	visibility: visible;
 }
 
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode .ashna-prev-modal-backdrop {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode .ashna-prev-modal-backdrop {
 	opacity: 1;
 	visibility: visible;
 }
 
 /* Center modal: stays in normal flow, grows with the card */
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-center #ashna-preview-viewport {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-center #ashna-preview-viewport {
 	position: relative;
 	z-index: 2;
 	width: 100% !important;
@@ -2610,8 +2636,8 @@
 }
 
 /* Drawers: the viewport covers the whole stage so the panel runs top to bottom */
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-preview-viewport,
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-preview-viewport {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-preview-viewport,
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-preview-viewport {
 	position: absolute !important;
 	inset: 0 !important;
 	z-index: 2;
@@ -2624,18 +2650,18 @@
 	box-sizing: border-box !important;
 }
 
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-preview-viewport {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-preview-viewport {
 	align-items: flex-end !important;
 	justify-content: stretch !important;
 }
 
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-preview-viewport {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-preview-viewport {
 	align-items: flex-start !important;
 	justify-content: stretch !important;
 }
 
 /* Bottom sheet: the viewport is only the overlay layer; the sheet itself sits at the bottom at content height */
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-preview-viewport {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-preview-viewport {
 	position: absolute !important;
 	inset: 0 !important;
 	z-index: 2;
@@ -2652,8 +2678,8 @@
 	justify-content: flex-end !important;
 }
 
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-live-preview-shell,
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-live-preview-shell {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-live-preview-shell,
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-live-preview-shell {
 	width: 280px !important;
 	max-width: 280px !important;
 	height: 100% !important;
@@ -2661,7 +2687,7 @@
 }
 
 /* Bottom sheet card: content height, all corners rounded, capped at 70% of the stage */
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-live-preview-shell {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-live-preview-shell {
 	position: relative !important;
 	width: 100% !important;
 	max-width: 100% !important;
@@ -2673,7 +2699,7 @@
 	margin: 0 !important;
 }
 
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-live-preview-shell::before {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-live-preview-shell::before {
 	content: '';
 	position: absolute;
 	top: 8px;
@@ -2705,22 +2731,22 @@
 	100% { transform: translate3d(0, 0, 0); }
 }
 
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-center #ashna-live-preview-shell {
-	animation: ashnaSimModalCenter 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-center #ashna-live-preview-shell {
+	animation: ashnaSimModalCenter 0.5s cubic-bezier(0.8, 0, 0.2, 1) both;
 }
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-live-preview-shell {
-	animation: ashnaSimDrawerLeft 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-drawer_left #ashna-live-preview-shell {
+	animation: ashnaSimDrawerLeft 0.5s cubic-bezier(0.8, 0, 0.2, 1) both;
 }
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-live-preview-shell {
-	animation: ashnaSimDrawerRight 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-drawer_right #ashna-live-preview-shell {
+	animation: ashnaSimDrawerRight 0.5s cubic-bezier(0.8, 0, 0.2, 1) both;
 }
-#ashna-app-shell #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-live-preview-shell {
-	animation: ashnaSimBottomSheet 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-preview-canvas.is-modal-mode.sim-bottom_sheet #ashna-live-preview-shell {
+	animation: ashnaSimBottomSheet 0.5s cubic-bezier(0.8, 0, 0.2, 1) both;
 }
 
 /* Stage type changed: page mode fades in; modal/drawer/sheet keep their own entrance (higher specificity) */
-#ashna-app-shell #ashna-live-preview-shell.is-switch-in {
-	animation: ashnaSwitchFadeIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-live-preview-shell.is-switch-in {
+	animation: ashnaSwitchFadeIn 0.36s cubic-bezier(0.8, 0, 0.2, 1) both;
 }
 @keyframes ashnaSwitchFadeIn {
 	0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.985); }
@@ -2932,7 +2958,7 @@
 	justify-content: center;
 	gap: 3px;
 	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-	animation: ashnaMvPopupLoop 2.8s infinite cubic-bezier(0.16, 1, 0.3, 1);
+	animation: ashnaMvPopupLoop 2.8s infinite cubic-bezier(0.8, 0, 0.2, 1);
 }
 
 .ashna-mv-drawer-left {
@@ -2949,7 +2975,7 @@
 	justify-content: center;
 	gap: 3px;
 	box-shadow: 4px 0 14px rgba(0, 0, 0, 0.45);
-	animation: ashnaMvDrawerLeftLoop 2.8s infinite cubic-bezier(0.16, 1, 0.3, 1);
+	animation: ashnaMvDrawerLeftLoop 2.8s infinite cubic-bezier(0.8, 0, 0.2, 1);
 }
 
 .ashna-mv-drawer-right {
@@ -2966,7 +2992,7 @@
 	justify-content: center;
 	gap: 3px;
 	box-shadow: -4px 0 14px rgba(0, 0, 0, 0.45);
-	animation: ashnaMvDrawerRightLoop 2.8s infinite cubic-bezier(0.16, 1, 0.3, 1);
+	animation: ashnaMvDrawerRightLoop 2.8s infinite cubic-bezier(0.8, 0, 0.2, 1);
 }
 
 .ashna-mv-bottom-sheet {
@@ -2983,7 +3009,7 @@
 	justify-content: center;
 	gap: 3px;
 	box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.45);
-	animation: ashnaMvBottomSheetLoop 2.8s infinite cubic-bezier(0.16, 1, 0.3, 1);
+	animation: ashnaMvBottomSheetLoop 2.8s infinite cubic-bezier(0.8, 0, 0.2, 1);
 }
 
 /* Auth Flow & OTP Channel Motion Previews */
@@ -3103,12 +3129,12 @@
 	84% { transform: translate3d(-2px, 0, 0) rotate(0deg); }
 	100% { transform: translate3d(0, 0, 0) rotate(0deg); }
 }
-#ashna-app-shell .ashna-anim-fade_up { animation: ashnaAnimFadeUp 0.54s cubic-bezier(0.22, 1, 0.36, 1) both; }
-#ashna-app-shell .ashna-anim-zoom_spring { animation: ashnaAnimZoomSpring 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
-#ashna-app-shell .ashna-anim-slide_rtl { animation: ashnaAnimSlideRtl 0.52s cubic-bezier(0.22, 1, 0.36, 1) both; }
-#ashna-app-shell .ashna-stagger-run { animation: ashnaStaggerChildIn 0.46s cubic-bezier(0.22, 1, 0.36, 1) both; }
-#ashna-app-shell .ashna-shake-anim { animation: ashnaShakeKeyframes 0.64s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
-#ashna-app-shell .ashna-prev-digit.is-error-digit {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-anim-fade_up { animation: ashnaAnimFadeUp 0.54s cubic-bezier(0.8, 0, 0.2, 1) both; }
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-anim-zoom_spring { animation: ashnaAnimZoomSpring 0.62s cubic-bezier(0.8, 0, 0.2, 1) both; }
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-anim-slide_rtl { animation: ashnaAnimSlideRtl 0.52s cubic-bezier(0.8, 0, 0.2, 1) both; }
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-stagger-run { animation: ashnaStaggerChildIn 0.46s cubic-bezier(0.8, 0, 0.2, 1) both; }
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-shake-anim { animation: ashnaShakeKeyframes 0.64s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-prev-digit.is-error-digit {
 	border-color: #ef4444 !important;
 	color: #ef4444 !important;
 	background-color: rgba(239, 68, 68, 0.14) !important;
@@ -3128,12 +3154,12 @@
 		min-width: 0;
 	}
 
-	#ashna-app-shell .ashna-sidebar {
+	:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sidebar {
 		width: 100%;
 		max-width: 100%;
 	}
 
-	#ashna-app-shell .ashna-main {
+	:is(#ashna-app-shell,#ashna-logs-shell) .ashna-main {
 		width: 100%;
 		max-width: 100%;
 		min-width: 0;
@@ -3150,7 +3176,7 @@
 	.ashna-app-body {
 		grid-template-columns: 1fr;
 	}
-	#ashna-app-shell .ashna-sidebar {
+	:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sidebar {
 		border-left: none;
 		border-bottom: 1px solid var(--s-border-input);
 	}
@@ -3162,7 +3188,7 @@
 		scrollbar-width: thin;
 	}
 
-	#ashna-app-shell .ashna-nav-item {
+	:is(#ashna-app-shell,#ashna-logs-shell) .ashna-nav-item {
 		flex: 0 0 auto;
 		width: auto;
 		white-space: nowrap;
@@ -3198,11 +3224,11 @@
 /* ==========================================
    FAST FAILOVER CARD & GATEWAY HEALTH
    ========================================== */
-#ashna-app-shell .ashna-failover-card {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-failover-card {
 	margin-top: 20px;
 }
 
-#ashna-app-shell .ashna-failover-note {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-failover-note {
 	margin: 16px 0 0;
 	padding: 10px 14px;
 	border-radius: 10px;
@@ -3213,11 +3239,11 @@
 	line-height: 1.9;
 }
 
-#ashna-app-shell .ashna-failover-note strong {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-failover-note strong {
 	color: var(--s-text);
 }
 
-#ashna-app-shell .ashna-failover-health-head {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-failover-health-head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -3226,36 +3252,36 @@
 	margin: 22px 0 10px;
 }
 
-#ashna-app-shell .ashna-failover-health-head .ashna-section-label {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-failover-health-head .ashna-section-label {
 	margin: 0;
 }
 
-#ashna-app-shell .ashna-gw-health-scroll {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-health-scroll {
 	overflow-x: auto;
 	border: 1px solid var(--s-border-input);
 	border-radius: 12px;
 }
 
-#ashna-app-shell .ashna-gw-health-table td {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-health-table td {
 	vertical-align: middle;
 }
 
-#ashna-app-shell .ashna-gw-health-table tr:last-child td {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-health-table tr:last-child td {
 	border-bottom: 0;
 }
 
-#ashna-app-shell .ashna-gw-health-num {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-health-num {
 	white-space: nowrap;
 }
 
-#ashna-app-shell .ashna-gw-health-error small {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-health-error small {
 	display: block;
 	margin-top: 2px;
 	color: var(--s-text-muted);
 	font-size: 11px;
 }
 
-#ashna-app-shell .ashna-failover-foot {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-failover-foot {
 	display: block;
 	margin-top: 10px;
 	color: var(--s-text-muted);
@@ -3271,19 +3297,19 @@
 /* ==========================================
    PARSENA CREDIT
    ========================================== */
-#ashna-app-shell .ashna-credit a {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-credit a {
 	color: inherit;
 	font-weight: 700;
 	text-decoration: none;
 	border-bottom: 1px dashed currentColor;
 }
 
-#ashna-app-shell .ashna-credit a:hover,
-#ashna-app-shell .ashna-credit a:focus {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-credit a:hover,
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-credit a:focus {
 	color: var(--s-primary);
 }
 
-#ashna-app-shell .ashna-page-credit {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-page-credit {
 	margin: 20px 0 4px;
 	text-align: center;
 	color: var(--s-text-muted);
@@ -3301,32 +3327,32 @@
 }
 
 /* Collapsible legacy credentials (e.g. Melipayamak username/password) */
-#ashna-app-shell .ashna-legacy-details {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-legacy-details {
 	margin-top: 14px;
 	border: 1px dashed var(--s-border-input);
 	border-radius: 10px;
 	padding: 10px 14px;
 }
 
-#ashna-app-shell .ashna-legacy-details summary {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-legacy-details summary {
 	cursor: pointer;
 	color: var(--s-text-muted);
 	font-size: 12.5px;
 	font-weight: 700;
 }
 
-#ashna-app-shell .ashna-legacy-details[open] summary {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-legacy-details[open] summary {
 	margin-bottom: 12px;
 }
 
-#ashna-app-shell .ashna-gw-health-state small.ashna-gw-probe {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-health-state small.ashna-gw-probe {
 	display: block;
 	margin-top: 4px;
 	color: var(--s-text-muted);
 	font-size: 11px;
 }
 
-#ashna-app-shell .ashna-gw-health-slot {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-gw-health-slot {
 	white-space: nowrap;
 	color: var(--s-text-secondary);
 }
@@ -3344,31 +3370,31 @@
 	color: var(--s-text-primary);
 }
 
-#ashna-app-shell #ashna-attack-mode-note,
-#ashna-app-shell #ashna-proxy-hint {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-attack-mode-note,
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-proxy-hint {
 	justify-content: space-between;
 	align-items: flex-start;
 	margin-top: 0;
 }
 
-#ashna-app-shell #ashna-proxy-hint {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-proxy-hint {
 	margin-top: 14px;
 }
 
-#ashna-app-shell #ashna-attack-mode-note .ashna-btn-secondary,
-#ashna-app-shell #ashna-proxy-hint .ashna-btn-secondary {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-attack-mode-note .ashna-btn-secondary,
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-proxy-hint .ashna-btn-secondary {
 	flex-shrink: 0;
 	white-space: nowrap;
 }
 
-#ashna-app-shell #ashna-real-ip-card .ashna-modern-table td:first-child {
+:is(#ashna-app-shell,#ashna-logs-shell) #ashna-real-ip-card .ashna-modern-table td:first-child {
 	color: var(--s-text-muted);
 	white-space: nowrap;
 	width: 42%;
 }
 
 /* QC 4 — integrations */
-#ashna-app-shell .ashna-check-list {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-check-list {
 	margin: 14px 0 0;
 	padding: 0;
 	list-style: none;
@@ -3380,12 +3406,12 @@
 	color: var(--s-text-secondary);
 }
 
-#ashna-app-shell .ashna-check-list li {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-check-list li {
 	position: relative;
 	padding-right: 20px;
 }
 
-#ashna-app-shell .ashna-check-list li::before {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-check-list li::before {
 	content: "✓";
 	position: absolute;
 	right: 0;
@@ -3393,34 +3419,34 @@
 	font-weight: 800;
 }
 
-#ashna-app-shell .ashna-integrations-table {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-integrations-table {
 	table-layout: fixed;
 	width: 100%;
 }
 
-#ashna-app-shell .ashna-integrations-table td {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-integrations-table td {
 	font-size: 12.5px;
 	line-height: 1.7;
 	vertical-align: top;
 	overflow-wrap: anywhere;
 }
 
-#ashna-app-shell .ashna-integrations-table td:first-child {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-integrations-table td:first-child {
 	width: 32%;
 }
 
-#ashna-app-shell .ashna-integrations-table code,
-#ashna-app-shell .ashna-check-list code {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-integrations-table code,
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-check-list code {
 	white-space: normal;
 	word-break: break-all;
 }
 
-#ashna-app-shell .ashna-fields-grid.ashna-cols-3 {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-fields-grid.ashna-cols-3 {
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 @media (max-width: 1100px) {
-	#ashna-app-shell .ashna-fields-grid.ashna-cols-3 {
+	:is(#ashna-app-shell,#ashna-logs-shell) .ashna-fields-grid.ashna-cols-3 {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 }
@@ -3432,7 +3458,7 @@
 /* ==========================================================
    SECURITY TAB — shield hero + split bento (QC redesign)
    ========================================================== */
-#ashna-app-shell .ashna-sec-hero {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sec-hero {
 	padding: 26px 28px 24px;
 	border-radius: 18px;
 	background:
@@ -3441,7 +3467,7 @@
 	border: 1px solid rgba(59, 130, 246, 0.22);
 }
 
-#ashna-app-shell.is-dark .ashna-sec-hero {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sec-hero {
 	background:
 		radial-gradient(120% 140% at 100% 0%, rgba(59, 130, 246, 0.16), transparent 58%),
 		var(--s-bg-surface);
@@ -3498,6 +3524,168 @@
 }
 
 /* The four headline limits, as input tiles */
+/* Compact global inline security presets toolbar */
+.ashna-sec-presets-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	padding: 9px 13px;
+	margin: 0 0 14px;
+	border-radius: 13px;
+	border: 1px solid var(--s-border);
+	background: var(--s-bg-surface);
+	box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.ashna-sec-presets-start {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	min-width: 0;
+}
+
+.ashna-sec-presets-label {
+	font-size: 12px;
+	font-weight: 800;
+	color: var(--s-text-muted);
+	white-space: nowrap;
+}
+
+.ashna-sec-presets-group {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.ashna-sec-presets-end {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-inline-start: auto;
+}
+
+.ashna-sec-preset {
+	--preset-accent: #3b82f6;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+	padding: 4px 10px;
+	border-radius: 8px;
+	border: 1px solid var(--s-border-input);
+	background: var(--s-bg-surface);
+	color: var(--s-text);
+	font: inherit;
+	font-size: 12px;
+	line-height: 1.25;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.ashna-sec-preset.is-green { --preset-accent: #16a34a; }
+.ashna-sec-preset.is-blue { --preset-accent: #3b82f6; }
+.ashna-sec-preset.is-red { --preset-accent: #dc2626; }
+
+.ashna-sec-preset:hover {
+	border-color: var(--preset-accent);
+}
+
+.ashna-sec-preset:focus-visible {
+	outline: 2px solid var(--preset-accent);
+	outline-offset: 2px;
+}
+
+.ashna-sec-preset.is-active {
+	border-color: var(--preset-accent);
+	background: color-mix(in srgb, var(--preset-accent) 12%, var(--s-bg-surface));
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--preset-accent) 20%, transparent);
+}
+
+.ashna-sec-preset-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--preset-accent);
+	flex-shrink: 0;
+}
+
+.ashna-sec-preset-title {
+	font-size: 12px;
+	font-weight: 800;
+	color: var(--s-text);
+}
+
+.ashna-sec-preset-badge {
+	font-style: normal;
+	font-size: 10px;
+	font-weight: 700;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--preset-accent) 16%, transparent);
+	color: var(--preset-accent);
+}
+
+.ashna-sec-preset-meta {
+	font-size: 10.5px;
+	font-weight: 600;
+	color: var(--s-text-muted);
+	padding-inline-start: 4px;
+	border-inline-start: 1px solid var(--s-border);
+}
+
+.ashna-sec-presets-state {
+	font-size: 11px;
+	font-weight: 800;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: rgba(59, 130, 246, 0.14);
+	color: #2563eb;
+	white-space: nowrap;
+}
+
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sec-presets-state {
+	background: rgba(59, 130, 246, 0.2);
+	color: #93c5fd;
+}
+
+.ashna-sec-presets-state.is-custom,
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sec-presets-state.is-custom {
+	background: var(--s-bg-surface);
+	border: 1px solid var(--s-border);
+	color: var(--s-text-muted);
+}
+
+.ashna-sec-presets-note {
+	font-size: 11px;
+	font-weight: 700;
+	padding: 3px 9px;
+	border-radius: 999px;
+	background: rgba(245, 158, 11, 0.14);
+	color: #b45309;
+	white-space: nowrap;
+}
+
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sec-presets-note {
+	background: rgba(251, 191, 36, 0.16);
+	color: #fbbf24;
+}
+
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sec-preset.is-green { --preset-accent: #4ade80; }
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sec-preset.is-blue { --preset-accent: #60a5fa; }
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sec-preset.is-red { --preset-accent: #f87171; }
+
+@media (max-width: 782px) {
+	.ashna-sec-presets-end {
+		margin-inline-start: 0;
+	}
+}
+
 .ashna-sec-limit-row {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -3639,7 +3827,7 @@
 	min-width: 0;
 }
 
-#ashna-app-shell .ashna-sec-ip-table {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sec-ip-table {
 	margin-top: 16px;
 }
 
@@ -3668,7 +3856,7 @@
 }
 
 @media (max-width: 782px) {
-	#ashna-app-shell .ashna-topbar {
+	:is(#ashna-app-shell,#ashna-logs-shell) .ashna-topbar {
 		padding: 14px 16px;
 	}
 
@@ -3681,7 +3869,7 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
-	#ashna-app-shell .ashna-sec-hero {
+	:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sec-hero {
 		padding: 20px;
 	}
 }
@@ -3726,7 +3914,7 @@
 	min-width: 0;
 }
 
-#ashna-app-shell .ashna-sso-hero-copy h2 {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sso-hero-copy h2 {
 	margin: 0;
 	font-size: 14px;
 	font-weight: 800;
@@ -3734,7 +3922,7 @@
 	color: var(--s-text);
 }
 
-#ashna-app-shell .ashna-sso-hero-copy p {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sso-hero-copy p {
 	margin: 1px 0 0;
 	font-size: 11.5px;
 	line-height: 1.6;
@@ -3765,7 +3953,7 @@
 	line-height: 1.8;
 }
 
-#ashna-app-shell.is-dark .ashna-sso-hero-note {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sso-hero-note {
 	color: #fcd34d;
 }
 
@@ -3774,7 +3962,7 @@
 }
 
 .ashna-panel.active .ashna-sso-card {
-	animation: ashnaSsoRise 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+	animation: ashnaSsoRise 0.46s cubic-bezier(0.8, 0, 0.2, 1) both;
 }
 
 .ashna-panel.active .ashna-sso-card:nth-of-type(2) {
@@ -3949,7 +4137,7 @@
 	color: #dc2626;
 }
 
-#ashna-app-shell.is-dark .ashna-sso-required {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sso-required {
 	color: #fca5a5;
 }
 
@@ -4039,7 +4227,7 @@
 	color: #b45309;
 }
 
-#ashna-app-shell.is-dark .ashna-sso-hint.is-warn {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sso-hint.is-warn {
 	color: #fbbf24;
 }
 
@@ -4047,16 +4235,16 @@
 	color: #047857;
 }
 
-#ashna-app-shell.is-dark .ashna-sso-hint.is-ok {
+:is(#ashna-app-shell,#ashna-logs-shell).is-dark .ashna-sso-hint.is-ok {
 	color: #34d399;
 }
 
-#ashna-app-shell .ashna-sso-card input.is-invalid {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sso-card input.is-invalid {
 	border-color: #ef4444 !important;
 	box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12) !important;
 }
 
-#ashna-app-shell .ashna-sso-card input.is-valid {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sso-card input.is-valid {
 	border-color: rgba(16, 185, 129, 0.65) !important;
 }
 
@@ -4064,7 +4252,7 @@
 	position: relative;
 }
 
-#ashna-app-shell .ashna-sso-secret input {
+:is(#ashna-app-shell,#ashna-logs-shell) .ashna-sso-secret input {
 	padding-left: 44px !important;
 }
 

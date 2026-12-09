@@ -26,6 +26,7 @@ $card_bg_opacity  = isset( $args['card_bg_opacity'] ) && null !== $args['card_bg
 $backdrop_blur    = isset( $args['backdrop_blur'] ) && null !== $args['backdrop_blur'] ? absint( $args['backdrop_blur'] ) : absint( Ashna_Helper::get_option( 'backdrop_blur', 16 ) );
 $card_shadow      = ! empty( $args['card_shadow'] ) ? $args['card_shadow'] : Ashna_Helper::get_option( 'card_shadow', 'medium' );
 $card_border      = ! empty( $args['card_border_style'] ) ? $args['card_border_style'] : Ashna_Helper::get_option( 'card_border_style', 'subtle' );
+$card_glow_color  = ! empty( $args['card_glow_color'] ) ? $args['card_glow_color'] : Ashna_Helper::get_option( 'card_glow_color', $primary_color );
 $card_padding     = isset( $args['card_padding'] ) && null !== $args['card_padding'] ? absint( $args['card_padding'] ) : absint( Ashna_Helper::get_option( 'card_padding', 32 ) );
 $font_family      = ! empty( $args['font_family'] ) ? $args['font_family'] : Ashna_Helper::get_option( 'font_family', 'vazirmatn' );
 $title_size       = isset( $args['title_font_size'] ) && null !== $args['title_font_size'] ? absint( $args['title_font_size'] ) : absint( Ashna_Helper::get_option( 'title_font_size', 20 ) );
@@ -57,11 +58,16 @@ $captcha_site_key = trim( (string) Ashna_Helper::get_option( 'captcha_site_key',
 $vendor_mode      = ! empty( $args['vendor_mode'] ) && 'only' === $args['vendor_mode'] ? 'only' : '';
 $vendor_signup    = class_exists( 'Ashna_Integration_Dokan' ) && Ashna_Integration_Dokan::vendor_signup_allowed( 'only' === $vendor_mode );
 $effective_cap    = Ashna_Security::effective_captcha_type();
-$math_captcha     = 'math' === $effective_cap ? Ashna_Security::generate_math_captcha() : null;
+$is_local_cap     = in_array( $effective_cap, array( 'math', 'text' ), true );
+$math_captcha     = $is_local_cap ? Ashna_Security::generate_local_captcha() : null;
 
+$allow_intl   = ! empty( Ashna_Helper::get_option( 'allow_international_phones', 0 ) );
+$smart_active = Ashna_Helper::is_smart_routing_active();
 if ( 'phone_only' === $login_mode ) {
 	$input_label       = 'شماره موبایل';
-	$input_placeholder = 'ir_flag' === $input_addon ? 'مثلاً: 9123456789' : 'مثلاً: 09123456789';
+	$input_placeholder = 'ir_flag' === $input_addon
+		? 'مثلاً: 9123456789'
+		: ( $allow_intl ? 'مثلاً: 09123456789 یا +1415...' : 'مثلاً: 09123456789' );
 	$input_type        = 'tel';
 	$input_mode        = 'tel';
 } elseif ( 'email_only' === $login_mode ) {
@@ -71,7 +77,9 @@ if ( 'phone_only' === $login_mode ) {
 	$input_mode        = 'email';
 } else {
 	$input_label       = 'شماره موبایل یا ایمیل';
-	$input_placeholder = 'ir_flag' === $input_addon ? 'شماره موبایل (912...) یا ایمیل' : 'شماره موبایل (0912...) یا ایمیل';
+	$input_placeholder = 'ir_flag' === $input_addon
+		? 'شماره موبایل (912...) یا ایمیل'
+		: ( $allow_intl || $smart_active ? 'شماره موبایل (0912... / +...) یا ایمیل' : 'شماره موبایل (0912...) یا ایمیل' );
 	$input_type        = 'text';
 	$input_mode        = 'text';
 }
@@ -107,54 +115,67 @@ $split_title      = Ashna_Helper::get_option( 'split_title', 'ورود آسان 
 $split_subtitle   = Ashna_Helper::get_option( 'split_subtitle', '' );
 $split_features   = array_filter( array_map( 'trim', explode( "\n", (string) Ashna_Helper::get_option( 'split_features', '' ) ) ) );
 
+$primary_color     = Ashna_Helper::sanitize_hex( $primary_color, '#2563eb' );
+$secondary_color   = Ashna_Helper::sanitize_hex( $secondary_color, '#4f46e5' );
+$card_bg_color     = Ashna_Helper::sanitize_hex( $card_bg_color, '#ffffff' );
+$card_glow_color   = Ashna_Helper::sanitize_hex( $card_glow_color, $primary_color );
+$text_color        = Ashna_Helper::sanitize_hex( $text_color, '#111827' );
+$split_bg_color    = Ashna_Helper::sanitize_hex( $split_bg_color, '#1e3a8a' );
+$input_bg_color    = Ashna_Helper::sanitize_hex( $input_bg_color, '#f8fafc' );
+$input_border_col  = Ashna_Helper::sanitize_hex( $input_border_col, '#d1d5db' );
 $effective_card_bg = $glassmorphism ? Ashna_Helper::hex_to_rgba( $card_bg_color, $card_bg_opacity ) : $card_bg_color;
 
-// Smart Automatic Dark/Light Surface & Image Luminance Detection (v2.7.4)
-$hex_lum_fn = static function ( $hex ) {
-	$clean = ltrim( trim( (string) $hex ), '#' );
-	if ( 3 === strlen( $clean ) ) {
-		$clean = $clean[0] . $clean[0] . $clean[1] . $clean[1] . $clean[2] . $clean[2];
-	}
-	if ( 6 !== strlen( $clean ) ) {
-		return 0.9;
-	}
-	$r = hexdec( substr( $clean, 0, 2 ) );
-	$g = hexdec( substr( $clean, 2, 2 ) );
-	$b = hexdec( substr( $clean, 4, 2 ) );
-	return ( 0.299 * $r + 0.587 * $g + 0.114 * $b ) / 255;
-};
-
-$card_lum        = $hex_lum_fn( $card_bg_color );
-$canvas_bg_style = Ashna_Helper::get_option( 'canvas_bg_style', 'mesh_light' );
-$canvas_bg_col   = Ashna_Helper::get_option( 'canvas_bg_color', '#f1f5f9' );
+// Smart Automatic Dark/Light Surface & Image Luminance Detection (v2.7.5)
+// Only standalone pages render the canvas backdrop behind the form; embedded site forms sit directly on the live page/theme background.
+$is_standalone   = ! empty( $args['standalone'] );
+$card_lum        = Ashna_Helper::color_luminance( $card_bg_color );
+$canvas_bg_style = Ashna_Helper::get_option( 'canvas_bg_style', 'mesh_dark' );
+$canvas_bg_col   = Ashna_Helper::sanitize_hex( Ashna_Helper::get_option( 'canvas_bg_color', '#0f172a' ), '#0f172a' );
 $canvas_bg_img   = trim( (string) Ashna_Helper::get_option( 'canvas_bg_image', '' ) );
 
-if ( 'mesh_dark' === $canvas_bg_style ) {
+if ( ! $is_standalone ) {
+	$canvas_lum = 0.95;
+} elseif ( 'mesh_dark' === $canvas_bg_style ) {
 	$canvas_lum = 0.08;
 } elseif ( 'custom_image' === $canvas_bg_style && ! empty( $canvas_bg_img ) ) {
 	$canvas_lum = 0.25;
 } elseif ( 'solid' === $canvas_bg_style ) {
-	$canvas_lum = $hex_lum_fn( $canvas_bg_col );
+	$canvas_lum = Ashna_Helper::color_luminance( $canvas_bg_col );
 } else {
-	$canvas_lum = ( $hex_lum_fn( $canvas_bg_col ) * 0.65 ) + 0.30;
+	$canvas_lum = ( Ashna_Helper::color_luminance( $canvas_bg_col ) * 0.65 ) + 0.30;
 }
 
-$alpha            = $glassmorphism ? max( 0.15, min( 1.0, $card_bg_opacity / 100 ) ) : 1.0;
-$effective_lum    = $glassmorphism ? ( ( $card_lum * $alpha ) + ( $canvas_lum * ( 1.0 - $alpha ) ) ) : $card_lum;
-$is_dark_surface  = ( $card_lum < 0.48 ) || ( $glassmorphism && $effective_lum < 0.48 );
-$text_lum         = $hex_lum_fn( $text_color );
+$alpha           = $glassmorphism ? max( 0.15, min( 1.0, $card_bg_opacity / 100 ) ) : 1.0;
+$effective_lum   = $glassmorphism ? ( ( $card_lum * $alpha ) + ( $canvas_lum * ( 1.0 - $alpha ) ) ) : $card_lum;
+$is_dark_surface = ( $card_lum < 0.48 ) || ( $glassmorphism && $effective_lum < 0.48 );
+$text_lum        = Ashna_Helper::color_luminance( $text_color );
 
 if ( $is_dark_surface && $text_lum < 0.5 ) {
 	$text_color = '#f8fafc';
-} elseif ( ! $is_dark_surface && $text_lum > 0.85 ) {
+} elseif ( ! $is_dark_surface && $text_lum > 0.72 ) {
 	$text_color = '#111827';
 }
+
+$input_lum = Ashna_Helper::color_luminance( $input_bg_color );
+if ( ! $is_dark_surface && $input_lum < 0.35 && '#1e293b' === strtolower( $input_bg_color ) ) {
+	$input_bg_color = '#f8fafc';
+	if ( '#475569' === strtolower( $input_border_col ) ) {
+		$input_border_col = '#d1d5db';
+	}
+} elseif ( $is_dark_surface && $input_lum > 0.8 ) {
+	$input_bg_color = '#1e293b';
+	if ( '#d1d5db' === strtolower( $input_border_col ) ) {
+		$input_border_col = '#475569';
+	}
+}
+
+$standalone_canvas_img = ( $is_standalone && 'custom_image' === $canvas_bg_style && ! empty( $canvas_bg_img ) ) ? $canvas_bg_img : '';
 
 $btn_bg_css        = ( 'gradient' === $button_bg_mode )
 	? sprintf( 'linear-gradient(135deg, %s, %s)', $primary_color, $secondary_color )
 	: $primary_color;
-$glow_shadow_rgba  = Ashna_Helper::hex_to_rgba( $primary_color, 45 );
-$glow_border_rgba  = Ashna_Helper::hex_to_rgba( $primary_color, 65 );
+$glow_shadow_rgba  = Ashna_Helper::hex_to_rgba( $card_glow_color, 45 );
+$glow_border_rgba  = Ashna_Helper::hex_to_rgba( $card_glow_color, 65 );
 $font_stack_css    = Ashna_Helper::get_font_stack( $font_family );
 
 $inline_vars = sprintf(
@@ -198,13 +219,7 @@ $wrapper_classes = sprintf(
 	$glassmorphism ? ' ashna-glassmorphism' : ''
 );
 ?>
-<div class="<?php echo esc_attr( $wrapper_classes ); ?>" dir="rtl" style="<?php echo esc_attr( $inline_vars ); ?>" data-otp-length="<?php echo esc_attr( (string) $otp_length ); ?>" data-redirect="<?php echo esc_url( $redirect_to ); ?>" data-context="<?php echo esc_attr( $context ); ?>" data-passkey-prompt="<?php echo $enable_passkey && $passkey_prompt ? '1' : '0'; ?>" data-auto-submit="<?php echo $otp_auto_submit ? '1' : '0'; ?>" data-error-shake="<?php echo $error_shake ? '1' : '0'; ?>" data-timer-style="<?php echo esc_attr( $timer_style ); ?>" data-canvas-img="<?php echo esc_url( $canvas_bg_img ); ?>" data-split-img="<?php echo esc_url( $split_image_url ); ?>">
-	<?php if ( $glassmorphism ) : ?>
-		<div class="ashna-frontend-glass-orbs" aria-hidden="true">
-			<span class="ashna-fe-orb is-1"></span>
-			<span class="ashna-fe-orb is-2"></span>
-		</div>
-	<?php endif; ?>
+<div class="<?php echo esc_attr( $wrapper_classes ); ?>" dir="rtl" style="<?php echo esc_attr( $inline_vars ); ?>" data-otp-length="<?php echo esc_attr( (string) $otp_length ); ?>" data-redirect="<?php echo esc_url( $redirect_to ); ?>" data-context="<?php echo esc_attr( $context ); ?>" data-standalone="<?php echo $is_standalone ? '1' : '0'; ?>" data-login-mode="<?php echo esc_attr( $login_mode ); ?>" data-addon-style="<?php echo esc_attr( $input_addon ); ?>" data-smart-routing="<?php echo $smart_active ? '1' : '0'; ?>" data-passkey-prompt="<?php echo $enable_passkey && $passkey_prompt ? '1' : '0'; ?>" data-auto-submit="<?php echo $otp_auto_submit ? '1' : '0'; ?>" data-error-shake="<?php echo $error_shake ? '1' : '0'; ?>" data-timer-style="<?php echo esc_attr( $timer_style ); ?>" data-canvas-img="<?php echo esc_url( $standalone_canvas_img ); ?>" data-split-img="<?php echo esc_url( $split_image_url ); ?>" data-base-input-bg="<?php echo esc_attr( $input_bg_color ); ?>" data-base-input-border="<?php echo esc_attr( $input_border_col ); ?>">
 	<div class="ashna-otp-card">
 		<div class="ashna-otp-header">
 			<?php if ( ! empty( $logo_url ) ) : ?>
@@ -216,7 +231,7 @@ $wrapper_classes = sprintf(
 					<img src="<?php echo esc_url( ASHNA_OTP_URL . 'assets/images/ashna-icon.svg' ); ?>" width="44" height="44" alt="" />
 				</div>
 			<?php endif; ?>
-			<h3 class="ashna-otp-title"><?php echo esc_html( $form_heading ); ?></h3>
+			<h3 class="ashna-otp-title" data-default-title="<?php echo esc_attr( $form_heading ); ?>"><?php echo esc_html( $form_heading ); ?></h3>
 			<p class="ashna-otp-subtitle" data-default-subtitle="<?php echo esc_attr( $subtitle ); ?>">
 				<?php echo esc_html( $subtitle ); ?>
 			</p>
@@ -227,7 +242,7 @@ $wrapper_classes = sprintf(
 		<!-- Step 1: Request OTP -->
 		<form class="ashna-otp-form ashna-step-request" novalidate>
 			<div class="ashna-field-group">
-				<label class="ashna-label"><?php echo esc_html( $input_label ); ?></label>
+				<label class="ashna-label ashna-identifier-label" data-default-label="<?php echo esc_attr( $input_label ); ?>"><?php echo esc_html( $input_label ); ?></label>
 				<div class="ashna-input-wrap">
 					<input
 						type="<?php echo esc_attr( $input_type ); ?>"
@@ -235,6 +250,9 @@ $wrapper_classes = sprintf(
 						name="identifier"
 						class="ashna-input ashna-identifier-input"
 						placeholder="<?php echo esc_attr( $input_placeholder ); ?>"
+						data-default-type="<?php echo esc_attr( $input_type ); ?>"
+						data-default-inputmode="<?php echo esc_attr( $input_mode ); ?>"
+						data-default-placeholder="<?php echo esc_attr( $input_placeholder ); ?>"
 						dir="rtl"
 						autocomplete="username webauthn"
 						required
@@ -253,24 +271,47 @@ $wrapper_classes = sprintf(
 				</div>
 			</div>
 
-			<?php if ( 'math' === $effective_cap && $math_captcha ) : ?>
-				<div class="ashna-field-group ashna-captcha-box is-math is-active">
+			<div class="ashna-smart-route-banner" hidden role="status" aria-live="polite">
+				<span class="ashna-smart-route-icon" aria-hidden="true">
+					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+				</span>
+				<div class="ashna-smart-route-body">
+					<span class="ashna-smart-route-text"></span>
+					<button type="button" class="ashna-btn-link ashna-smart-revert-btn" hidden>بازگشت به شماره موبایل</button>
+				</div>
+			</div>
+
+			<?php if ( $is_local_cap && $math_captcha ) : ?>
+				<?php $has_cap_img = ! empty( $math_captcha['image'] ); ?>
+				<div class="ashna-field-group ashna-captcha-box is-math is-active<?php echo $has_cap_img ? ' is-text' : ''; ?>">
 					<label class="ashna-label ashna-captcha-question"><?php echo esc_html( $math_captcha['question'] ); ?></label>
-					<input type="text" inputmode="numeric" name="captcha_answer" class="ashna-input ashna-captcha-answer" placeholder="پاسخ عدد را وارد کنید..." dir="rtl" required />
+					<div class="ashna-captcha-visual" style="<?php echo $has_cap_img ? '' : 'display:none;'; ?>">
+						<img class="ashna-captcha-img" src="<?php echo $has_cap_img ? esc_attr( $math_captcha['image'] ) : ''; ?>" alt="تصویر کد امنیتی" />
+						<button type="button" class="ashna-captcha-refresh" title="دریافت تصویر جدید" aria-label="دریافت تصویر جدید">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+						</button>
+					</div>
+					<input type="text" inputmode="<?php echo 'text' === $effective_cap ? 'text' : 'numeric'; ?>" name="captcha_answer" class="ashna-input ashna-captcha-answer" placeholder="<?php echo 'text' === $effective_cap ? 'حروف و اعداد تصویر را وارد کنید...' : 'پاسخ عدد را وارد کنید...'; ?>" dir="<?php echo 'text' === $effective_cap ? 'ltr' : 'rtl'; ?>" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" required />
 					<input type="hidden" name="captcha_token" class="ashna-captcha-token" value="<?php echo esc_attr( $math_captcha['token'] ); ?>" />
 				</div>
 			<?php elseif ( 'none' === $effective_cap ) : ?>
 				<!-- Shown only if the site switches to attack mode (captcha for everyone) -->
 				<div class="ashna-field-group ashna-captcha-box is-math" style="display:none;">
 					<label class="ashna-label ashna-captcha-question"></label>
-					<input type="text" inputmode="numeric" name="captcha_answer" class="ashna-input ashna-captcha-answer" placeholder="پاسخ عدد را وارد کنید..." dir="rtl" />
+					<div class="ashna-captcha-visual" style="display:none;">
+						<img class="ashna-captcha-img" src="" alt="تصویر کد امنیتی" />
+						<button type="button" class="ashna-captcha-refresh" title="دریافت تصویر جدید" aria-label="دریافت تصویر جدید">
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+						</button>
+					</div>
+					<input type="text" inputmode="numeric" name="captcha_answer" class="ashna-input ashna-captcha-answer" placeholder="پاسخ عدد را وارد کنید..." dir="rtl" autocomplete="off" />
 					<input type="hidden" name="captcha_token" class="ashna-captcha-token" value="" />
 				</div>
-			<?php elseif ( 'arcaptcha' === $captcha_type && ! empty( $captcha_site_key ) ) : ?>
+			<?php elseif ( 'arcaptcha' === $effective_cap && ! empty( $captcha_site_key ) ) : ?>
 				<div class="ashna-field-group ashna-captcha-box" style="display:flex;justify-content:center;">
 					<div class="arcaptcha" data-site-key="<?php echo esc_attr( $captcha_site_key ); ?>" data-lang="fa"></div>
 				</div>
-			<?php elseif ( 'turnstile' === $captcha_type && ! empty( $captcha_site_key ) ) : ?>
+			<?php elseif ( 'turnstile' === $effective_cap && ! empty( $captcha_site_key ) ) : ?>
 				<div class="ashna-field-group ashna-captcha-box" style="display:flex;justify-content:center;">
 					<div class="cf-turnstile" data-sitekey="<?php echo esc_attr( $captcha_site_key ); ?>"></div>
 				</div>
@@ -345,7 +386,7 @@ $wrapper_classes = sprintf(
 					<span class="ashna-recipient-display" dir="ltr"></span>
 				</div>
 				<button type="button" class="ashna-btn-link ashna-change-identifier">
-					✎ ویرایش
+					ویرایش
 				</button>
 			</div>
 
@@ -401,6 +442,11 @@ $wrapper_classes = sprintf(
 						</div>
 					</div>
 				</div>
+				<?php if ( 'only' === $vendor_mode ) : ?>
+					<div class="ashna-form-notice ashna-form-notice-info ashna-vendor-existing-notice" style="display:none;" role="status">
+						این شماره یا ایمیل قبلاً در سایت ثبت شده است؛ با تایید کد یکبارمصرف وارد حساب فعلی خود می‌شوید (ثبت‌نام فروشگاه فقط برای کاربران جدید است).
+					</div>
+				<?php endif; ?>
 			<?php endif; ?>
 
 			<div class="ashna-field-group">
@@ -411,7 +457,7 @@ $wrapper_classes = sprintf(
 							type="text"
 							inputmode="numeric"
 							pattern="[0-9]*"
-							maxlength="1"
+							maxlength="<?php echo esc_attr( (string) ( 0 === $i ? $otp_length : 1 ) ); ?>"
 							class="ashna-digit-box"
 							data-index="<?php echo esc_attr( (string) $i ); ?>"
 							<?php echo 0 === $i ? 'autocomplete="one-time-code"' : 'autocomplete="off"'; ?>
@@ -419,13 +465,12 @@ $wrapper_classes = sprintf(
 						/>
 					<?php endfor; ?>
 				</div>
+				<div class="ashna-webotp-status" hidden role="status" aria-live="polite">
+					<span class="ashna-webotp-dot" aria-hidden="true"></span>
+					<span class="ashna-webotp-text"></span>
+				</div>
 				<input type="hidden" name="code" class="ashna-otp-hidden-code" value="" />
 			</div>
-
-			<button type="submit" class="ashna-btn ashna-btn-primary ashna-submit-verify">
-				<span class="ashna-btn-text"><?php echo esc_html( $verify_text ); ?></span>
-				<span class="ashna-spinner" style="display:none;"></span>
-			</button>
 
 			<div class="ashna-resend-row">
 				<div class="ashna-timer-wrap">
@@ -450,6 +495,50 @@ $wrapper_classes = sprintf(
 				</div>
 				<button type="button" class="ashna-btn-link ashna-resend-btn" style="display:none;">
 					↻ ارسال مجدد کد تایید
+				</button>
+			</div>
+
+			<button type="submit" class="ashna-btn ashna-btn-primary ashna-submit-verify">
+				<span class="ashna-btn-text"><?php echo esc_html( $verify_text ); ?></span>
+				<span class="ashna-spinner" style="display:none;"></span>
+			</button>
+
+			<div class="ashna-alt-delivery-row" hidden>
+				<span class="ashna-alt-delivery-label">کد پیامکی نرسید؟</span>
+				<div class="ashna-alt-delivery-actions">
+					<button type="button" class="ashna-btn-link ashna-alt-delivery-btn" data-prefer-channel="messenger" hidden>ارسال با پیام‌رسان</button>
+					<button type="button" class="ashna-btn-link ashna-alt-delivery-btn" data-prefer-channel="email" hidden>دریافت با ایمیل</button>
+				</div>
+			</div>
+		</form>
+
+		<?php
+		$ashna_reg_fields    = class_exists( 'Ashna_Reg_Fields' ) ? Ashna_Reg_Fields::get_fields( true ) : array();
+		$ashna_reg_title     = Ashna_Helper::get_option( 'reg_completion_title', 'تکمیل اطلاعات ثبت‌نام' );
+		$ashna_reg_subtitle  = Ashna_Helper::get_option( 'reg_completion_subtitle', 'برای ساخت حساب کاربری خود، مشخصات زیر را وارد کنید.' );
+		$ashna_reg_btn_text  = Ashna_Helper::get_option( 'reg_completion_btn_text', 'تکمیل ثبت‌نام و ورود' );
+		$ashna_reg_can_skip  = class_exists( 'Ashna_Reg_Fields' ) ? ! Ashna_Reg_Fields::has_required_fields() : true;
+		$ashna_reg_id_prefix = wp_unique_id( 'ashna-rf-' ) . '-';
+		?>
+		<!-- Step 3: Post-OTP Custom Registration Fields -->
+		<form class="ashna-otp-form ashna-step-complete-reg" style="display:none;" data-reg-title="<?php echo esc_attr( $ashna_reg_title ); ?>" data-reg-subtitle="<?php echo esc_attr( $ashna_reg_subtitle ); ?>" novalidate>
+			<div class="ashna-reg-fields-grid">
+				<?php foreach ( $ashna_reg_fields as $ashna_rf_item ) : ?>
+					<?php
+					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside Ashna_Reg_Fields::render_frontend_field().
+					echo Ashna_Reg_Fields::render_frontend_field( $ashna_rf_item, $ashna_reg_id_prefix );
+					?>
+				<?php endforeach; ?>
+			</div>
+
+			<button type="submit" class="ashna-btn ashna-btn-primary ashna-submit-complete-reg">
+				<span class="ashna-btn-text"><?php echo esc_html( $ashna_reg_btn_text ); ?></span>
+				<span class="ashna-spinner" style="display:none;"></span>
+			</button>
+
+			<div class="ashna-alt-action ashna-skip-complete-reg-wrap" style="margin-top:12px;<?php echo $ashna_reg_can_skip ? '' : 'display:none;'; ?>">
+				<button type="button" class="ashna-btn-link ashna-skip-complete-reg">
+					تکمیل بعداً و ورود به سایت &larr;
 				</button>
 			</div>
 		</form>
