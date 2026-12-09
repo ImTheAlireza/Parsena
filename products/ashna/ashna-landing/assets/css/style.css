@@ -655,10 +655,9 @@ ul { margin: 0; padding: 0; list-style: none; }
 #ashna-app-shell.ashna-app-shell.is-embed .ashna-sidebar { border-radius: 0; }
 .panel-hint {
   display: flex; width: max-content; margin: 10px auto 0;
-  align-items: center; gap: 6px; color: #64748B;
+  align-items: center; justify-content: center; gap: 6px; color: #64748B;
   font-size: .66rem; line-height: 1.8;
 }
-.panel-hint { justify-content: center; }
 .panel-hint .icon { color: #94A3B8; }
 
 /* --- how the real panel reflows inside the frame ---
