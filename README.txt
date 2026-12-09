@@ -18,3 +18,9 @@ products/ashna-staging/  سورس نسخهٔ بعدی آشنا (بیلد است�
 products/rasadkhaneh/    محصول «رصدخانه» — افزونهٔ وردپرس (v2.0.1)
 
 قاعده: هر چیز مربوط به سایت برند در website/ و هر چیز مربوط به محصول در پوشهٔ خودش.
+
+دانلود سریع (بسته‌های آماده)
+-----------------------------
+ashna-landing-3.2.0.zip   محتوای products/ashna/ashna-landing  → public_html/ashna/
+parsena-website.zip       محتوای website/                     → ریشهٔ parsena.ir
+  ساخت مجدد: ./scripts/build-site-zips.sh
