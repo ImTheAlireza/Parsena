@@ -38,6 +38,7 @@
        includes/admin/views/settings-page.php, so it renders exactly like the product. -->
   <link rel="stylesheet" href="assets/css/admin-panel.css">
   <link rel="stylesheet" href="assets/css/admin-panel-inline.css">
+  <link rel="stylesheet" href="assets/css/snow.css">
 
   <script type="application/ld+json">
   {
@@ -96,6 +97,7 @@
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9L6.7 19.5l1.1-6L3.4 9.3l6-.8L12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
     <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m9 5 3 2 3-2M9 19l3-2 3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-7.5 18-3.2-7.3L3 10.5 21 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m10.3 13.7 4.2-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
   </svg>
 
@@ -124,6 +126,9 @@
         <a href="#faq">سؤالات</a>
       </nav>
       <div class="header-actions">
+        <button type="button" class="btn btn-ghost btn-icon snow-toggle" data-snow-toggle aria-pressed="true" title="بارش برف (روشن/خاموش)" aria-label="بارش برف (روشن/خاموش)">
+          <svg class="icon icon-16"><use href="#i-snow"/></svg>
+        </button>
         <a class="btn btn-ghost header-demo" href="#admin"><svg class="icon icon-16"><use href="#i-grid"/></svg> دیدن پنل</a>
         <a class="btn btn-primary btn-sm buy-link" href="#" data-buy>خرید از راست‌چین</a>
         <button class="nav-toggle" id="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="باز کردن منو">
@@ -547,7 +552,14 @@
         <div class="section-head reveal">
           <span class="kicker">پیشخوان</span>
           <h2>پنل آشنا، همان‌طور که هست.</h2>
-          <p>همین‌جا داخلش اسکرول کن؛ کلید ماه هم حالت تاریکش را روشن می‌کند.</p>
+          <p>همین‌جا داخلش اسکرول کن؛ کلید ماه حالت تاریکش را روشن می‌کند و دکمهٔ برف، زمستانش را.</p>
+          <div class="section-head-actions">
+            <a class="btn btn-primary btn-sm" href="sandbox/" target="_blank" rel="noopener">
+              باز کردن سندباکس پنل
+              <svg class="icon icon-16"><use href="#i-external"/></svg>
+            </a>
+            <span class="section-head-note">همان پنل، تمام‌صفحه و تعاملی؛ بدون نیاز به نصب افزونه</span>
+          </div>
         </div>
       </div>
 
@@ -923,6 +935,9 @@
                   <div class="panel-hint" id="panel-hint">
                     <svg class="icon icon-16"><use href="#i-chevron"/></svg>
                     <span>داخل کادر اسکرول کن</span>
+                    <span class="panel-hint-sep" aria-hidden="true">·</span>
+                    <svg class="icon icon-16"><use href="#i-chevron"/></svg>
+                    <span>دکمهٔ برف در نوار بالا، حالت زمستانی</span>
                   </div>
 
                   <div class="panel-shot">
@@ -1281,6 +1296,7 @@
         <b>محصول</b>
         <a href="#features">امکانات</a>
         <a href="#admin">پیشخوان</a>
+        <a href="sandbox/" target="_blank" rel="noopener">سندباکس پنل</a>
         <a href="#integrations">یکپارچگی‌ها</a>
       </div>
       <div class="footer-col">
@@ -1317,6 +1333,7 @@
     <div class="noscript">برای اجرای دموی ورود به JavaScript نیاز است؛ متن و تصاویر صفحه بدون آن هم کامل نمایش داده می‌شوند.</div>
   </noscript>
 
+  <script src="assets/js/snow-surface.js" defer></script>
   <script src="assets/js/main.js"></script>
 </body>
 </html>
