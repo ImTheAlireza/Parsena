@@ -5,12 +5,15 @@ website/                 سایت کلی پارسنا (parsena.ir) — لندی�
   index.html  css/  js/  assets/  .htaccess  serve.py  tests/
   ➜ محتوای همین پوشه روی ریشهٔ دامنه parsena.ir آپلود می‌شود.
 
-products/ashna/          محصول «آشنا» — افزونهٔ ورود و ثبت‌نام وردپرس (v3.1.4)
-  ashna.php …            سورس افزونه
+products/ashna/          محصول «آشنا» — افزونهٔ ورود و ثبت‌نام وردپرس (v3.2.0 منتشرشده)
+  ashna.php …            فایل‌های افزونه (بیلد ۳.۲.۰)
   ashna-landing/         لندینگ محصول → parsena.ir/ashna/
   product-images/        کاور، گالری، اینفوگرافیک، آیکون
   rightchin/             متن صفحهٔ محصول راست‌چین
+  archive-v3.1.4-src/    سورس ماژولار نسخهٔ ۳.۱.۴ (فقط آرشیو)
   scripts/ tools/ tests/
+
+products/ashna-staging/  سورس نسخهٔ بعدی آشنا (بیلد استیجینگ ۳.۲.۰+)
 
 products/rasadkhaneh/    محصول «رصدخانه» — افزونهٔ وردپرس (v2.0.1)
 
