@@ -614,19 +614,19 @@ ul { margin: 0; padding: 0; list-style: none; }
 .wpbody { display: block; }
 .wpcontent { background: #f0f0f1; padding: 12px 14px 16px; min-width: 0; }
 
-/* The plugin's dialogs (gateway config, SSO guide…) are position:fixed, as they
-   are inside wp-admin. Paint containment makes the frame their containing block,
-   so they open inside the preview window instead of over the landing page —
-   the same thing a browser viewport does for the real panel. */
-.panel-frame {
-  contain: paint;
-}
-
 /* The scrollable window onto the real panel.
    The frame is a container, so the panel can respond to the space it actually
    has (not to the viewport): 4 columns when there is room, 3 on laptops,
    2 and a stacked sidebar on tablets, 1 on phones. */
 .panel-frame { position: relative; container-type: inline-size; container-name: panel; }
+.panel-frame { display: none; }
+.panel-shot { display: block; }
+/* The live panel needs ~990px of room before it looks like the product.
+   Below that we show a sharp still of the same tab instead of a squeezed grid. */
+@media (min-width: 1100px) {
+  .panel-frame { display: block; }
+  .panel-shot { display: none; }
+}
 .panel-frame::after {
   content: ""; position: absolute; inset: auto 0 0 0; height: 54px; pointer-events: none;
   background: linear-gradient(to top, #f1f5f9, rgba(241, 245, 249, 0));
@@ -654,38 +654,40 @@ ul { margin: 0; padding: 0; list-style: none; }
 }
 #ashna-app-shell.ashna-app-shell.is-embed .ashna-sidebar { border-radius: 0; }
 .panel-hint {
-  display: flex; width: max-content; margin: 10px auto 0;
-  align-items: center; justify-content: center; gap: 6px; color: #64748B;
+  display: none; width: max-content; margin: 10px auto 0;
+  align-items: center; gap: 6px; color: #64748B;
   font-size: .66rem; line-height: 1.8;
 }
+@media (min-width: 1100px) { .panel-hint { display: flex; } }
 .panel-hint .icon { color: #94A3B8; }
+.panel-shot img { display: block; width: 100%; height: auto; border-radius: 3px; background: #f1f5f9; }
+.panel-shot-zoom {
+  display: inline-flex; align-items: center; gap: 5px; margin-top: 9px;
+  color: #64748B; font-size: .66rem; line-height: 1.8;
+}
+.panel-shot-zoom:hover { color: var(--blue); }
 
 /* --- how the real panel reflows inside the frame ---
-   The plugin's own stylesheets reflow on viewport media queries. Inside this
-   frame the viewport is not what the panel actually has, so the same
-   breakpoints are re-applied here against the frame's own width: the layout
-   steps down exactly when its cards would squeeze. */
+   These queries watch the frame's own width, not the browser's, so the panel
+   steps down exactly when its cards would otherwise squeeze. */
+@container panel (max-width: 1499px) {
+  /* the plugin draws four cards across on its own 1520px canvas; below that
+     they pair up rather than squeezing the text into ribbons */
+  #ashna-app-shell .ashna-quick-setup-grid,
+  #ashna-app-shell .ashna-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @container panel (max-width: 1199px) {
-  #ashna-app-shell .ashna-col-8,
-  #ashna-app-shell .ashna-col-7,
-  #ashna-app-shell .ashna-col-6,
-  #ashna-app-shell .ashna-col-5,
-  #ashna-app-shell .ashna-col-4 { grid-column: span 12; }
-  #ashna-app-shell .ashna-bento-row,
-  #ashna-app-shell .ashna-studio-layout { grid-template-columns: minmax(0, 1fr); }
   #ashna-app-shell .ashna-app-body { grid-template-columns: 216px minmax(0, 1fr); }
   #ashna-app-shell .ashna-sidebar { padding: 14px 10px; }
   #ashna-app-shell .ashna-sidebar-group-title { padding-inline: 10px; font-size: .6rem; }
   #ashna-app-shell .ashna-nav-item { padding-inline: 10px; font-size: .74rem; gap: 8px; }
   #ashna-app-shell .ashna-main { padding: 18px 16px; }
+  #ashna-app-shell .ashna-col-4,
+  #ashna-app-shell .ashna-col-5,
+  #ashna-app-shell .ashna-col-6,
+  #ashna-app-shell .ashna-col-7,
+  #ashna-app-shell .ashna-col-8 { grid-column: span 12; }
   #ashna-app-shell .ashna-modern-table { display: block; width: 100%; overflow-x: auto; }
-}
-@container panel (max-width: 1024px) {
-  #ashna-app-shell .ashna-quick-setup-grid,
-  #ashna-app-shell .ashna-kpi-grid,
-  #ashna-app-shell .ashna-cols-4,
-  #ashna-app-shell .ashna-cols-3,
-  #ashna-app-shell .ashna-cols-2 { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Features ---------- *//* ---------- Features ---------- */
@@ -855,8 +857,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   .nav.is-open a { padding: 12px 10px; font-size: .95rem; border-radius: 8px; }
   .hero-rings { top: 200px; opacity: .5; }
   .proof-bar { grid-template-columns: repeat(3, 1fr); gap: 16px 0; }
-  .proof-item:nth-child(3n) { border-left: 0; }
-  .proof-item:nth-child(3n+1) { border-left: 0; }
+  .proof-item:nth-child(4) { border-left: 0; }
   .pain-grid { grid-template-columns: 1fr 1fr; }
   .pain-card:last-child { grid-column: 1 / -1; }
   .pillar-grid { grid-template-columns: 1fr; }
@@ -888,7 +889,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   .hero-title { font-size: 2.1rem; letter-spacing: -.6px; }
   .proof-bar { grid-template-columns: 1fr 1fr; padding: 20px 0 14px; }
   .proof-item { padding: 0 10px; border-left: 0; }
-  .proof-item:nth-child(even) { border-left: 1px solid rgba(255, 255, 255, .07); }
+  .proof-item:nth-child(odd) { border-left: 1px solid rgba(255, 255, 255, .07); }
   .proof-source { padding-inline: 4px; }
   .pain-grid { grid-template-columns: 1fr; }
   .pain-card:last-child { grid-column: auto; }

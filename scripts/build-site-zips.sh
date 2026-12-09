@@ -9,14 +9,14 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-(cd "$ROOT/products/ashna/ashna-landing" && zip -qr "$TMP/ashna-landing-3.2.0.zip" .)
+(cd "$ROOT/products/ashna/ashna-landing" && zip -qr "$TMP/ashna-landing.zip" .)
 (cd "$ROOT/website" && zip -qr "$TMP/parsena-website.zip" .)
 
-mv -f "$TMP/ashna-landing-3.2.0.zip" "$ROOT/ashna-landing-3.2.0.zip"
+mv -f "$TMP/ashna-landing.zip" "$ROOT/ashna-landing.zip"
 mv -f "$TMP/parsena-website.zip" "$ROOT/parsena-website.zip"
 
 cd "$ROOT"
-for z in ashna-landing-3.2.0.zip parsena-website.zip; do
+for z in ashna-landing.zip parsena-website.zip; do
   unzip -tq "$z" >/dev/null
   printf '%-26s %8s bytes  %3s files  sha1 %s\n' "$z" \
     "$(stat -c%s "$z")" "$(unzip -Z1 "$z" | wc -l)" "$(sha1sum "$z" | cut -d' ' -f1)"

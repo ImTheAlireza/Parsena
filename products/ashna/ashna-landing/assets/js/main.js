@@ -549,8 +549,15 @@
   /* ---------------- Admin panel (the real dashboard, in a scroll window) ----------------
      The panel keeps its own type scale and reflows with container queries in
      style.css; this script only wires the controls inside it. */
-  /* The dark-mode toggle inside the panel is the plugin's own (#ashna-theme-toggle,
-     wired by assets/js/ashna-admin.js), so nothing is re-implemented here. */
+  var panelShell = $("#ashna-app-shell");
+  var themeToggle = $("#ashna-theme-toggle");
+  if (panelShell && themeToggle) {
+    themeToggle.addEventListener("click", function () {
+      var isDark = panelShell.classList.toggle("is-dark");
+      themeToggle.setAttribute("aria-pressed", isDark ? "true" : "false");
+      themeToggle.setAttribute("title", isDark ? "برگشت به حالت روشن" : "تغییر حالت روشن / تاریک (Dark Mode)");
+    });
+  }
 
   var copyShortcode = $("#ashna-copy-shortcode");
   if (copyShortcode) {
@@ -579,7 +586,7 @@
   var CIRC = 2 * Math.PI * 52;
   var scoreMessages = {
     0: "یکی از این‌ها را تیک بزن تا ببینیم آشنا کجای کارت می‌آید.",
-    1: "یک نیاز، یک بخش از کار آشنا. بقیه‌اش هم در نسخهٔ ۳.۲.۰ فعال است.",
+    1: "یک نیاز، یک بخش از کار آشنا. بقیه‌اش هم در نسخهٔ ۳.۱.۴ فعال است.",
     2: "آشنا همین دو تا را با هم حل می‌کند؛ تب پیشخوانش پایین‌تر است.",
     3: "نیمی از مسیر طی شده. زنجیرهٔ پشتیبان، فایروال و یکپارچگی‌ها برای همین سه موردند.",
     4: "چهار مورد از پنج مورد با آشنا حل می‌شود؛ فقط پیش‌نیازهای PHP و ionCube را چک کن.",

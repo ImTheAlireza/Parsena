@@ -21,7 +21,7 @@ products/rasadkhaneh/    محصول «رصدخانه» — افزونهٔ ورد
 
 دانلود سریع (بسته‌های آماده)
 -----------------------------
-ashna-landing-3.2.0.zip   محتوای products/ashna/ashna-landing  → public_html/ashna/
+ashna-landing.zip         محتوای products/ashna/ashna-landing  → public_html/ashna/
 parsena-website.zip       محتوای website/                     → ریشهٔ parsena.ir
   ساخت مجدد: ./scripts/build-site-zips.sh
 
