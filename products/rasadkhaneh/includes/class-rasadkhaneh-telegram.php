@@ -48,12 +48,15 @@ class Rasadkhaneh_Telegram {
 		add_action( self::CRON_HOOK, array( $this, 'handle_cron_tick' ) );
 		add_action( 'init', array( $this, 'ensure_cron_scheduled' ) );
 
-		// 4. Admin AJAX endpoints (Sync/Test Token, Manual Report & Manual Order Dispatch)
+		// 4. Admin AJAX endpoints (Sync/Test Token, Bale, Eitaa, Rubika, Manual Report & Manual Order Dispatch)
 		add_action( 'wp_ajax_rasadkhaneh_tg_sync_test', array( $this, 'ajax_sync_and_test' ) );
+		add_action( 'wp_ajax_rasadkhaneh_bale_sync_test', array( $this, 'ajax_bale_sync_and_test' ) );
+		add_action( 'wp_ajax_rasadkhaneh_messenger_test', array( $this, 'ajax_messenger_test' ) );
+		add_action( 'wp_ajax_rasadkhaneh_rubika_detect_chat', array( $this, 'ajax_rubika_detect_chat' ) );
 		add_action( 'wp_ajax_rasadkhaneh_tg_send_report_now', array( $this, 'ajax_send_report_now' ) );
 		add_action( 'wp_ajax_rasadkhaneh_tg_send_order', array( $this, 'ajax_send_order_now' ) );
 
-		// 5. Public HMAC-authenticated Webhook for Inline Keyboard button callbacks from Central Bot
+		// 5. Public HMAC-authenticated Webhook for Inline Keyboard button callbacks from Central Bot (Telegram & Bale)
 		add_action( 'wp_ajax_nopriv_rasadkhaneh_tg_callback', array( $this, 'ajax_handle_bot_callback' ) );
 		add_action( 'wp_ajax_rasadkhaneh_tg_callback', array( $this, 'ajax_handle_bot_callback' ) );
 	}
@@ -68,6 +71,18 @@ class Rasadkhaneh_Telegram {
 			'tg_topic_orders'        => '',
 			'tg_topic_stock'         => '',
 			'tg_topic_reports'       => '',
+			'bale_enabled'           => 0,
+			'bale_group_token'       => '',
+			'bale_group_title'       => '',
+			'bale_connected_at'      => '',
+			'eitaa_enabled'          => 0,
+			'eitaa_token'            => '',
+			'eitaa_chat_id'          => '',
+			'eitaa_connected_at'     => '',
+			'rubika_enabled'         => 0,
+			'rubika_token'           => '',
+			'rubika_chat_id'         => '',
+			'rubika_connected_at'    => '',
 			'tg_notify_orders'       => 1,
 			'tg_order_statuses'      => array( 'processing', 'onhold' ),
 			'tg_order_show_items'    => 1,
@@ -109,11 +124,11 @@ class Rasadkhaneh_Telegram {
 	}
 
 	/**
-	 * Decode non-sensitive metadata from an SBT1.<payload>.<sig> group token if present.
+	 * Decode non-sensitive metadata from an SBT1.<payload>.<sig> (Telegram) or SBB1.<payload>.<sig> (Bale) group token.
 	 */
 	public static function inspect_group_token( $token ) {
 		$token = trim( (string) $token );
-		if ( 0 !== strpos( $token, 'SBT1.' ) ) {
+		if ( 0 !== strpos( $token, 'SBT1.' ) && 0 !== strpos( $token, 'SBB1.' ) ) {
 			return null;
 		}
 		$parts = explode( '.', $token );
@@ -207,20 +222,25 @@ class Rasadkhaneh_Telegram {
 	}
 
 	/**
-	 * Dispatch a payload to the unified Rasadkhaneh Telegram Hub.
+	 * Dispatch a payload to the unified Rasadkhaneh Messenger Hub (Telegram SBT1.* or Bale SBB1.*).
 	 *
-	 * @param array $payload  Message/Sync payload.
+	 * @param array $payload  Message/Sync payload. Can specify 'group_token' & 'platform_label'.
 	 * @param array $settings Optional preloaded settings.
-	 * @param bool  $blocking Whether to wait for Hub response (true for sync/manual test, false/fast for hooks).
+	 * @param bool  $blocking Whether to wait for Hub response.
 	 * @return array|WP_Error
 	 */
 	public function send_to_hub( array $payload, $settings = null, $blocking = false ) {
 		if ( null === $settings ) {
 			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		}
-		$token = trim( (string) ( $settings['tg_group_token'] ?? '' ) );
+		$plat_label = isset( $payload['platform_label'] ) ? (string) $payload['platform_label'] : 'تلگرام';
+		$token      = isset( $payload['group_token'] )
+			? trim( (string) $payload['group_token'] )
+			: trim( (string) ( $settings['tg_group_token'] ?? '' ) );
+		unset( $payload['platform_label'] );
+
 		if ( '' === $token ) {
-			return new WP_Error( 'missing_token', __( 'توکن اتصال گروه تلگرام وارد نشده است.', 'rasadkhaneh' ) );
+			return new WP_Error( 'missing_token', sprintf( __( 'توکن اتصال گروه %s وارد نشده است.', 'rasadkhaneh' ), $plat_label ) );
 		}
 
 		$hub_url = $this->get_effective_hub_url( $settings );
@@ -272,11 +292,232 @@ class Rasadkhaneh_Telegram {
 		if ( $code < 200 || $code >= 300 || ! is_array( $json ) || empty( $json['ok'] ) ) {
 			$err_msg = ( is_array( $json ) && ! empty( $json['error'] ) )
 				? (string) $json['error']
-				: sprintf( __( 'خطا از سمت سرور ربات تلگرام (کد %d).', 'rasadkhaneh' ), $code );
+				: sprintf( __( 'خطا از سمت سرور ربات %1$s (کد %2$d).', 'rasadkhaneh' ), $plat_label, $code );
 			return new WP_Error( 'hub_error', $err_msg );
 		}
 
 		return $json;
+	}
+
+	/**
+	 * Send a message directly to Eitaa via Eitaayar Bot API.
+	 */
+	public function send_to_eitaa( $text, $settings = null, $blocking = false ) {
+		if ( null === $settings ) {
+			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		}
+		$token   = trim( (string) ( $settings['eitaa_token'] ?? '' ) );
+		$chat_id = ltrim( trim( (string) ( $settings['eitaa_chat_id'] ?? '' ) ), '@' );
+		if ( '' === $token || '' === $chat_id ) {
+			return new WP_Error( 'missing_eitaa', __( 'توکن ایتایار یا شناسه کانال/گروه ایتا وارد نشده است.', 'rasadkhaneh' ) );
+		}
+
+		$endpoint = 'https://eitaayar.ir/api/' . rawurlencode( $token ) . '/sendMessage';
+		$response = wp_remote_post(
+			$endpoint,
+			array(
+				'timeout'   => $blocking ? 15 : 5,
+				'blocking'  => $blocking,
+				'body'      => array(
+					'chat_id' => $chat_id,
+					'text'    => (string) $text,
+				),
+				'sslverify' => true,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if ( ! $blocking ) {
+			return array( 'ok' => true );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$raw  = (string) wp_remote_retrieve_body( $response );
+		$json = json_decode( $raw, true );
+		if ( $code < 200 || $code >= 300 || ! is_array( $json ) || empty( $json['ok'] ) ) {
+			$err = is_array( $json ) && ! empty( $json['description'] )
+				? (string) $json['description']
+				: ( is_array( $json ) && ! empty( $json['message'] ) ? (string) $json['message'] : sprintf( __( 'خطا در ارسال به ایتا (کد %d). توکن و شناسه مقصد را بررسی کنید.', 'rasadkhaneh' ), $code ) );
+			return new WP_Error( 'eitaa_error', $err );
+		}
+
+		return $json;
+	}
+
+	/**
+	 * Send a message directly to Rubika via Bot API v3.
+	 */
+	public function send_to_rubika( $text, $settings = null, $blocking = false ) {
+		if ( null === $settings ) {
+			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		}
+		$token   = trim( (string) ( $settings['rubika_token'] ?? '' ) );
+		$chat_id = trim( (string) ( $settings['rubika_chat_id'] ?? '' ) );
+		if ( '' === $token || '' === $chat_id ) {
+			return new WP_Error( 'missing_rubika', __( 'توکن ربات یا شناسه چت روبیکا وارد نشده است.', 'rasadkhaneh' ) );
+		}
+
+		$endpoint = 'https://botapi.rubika.ir/v3/' . rawurlencode( $token ) . '/sendMessage';
+		$response = wp_remote_post(
+			$endpoint,
+			array(
+				'timeout'   => $blocking ? 15 : 5,
+				'blocking'  => $blocking,
+				'headers'   => array(
+					'Content-Type' => 'application/json; charset=utf-8',
+					'Accept'       => 'application/json',
+				),
+				'body'      => wp_json_encode(
+					array(
+						'chat_id' => $chat_id,
+						'text'    => (string) $text,
+					)
+				),
+				'sslverify' => true,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if ( ! $blocking ) {
+			return array( 'ok' => true );
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$raw  = (string) wp_remote_retrieve_body( $response );
+		$json = json_decode( $raw, true );
+		$is_ok = is_array( $json ) && (
+			( isset( $json['status'] ) && 'OK' === strtoupper( (string) $json['status'] ) )
+			|| ( isset( $json['status_code'] ) && 200 === (int) $json['status_code'] )
+		);
+		if ( $code < 200 || $code >= 300 || ! $is_ok ) {
+			$err = is_array( $json ) && ! empty( $json['message'] )
+				? (string) $json['message']
+				: sprintf( __( 'خطا در ارسال به روبیکا (کد %d). توکن ربات و شناسه چت را بررسی کنید.', 'rasadkhaneh' ), $code );
+			return new WP_Error( 'rubika_error', $err );
+		}
+
+		return $json;
+	}
+
+	public function get_channel_labels() {
+		return array(
+			'telegram' => 'تلگرام',
+			'bale'     => 'بله',
+			'eitaa'    => 'ایتا',
+			'rubika'   => 'روبیکا',
+		);
+	}
+
+	/**
+	 * Determine which messengers are currently enabled & configured.
+	 */
+	public function get_active_channels( $settings = null, $target = 'all' ) {
+		if ( null === $settings ) {
+			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		}
+		$candidates = array(
+			'telegram' => ! empty( $settings['tg_enabled'] ) && '' !== trim( (string) ( $settings['tg_group_token'] ?? '' ) ),
+			'bale'     => ! empty( $settings['bale_enabled'] ) && '' !== trim( (string) ( $settings['bale_group_token'] ?? '' ) ),
+			'eitaa'    => ! empty( $settings['eitaa_enabled'] ) && '' !== trim( (string) ( $settings['eitaa_token'] ?? '' ) ) && '' !== trim( (string) ( $settings['eitaa_chat_id'] ?? '' ) ),
+			'rubika'   => ! empty( $settings['rubika_enabled'] ) && '' !== trim( (string) ( $settings['rubika_token'] ?? '' ) ) && '' !== trim( (string) ( $settings['rubika_chat_id'] ?? '' ) ),
+		);
+		$active = array();
+		foreach ( $candidates as $ch => $on ) {
+			if ( 'all' !== $target && $ch !== $target ) {
+				continue;
+			}
+			if ( $on ) {
+				$active[] = $ch;
+			}
+		}
+		return $active;
+	}
+
+	public function html_to_plain_messenger_text( $html ) {
+		$txt = preg_replace_callback(
+			'#<a\s+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>#is',
+			static function ( $m ) {
+				$lbl = trim( wp_strip_all_tags( html_entity_decode( $m[2], ENT_QUOTES, 'UTF-8' ) ) );
+				$url = html_entity_decode( $m[1], ENT_QUOTES, 'UTF-8' );
+				return '' !== $lbl ? ( $lbl . "\n🔗 " . $url ) : $url;
+			},
+			(string) $html
+		);
+		return trim( html_entity_decode( wp_strip_all_tags( (string) $txt ), ENT_QUOTES, 'UTF-8' ) );
+	}
+
+	/**
+	 * Dispatch an event payload to all active messengers (or one specific channel).
+	 */
+	public function dispatch_to_channels( array $opts, $settings = null, $blocking = false, $target_channel = 'all' ) {
+		if ( null === $settings ) {
+			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		}
+		$channels = $this->get_active_channels( $settings, $target_channel );
+		if ( empty( $channels ) ) {
+			$msg = 'all' === $target_channel
+				? __( 'هیچ پیام‌رسانی فعال و متصل نشده است.', 'rasadkhaneh' )
+				: __( 'پیام‌رسان انتخاب‌شده فعال یا پیکربندی نشده است.', 'rasadkhaneh' );
+			return new WP_Error( 'no_active_channel', $msg );
+		}
+
+		$html       = (string) ( $opts['html'] ?? '' );
+		$plain_text = isset( $opts['text'] ) && '' !== (string) $opts['text']
+			? (string) $opts['text']
+			: $this->html_to_plain_messenger_text( $html );
+		$buttons    = isset( $opts['buttons'] ) && is_array( $opts['buttons'] ) ? $opts['buttons'] : array();
+		$topic_id   = ! empty( $opts['topic_id'] ) ? absint( $opts['topic_id'] ) : null;
+		$type       = (string) ( $opts['type'] ?? 'message' );
+		$labels     = $this->get_channel_labels();
+
+		$sent_channels = array();
+		$errors        = array();
+
+		foreach ( $channels as $ch ) {
+			if ( 'telegram' === $ch || 'bale' === $ch ) {
+				$payload = array(
+					'action'         => 'send',
+					'type'           => $type,
+					'text'           => $html,
+					'group_token'    => 'bale' === $ch ? trim( (string) $settings['bale_group_token'] ) : trim( (string) $settings['tg_group_token'] ),
+					'platform_label' => $labels[ $ch ],
+					'buttons'        => $buttons,
+				);
+				if ( 'telegram' === $ch && $topic_id ) {
+					$payload['topic_id'] = $topic_id;
+				}
+				if ( ! empty( $opts['period'] ) ) {
+					$payload['period'] = $opts['period'];
+				}
+				$res = $this->send_to_hub( $payload, $settings, $blocking );
+			} elseif ( 'eitaa' === $ch ) {
+				$res = $this->send_to_eitaa( $plain_text, $settings, $blocking );
+			} elseif ( 'rubika' === $ch ) {
+				$res = $this->send_to_rubika( $plain_text, $settings, $blocking );
+			} else {
+				continue;
+			}
+
+			if ( is_wp_error( $res ) ) {
+				$errors[ $ch ] = $labels[ $ch ] . ': ' . $res->get_error_message();
+			} else {
+				$sent_channels[] = $ch;
+			}
+		}
+
+		if ( empty( $sent_channels ) && ! empty( $errors ) ) {
+			return new WP_Error( 'dispatch_failed', implode( ' | ', $errors ) );
+		}
+
+		return array(
+			'ok'            => true,
+			'sent_channels' => $sent_channels,
+			'errors'        => $errors,
+		);
 	}
 
 	/* ==================== 1 & 2. Order Alerts + Inline Keyboard ==================== */
@@ -301,7 +542,7 @@ class Rasadkhaneh_Telegram {
 
 	public function maybe_dispatch_order_alert( $order, $new_status, $old_status = '' ) {
 		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
-		if ( empty( $settings['tg_enabled'] ) || empty( $settings['tg_notify_orders'] ) || '' === trim( (string) $settings['tg_group_token'] ) ) {
+		if ( empty( $settings['tg_notify_orders'] ) || empty( $this->get_active_channels( $settings ) ) ) {
 			return false;
 		}
 
@@ -324,15 +565,16 @@ class Rasadkhaneh_Telegram {
 		$order->update_meta_data( '_rasadkhaneh_tg_last_status', $norm_new );
 		$order->save();
 
-		$text    = $this->build_order_telegram_html( $order, $norm_new, $settings );
+		$html    = $this->build_order_telegram_html( $order, $norm_new, $settings );
+		$plain   = $this->build_order_plain_text( $order, $norm_new, $settings );
 		$buttons = ! empty( $settings['tg_inline_buttons'] ) ? $this->build_order_inline_buttons( $order, $norm_new ) : array();
 		$topic   = absint( $settings['tg_topic_orders'] ?? 0 );
 
-		$res = $this->send_to_hub(
+		$res = $this->dispatch_to_channels(
 			array(
-				'action'   => 'send',
 				'type'     => 'order',
-				'text'     => $text,
+				'html'     => $html,
+				'text'     => $plain,
 				'topic_id' => $topic > 0 ? $topic : null,
 				'buttons'  => $buttons,
 			),
@@ -343,7 +585,10 @@ class Rasadkhaneh_Telegram {
 		return ! is_wp_error( $res );
 	}
 
-	public function build_order_telegram_html( $order, $norm_status = null, $settings = null ) {
+	/**
+	 * Extract normalized order fields once for both HTML (Telegram/Bale) and plain-text (Eitaa/Rubika) formatters.
+	 */
+	private function extract_order_message_data( $order, $norm_status = null, $settings = null ) {
 		if ( null === $settings ) {
 			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		}
@@ -351,15 +596,8 @@ class Rasadkhaneh_Telegram {
 			$norm_status = $this->normalize_status( $order->get_status() );
 		}
 
-		$status_lbl = $this->status_label( $norm_status );
-		$order_code = (string) $order->get_order_number();
 		$created_dt = $order->get_date_created();
 		$order_ts   = $created_dt ? $created_dt->getTimestamp() : time();
-
-		$cust_name  = trim( $order->get_formatted_shipping_full_name() ) ?: ( trim( $order->get_formatted_billing_full_name() ) ?: 'مهمان' );
-		$phone      = trim( (string) $order->get_billing_phone() );
-		$pay_title  = $order->get_payment_method_title() ?: '—';
-		$ship_title = $order->get_shipping_method() ?: '';
 
 		$s_country = $order->get_shipping_country() ?: $order->get_billing_country();
 		$s_state   = $order->get_shipping_state() ?: $order->get_billing_state();
@@ -376,28 +614,15 @@ class Rasadkhaneh_Telegram {
 		$postcode = $order->get_shipping_postcode() ?: $order->get_billing_postcode();
 		$full_loc = implode( '، ', array_filter( array( $state_lbl, $city, $addr1, $addr2 ) ) );
 
-		$sep     = '--------------------------';
-		$lines   = array();
-		$lines[] = '🛍️ <b>سفارش جدید با کد ' . $this->tg_esc( $order_code ) . '</b>';
-		$lines[] = '📅 ' . $this->tg_esc( $this->format_jalali_ymd_hm( $order_ts ) );
-		$lines[] = '📦 وضعیت سفارش: ' . $this->tg_esc( $status_lbl );
-
+		$items_data = array();
+		$total_qty  = 0;
 		if ( ! empty( $settings['tg_order_show_items'] ) ) {
-			$order_items = $order->get_items();
-			$total_qty   = 0;
-			foreach ( $order_items as $oi ) {
-				$total_qty += max( 1, (int) $oi->get_quantity() );
-			}
+			foreach ( $order->get_items() as $item ) {
+				$iq         = max( 1, (int) $item->get_quantity() );
+				$total_qty += $iq;
+				$product    = is_callable( array( $item, 'get_product' ) ) ? $item->get_product() : false;
+				$pid        = is_callable( array( $item, 'get_product_id' ) ) ? (int) $item->get_product_id() : 0;
 
-			$lines[] = $sep;
-			$lines[] = '🧾 آیتمها (' . $total_qty . '):';
-
-			foreach ( $order_items as $item ) {
-				$iq      = max( 1, (int) $item->get_quantity() );
-				$product = is_callable( array( $item, 'get_product' ) ) ? $item->get_product() : false;
-				$pid     = is_callable( array( $item, 'get_product_id' ) ) ? (int) $item->get_product_id() : 0;
-
-				// Clean product title (avoid appending variation suffix when attributes are shown below)
 				$clean_title = (string) $item->get_name();
 				if ( $product && method_exists( $product, 'get_parent_id' ) && $product->get_parent_id() > 0 ) {
 					$parent_obj = wc_get_product( $product->get_parent_id() );
@@ -408,7 +633,6 @@ class Rasadkhaneh_Telegram {
 					}
 				}
 
-				// Clickable variation / product permalink
 				$prod_url = '';
 				if ( $product && method_exists( $product, 'get_permalink' ) ) {
 					$prod_url = (string) $product->get_permalink();
@@ -417,13 +641,6 @@ class Rasadkhaneh_Telegram {
 					$prod_url = (string) get_permalink( $pid );
 				}
 
-				if ( '' !== $prod_url ) {
-					$lines[] = '🔸 <a href="' . esc_url( $prod_url ) . '">' . $this->tg_esc( $clean_title ) . '</a>';
-				} else {
-					$lines[] = '🔸 ' . $this->tg_esc( $clean_title );
-				}
-
-				// Extract item / variation attributes (each on its own line)
 				$attr_lines = array();
 				if ( is_callable( array( $item, 'get_formatted_meta_data' ) ) ) {
 					$raw_m = $item->get_formatted_meta_data( '_', true );
@@ -440,8 +657,7 @@ class Rasadkhaneh_Telegram {
 					}
 				}
 				if ( empty( $attr_lines ) && $product && method_exists( $product, 'get_variation_attributes' ) ) {
-					$v_attrs = (array) $product->get_variation_attributes();
-					foreach ( $v_attrs as $ak => $av ) {
+					foreach ( (array) $product->get_variation_attributes() as $ak => $av ) {
 						$tax = str_replace( 'attribute_', '', (string) $ak );
 						$lbl = function_exists( 'wc_attribute_label' ) ? wc_attribute_label( $tax ) : $tax;
 						$lbl = preg_replace( '/^pa_/i', '', rawurldecode( (string) $lbl ) );
@@ -457,49 +673,155 @@ class Rasadkhaneh_Telegram {
 						}
 					}
 				}
-				foreach ( $attr_lines as $al ) {
-					$lines[] = $this->tg_esc( $al );
-				}
 
-				$line_tot = (float) $order->get_line_total( $item, false, false );
-				$lines[]  = 'تعداد: ' . $iq . ' عدد | مبلغ: ' . $this->tg_esc( $this->format_money_en( $line_tot ) );
+				$items_data[] = array(
+					'title'      => $clean_title,
+					'url'        => $prod_url,
+					'attrs'      => $attr_lines,
+					'qty'        => $iq,
+					'line_total' => (float) $order->get_line_total( $item, false, false ),
+				);
 			}
 		}
 
+		$ship_title   = $order->get_shipping_method() ?: '';
 		$ship_cost    = (float) $order->get_shipping_total();
 		$ship_amt_txt = $ship_cost > 0 ? $this->format_money_en( $ship_cost ) : 'رایگان';
 		$ship_line    = ( '' !== $ship_title && '—' !== $ship_title )
 			? ( $ship_title . ' - ' . $ship_amt_txt )
 			: $ship_amt_txt;
 
-		$lines[] = $sep;
-		$lines[] = 'جمع محصولات: ' . $this->tg_esc( $this->format_money_en( $order->get_subtotal() ) );
-		if ( (float) $order->get_discount_total() > 0 ) {
-			$lines[] = 'تخفیف: ' . $this->tg_esc( $this->format_money_en( $order->get_discount_total() ) );
+		return array(
+			'order_id'     => (int) $order->get_id(),
+			'order_code'   => (string) $order->get_order_number(),
+			'jalali_date'  => $this->format_jalali_ymd_hm( $order_ts ),
+			'status_label' => $this->status_label( $norm_status ),
+			'show_items'   => ! empty( $settings['tg_order_show_items'] ),
+			'show_address' => ! empty( $settings['tg_order_show_address'] ),
+			'total_qty'    => $total_qty,
+			'items'        => $items_data,
+			'subtotal'     => (float) $order->get_subtotal(),
+			'discount'     => (float) $order->get_discount_total(),
+			'ship_line'    => $ship_line,
+			'total'        => (float) $order->get_total(),
+			'pay_title'    => $order->get_payment_method_title() ?: '—',
+			'cust_name'    => trim( $order->get_formatted_shipping_full_name() ) ?: ( trim( $order->get_formatted_billing_full_name() ) ?: 'مهمان' ),
+			'phone'        => trim( (string) $order->get_billing_phone() ),
+			'full_loc'     => $full_loc,
+			'postcode'     => $postcode,
+			'cust_note'    => trim( (string) $order->get_customer_note() ),
+			'admin_url'    => admin_url( 'admin.php?page=rasadkhaneh-orders&order_id=' . (int) $order->get_id() ),
+		);
+	}
+
+	public function build_order_telegram_html( $order, $norm_status = null, $settings = null ) {
+		$d     = $this->extract_order_message_data( $order, $norm_status, $settings );
+		$sep   = '--------------------------';
+		$lines = array(
+			'🛍️ <b>سفارش جدید با کد ' . $this->tg_esc( $d['order_code'] ) . '</b>',
+			'📅 ' . $this->tg_esc( $d['jalali_date'] ),
+			'📦 وضعیت سفارش: ' . $this->tg_esc( $d['status_label'] ),
+		);
+
+		if ( $d['show_items'] ) {
+			$lines[] = $sep;
+			$lines[] = '🧾 آیتمها (' . $d['total_qty'] . '):';
+			foreach ( $d['items'] as $it ) {
+				if ( '' !== $it['url'] ) {
+					$lines[] = '🔸 <a href="' . esc_url( $it['url'] ) . '">' . $this->tg_esc( $it['title'] ) . '</a>';
+				} else {
+					$lines[] = '🔸 ' . $this->tg_esc( $it['title'] );
+				}
+				foreach ( $it['attrs'] as $al ) {
+					$lines[] = $this->tg_esc( $al );
+				}
+				$lines[] = 'تعداد: ' . $it['qty'] . ' عدد | مبلغ: ' . $this->tg_esc( $this->format_money_en( $it['line_total'] ) );
+			}
 		}
-		$lines[] = 'حمل و نقل: ' . $this->tg_esc( $ship_line );
-		$lines[] = '💵 <b>مجموع سفارش: ' . $this->tg_esc( $this->format_money_en( $order->get_total() ) ) . '</b>';
-		$lines[] = '💳 نحوه پرداخت: ' . $this->tg_esc( $pay_title );
+
+		$lines[] = $sep;
+		$lines[] = 'جمع محصولات: ' . $this->tg_esc( $this->format_money_en( $d['subtotal'] ) );
+		if ( $d['discount'] > 0 ) {
+			$lines[] = 'تخفیف: ' . $this->tg_esc( $this->format_money_en( $d['discount'] ) );
+		}
+		$lines[] = 'حمل و نقل: ' . $this->tg_esc( $d['ship_line'] );
+		$lines[] = '💵 <b>مجموع سفارش: ' . $this->tg_esc( $this->format_money_en( $d['total'] ) ) . '</b>';
+		$lines[] = '💳 نحوه پرداخت: ' . $this->tg_esc( $d['pay_title'] );
 
 		$lines[] = $sep;
 		$lines[] = '👤 <b>اطلاعات مشتری:</b>';
-		$lines[] = 'نام: ' . $this->tg_esc( $cust_name );
-		if ( '' !== $phone ) {
-			$lines[] = '📞 تلفن: ' . $this->tg_esc( $phone );
+		$lines[] = 'نام: ' . $this->tg_esc( $d['cust_name'] );
+		if ( '' !== $d['phone'] ) {
+			$lines[] = '📞 تلفن: ' . $this->tg_esc( $d['phone'] );
 		}
-		if ( ! empty( $settings['tg_order_show_address'] ) ) {
-			if ( '' !== $full_loc ) {
-				$lines[] = '📍 آدرس: ' . $this->tg_esc( $full_loc );
+		if ( $d['show_address'] ) {
+			if ( '' !== $d['full_loc'] ) {
+				$lines[] = '📍 آدرس: ' . $this->tg_esc( $d['full_loc'] );
 			}
-			if ( '' !== $postcode ) {
-				$lines[] = '✉️ کد پستی: ' . $this->tg_esc( $postcode );
+			if ( '' !== $d['postcode'] ) {
+				$lines[] = '✉️ کد پستی: ' . $this->tg_esc( $d['postcode'] );
+			}
+		}
+		if ( '' !== $d['cust_note'] ) {
+			$lines[] = '📝 یادداشت مشتری: ' . $this->tg_esc( $d['cust_note'] );
+		}
+
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Build clean formatted plain-text order message for Eitaa & Rubika (no raw HTML tags).
+	 */
+	public function build_order_plain_text( $order, $norm_status = null, $settings = null ) {
+		$d     = $this->extract_order_message_data( $order, $norm_status, $settings );
+		$sep   = '--------------------------';
+		$lines = array(
+			'🛍️ سفارش جدید با کد ' . $d['order_code'],
+			'📅 ' . $d['jalali_date'],
+			'📦 وضعیت سفارش: ' . $d['status_label'],
+		);
+
+		if ( $d['show_items'] ) {
+			$lines[] = $sep;
+			$lines[] = '🧾 آیتم‌ها (' . $d['total_qty'] . '):';
+			foreach ( $d['items'] as $it ) {
+				$lines[] = '🔸 ' . $it['title'];
+				foreach ( $it['attrs'] as $al ) {
+					$lines[] = '   ' . $al;
+				}
+				$lines[] = '   تعداد: ' . $it['qty'] . ' عدد | مبلغ: ' . $this->format_money_en( $it['line_total'] );
 			}
 		}
 
-		$cust_note = trim( (string) $order->get_customer_note() );
-		if ( '' !== $cust_note ) {
-			$lines[] = '📝 یادداشت مشتری: ' . $this->tg_esc( $cust_note );
+		$lines[] = $sep;
+		$lines[] = 'جمع محصولات: ' . $this->format_money_en( $d['subtotal'] );
+		if ( $d['discount'] > 0 ) {
+			$lines[] = 'تخفیف: ' . $this->format_money_en( $d['discount'] );
 		}
+		$lines[] = 'حمل و نقل: ' . $d['ship_line'];
+		$lines[] = '💵 مجموع سفارش: ' . $this->format_money_en( $d['total'] );
+		$lines[] = '💳 نحوه پرداخت: ' . $d['pay_title'];
+
+		$lines[] = $sep;
+		$lines[] = '👤 اطلاعات مشتری:';
+		$lines[] = 'نام: ' . $d['cust_name'];
+		if ( '' !== $d['phone'] ) {
+			$lines[] = '📞 تلفن: ' . $d['phone'];
+		}
+		if ( $d['show_address'] ) {
+			if ( '' !== $d['full_loc'] ) {
+				$lines[] = '📍 آدرس: ' . $d['full_loc'];
+			}
+			if ( '' !== $d['postcode'] ) {
+				$lines[] = '✉️ کد پستی: ' . $d['postcode'];
+			}
+		}
+		if ( '' !== $d['cust_note'] ) {
+			$lines[] = '📝 یادداشت مشتری: ' . $d['cust_note'];
+		}
+		$lines[] = $sep;
+		$lines[] = '🖥 مشاهده سفارش در رصدخانه:';
+		$lines[] = $d['admin_url'];
 
 		return implode( "\n", $lines );
 	}
@@ -562,7 +884,7 @@ class Rasadkhaneh_Telegram {
 
 	public function check_and_alert_product_stock( $product ) {
 		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
-		if ( empty( $settings['tg_enabled'] ) || empty( $settings['tg_stock_alerts'] ) || '' === trim( (string) $settings['tg_group_token'] ) ) {
+		if ( empty( $settings['tg_stock_alerts'] ) || empty( $this->get_active_channels( $settings ) ) ) {
 			return false;
 		}
 		if ( ! is_object( $product ) || ! method_exists( $product, 'managing_stock' ) || ! $product->managing_stock() ) {
@@ -651,11 +973,10 @@ class Rasadkhaneh_Telegram {
 		$lines[] = '🕒 ' . $this->tg_esc( $this->format_jalali_now() );
 
 		$topic = absint( $settings['tg_topic_stock'] ?? 0 );
-		$res   = $this->send_to_hub(
+		$res   = $this->dispatch_to_channels(
 			array(
-				'action'   => 'send',
 				'type'     => 'stock',
-				'text'     => implode( "\n", $lines ),
+				'html'     => implode( "\n", $lines ),
 				'topic_id' => $topic > 0 ? $topic : null,
 				'buttons'  => array(
 					array(
@@ -685,7 +1006,7 @@ class Rasadkhaneh_Telegram {
 
 	public function handle_cron_tick() {
 		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
-		if ( empty( $settings['tg_enabled'] ) || '' === trim( (string) $settings['tg_group_token'] ) ) {
+		if ( empty( $this->get_active_channels( $settings ) ) ) {
 			return;
 		}
 		if ( empty( $settings['tg_rep_daily'] ) && empty( $settings['tg_rep_weekly'] ) && empty( $settings['tg_rep_monthly'] ) ) {
@@ -836,18 +1157,17 @@ class Rasadkhaneh_Telegram {
 		return implode( "\n", $lines );
 	}
 
-	public function dispatch_period_report( $period = 'daily', $settings = null, $blocking = true ) {
+	public function dispatch_period_report( $period = 'daily', $settings = null, $blocking = true, $target_channel = 'all' ) {
 		if ( null === $settings ) {
 			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		}
 		$text  = $this->build_period_report_html( $period );
 		$topic = absint( $settings['tg_topic_reports'] ?? 0 );
-		$res   = $this->send_to_hub(
+		$res   = $this->dispatch_to_channels(
 			array(
-				'action'   => 'send',
 				'type'     => 'report',
 				'period'   => $period,
-				'text'     => $text,
+				'html'     => $text,
 				'topic_id' => $topic > 0 ? $topic : null,
 				'buttons'  => array(
 					array(
@@ -859,7 +1179,8 @@ class Rasadkhaneh_Telegram {
 				),
 			),
 			$settings,
-			$blocking
+			$blocking,
+			$target_channel
 		);
 		return $blocking ? $res : ! is_wp_error( $res );
 	}
@@ -873,32 +1194,43 @@ class Rasadkhaneh_Telegram {
 		check_ajax_referer( 'rasadkhaneh_admin', 'nonce' );
 	}
 
-	public function ajax_sync_and_test() {
-		$this->verify_admin_ajax();
-
-		$token   = sanitize_text_field( wp_unslash( $_POST['group_token'] ?? '' ) );
-		$hub_url = esc_url_raw( trim( wp_unslash( $_POST['hub_url'] ?? '' ) ) );
+	/**
+	 * Shared Central-Worker sync & test helper for Telegram (SBT1.*) and Bale (SBB1.*).
+	 */
+	private function run_hub_sync_and_test( $platform, $token, $hub_url = '' ) {
+		$is_bale = ( 'bale' === $platform );
+		$label   = $is_bale ? 'بله' : 'تلگرام';
+		$prefix  = $is_bale ? 'SBB1.' : 'SBT1.';
 
 		if ( '' === $token ) {
-			wp_send_json_error( array( 'message' => __( 'لطفاً توکن اختصاصی گروه را که از ربات دریافت کرده‌اید وارد کنید.', 'rasadkhaneh' ) ), 400 );
+			wp_send_json_error( array( 'message' => sprintf( __( 'لطفاً توکن اختصاصی گروه %s را که از ربات دریافت کرده‌اید وارد کنید.', 'rasadkhaneh' ), $label ) ), 400 );
+		}
+		if ( 0 !== strpos( $token, $prefix ) ) {
+			wp_send_json_error( array( 'message' => sprintf( __( 'فرمت توکن %1$s باید با %2$s شروع شود. دستور /token را داخل گروه %1$s ارسال کنید.', 'rasadkhaneh' ), $label, $prefix ) ), 400 );
 		}
 
-		$settings                   = Rasadkhaneh_Admin::instance()->get_saved_settings();
-		$settings['tg_group_token'] = $token;
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		if ( $is_bale ) {
+			$settings['bale_group_token'] = $token;
+		} else {
+			$settings['tg_group_token'] = $token;
+		}
 		if ( '' !== $hub_url ) {
 			$settings['tg_hub_url'] = $hub_url;
 		}
 
 		$site_name = get_bloginfo( 'name' ) ?: 'فروشگاه';
-		$test_msg  = "✅ <b>اتصال رصدخانه با موفقیت برقرار شد!</b>\n"
+		$test_msg  = "✅ <b>اتصال رصدخانه به {$label} با موفقیت برقرار شد!</b>\n"
 			. '🏪 <b>فروشگاه:</b> ' . $this->tg_esc( $site_name ) . "\n"
 			. '🕒 ' . $this->tg_esc( $this->format_jalali_now() ) . "\n"
 			. 'از این پس اعلان‌های سفارش، هشدارهای موجودی و گزارش‌های فروش طبق تنظیمات شما به این گروه ارسال خواهند شد.';
 
 		$res = $this->send_to_hub(
 			array(
-				'action' => 'sync',
-				'text'   => $test_msg,
+				'action'         => 'sync',
+				'text'           => $test_msg,
+				'group_token'    => $token,
+				'platform_label' => $label,
 			),
 			$settings,
 			true
@@ -911,20 +1243,150 @@ class Rasadkhaneh_Telegram {
 		$inspected   = self::inspect_group_token( $token );
 		$group_title = ! empty( $res['group_title'] )
 			? sanitize_text_field( (string) $res['group_title'] )
-			: ( ! empty( $inspected['g'] ) ? sanitize_text_field( (string) $inspected['g'] ) : __( 'گروه متصل‌شده تلگرام', 'rasadkhaneh' ) );
+			: ( ! empty( $inspected['g'] ) ? sanitize_text_field( (string) $inspected['g'] ) : sprintf( __( 'گروه متصل‌شده %s', 'rasadkhaneh' ), $label ) );
+		$now_str     = $this->format_jalali_now();
 
-		$settings['tg_enabled']      = 1;
-		$settings['tg_group_title']  = $group_title;
-		$settings['tg_connected_at'] = $this->format_jalali_now();
+		if ( $is_bale ) {
+			$settings['bale_enabled']      = 1;
+			$settings['bale_group_title']  = $group_title;
+			$settings['bale_connected_at'] = $now_str;
+		} else {
+			$settings['tg_enabled']      = 1;
+			$settings['tg_group_title']  = $group_title;
+			$settings['tg_connected_at'] = $now_str;
+		}
 		update_option( 'rasadkhaneh_settings', $settings );
 
 		wp_send_json_success(
 			array(
+				'platform'    => $platform,
 				'groupTitle'  => $group_title,
-				'connectedAt' => $settings['tg_connected_at'],
+				'connectedAt' => $now_str,
 				'settings'    => $settings,
 			)
 		);
+	}
+
+	public function ajax_sync_and_test() {
+		$this->verify_admin_ajax();
+		$token   = sanitize_text_field( wp_unslash( $_POST['group_token'] ?? '' ) );
+		$hub_url = esc_url_raw( trim( wp_unslash( $_POST['hub_url'] ?? '' ) ) );
+		$this->run_hub_sync_and_test( 'telegram', $token, $hub_url );
+	}
+
+	public function ajax_bale_sync_and_test() {
+		$this->verify_admin_ajax();
+		$token   = sanitize_text_field( wp_unslash( $_POST['group_token'] ?? '' ) );
+		$hub_url = esc_url_raw( trim( wp_unslash( $_POST['hub_url'] ?? '' ) ) );
+		$this->run_hub_sync_and_test( 'bale', $token, $hub_url );
+	}
+
+	public function ajax_messenger_test() {
+		$this->verify_admin_ajax();
+		$platform = sanitize_key( wp_unslash( $_POST['platform'] ?? '' ) );
+		$token    = sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) );
+		$chat_id  = sanitize_text_field( wp_unslash( $_POST['chat_id'] ?? '' ) );
+		if ( 'eitaa' === $platform ) {
+			$chat_id = ltrim( $chat_id, '@' );
+		}
+
+		if ( ! in_array( $platform, array( 'eitaa', 'rubika' ), true ) ) {
+			wp_send_json_error( array( 'message' => __( 'پلتفرم انتخاب‌شده معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		$labels = $this->get_channel_labels();
+		$label  = $labels[ $platform ];
+
+		if ( '' === $token || '' === $chat_id ) {
+			wp_send_json_error( array( 'message' => sprintf( __( 'لطفاً توکن و شناسه مقصد %s را کامل وارد کنید.', 'rasadkhaneh' ), $label ) ), 400 );
+		}
+
+		$settings  = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		$site_name = get_bloginfo( 'name' ) ?: 'فروشگاه';
+		$test_txt  = "✅ اتصال رصدخانه به {$label} با موفقیت برقرار شد!\n"
+			. '🏪 فروشگاه: ' . $site_name . "\n"
+			. '🕒 ' . $this->format_jalali_now() . "\n"
+			. 'از این پس سفارش‌های جدید، هشدارهای موجودی و گزارش‌های فروش به این مقصد ارسال خواهند شد.';
+
+		if ( 'eitaa' === $platform ) {
+			$settings['eitaa_token']   = $token;
+			$settings['eitaa_chat_id'] = $chat_id;
+			$res                       = $this->send_to_eitaa( $test_txt, $settings, true );
+		} else {
+			$settings['rubika_token']   = $token;
+			$settings['rubika_chat_id'] = $chat_id;
+			$res                        = $this->send_to_rubika( $test_txt, $settings, true );
+		}
+
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+
+		$now_str = $this->format_jalali_now();
+		if ( 'eitaa' === $platform ) {
+			$settings['eitaa_enabled']      = 1;
+			$settings['eitaa_connected_at'] = $now_str;
+		} else {
+			$settings['rubika_enabled']      = 1;
+			$settings['rubika_connected_at'] = $now_str;
+		}
+		update_option( 'rasadkhaneh_settings', $settings );
+
+		wp_send_json_success(
+			array(
+				'platform'    => $platform,
+				'chatId'      => $chat_id,
+				'connectedAt' => $now_str,
+				'settings'    => $settings,
+			)
+		);
+	}
+
+	public function ajax_rubika_detect_chat() {
+		$this->verify_admin_ajax();
+		$token = sanitize_text_field( wp_unslash( $_POST['token'] ?? '' ) );
+		if ( '' === $token ) {
+			wp_send_json_error( array( 'message' => __( 'ابتدا توکن ربات روبیکا را وارد کنید.', 'rasadkhaneh' ) ), 400 );
+		}
+
+		$endpoint = 'https://botapi.rubika.ir/v3/' . rawurlencode( $token ) . '/getUpdates';
+		$response = wp_remote_post(
+			$endpoint,
+			array(
+				'timeout'   => 12,
+				'headers'   => array( 'Content-Type' => 'application/json; charset=utf-8' ),
+				'body'      => wp_json_encode( array( 'limit' => 20 ) ),
+				'sslverify' => true,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			wp_send_json_error( array( 'message' => $response->get_error_message() ), 400 );
+		}
+
+		$json    = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		$updates = ( is_array( $json ) && isset( $json['data']['updates'] ) && is_array( $json['data']['updates'] ) )
+			? $json['data']['updates']
+			: ( is_array( $json['updates'] ?? null ) ? $json['updates'] : array() );
+
+		$found_id = '';
+		foreach ( array_reverse( $updates ) as $upd ) {
+			if ( ! is_array( $upd ) ) {
+				continue;
+			}
+			if ( ! empty( $upd['chat_id'] ) ) {
+				$found_id = (string) $upd['chat_id'];
+				break;
+			}
+			if ( ! empty( $upd['new_message']['chat_id'] ) ) {
+				$found_id = (string) $upd['new_message']['chat_id'];
+				break;
+			}
+		}
+
+		if ( '' === $found_id ) {
+			wp_send_json_error( array( 'message' => __( 'پیام جدیدی برای این ربات یافت نشد. یک پیام (مثلاً سلام) داخل گروه یا چت با ربات بفرستید و دوباره دکمه دریافت را بزنید.', 'rasadkhaneh' ) ), 404 );
+		}
+
+		wp_send_json_success( array( 'chatId' => $found_id ) );
 	}
 
 	public function ajax_send_report_now() {
@@ -933,25 +1395,44 @@ class Rasadkhaneh_Telegram {
 		if ( ! in_array( $period, array( 'daily', 'weekly', 'monthly' ), true ) ) {
 			$period = 'daily';
 		}
-
-		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
-		if ( '' === trim( (string) $settings['tg_group_token'] ) ) {
-			wp_send_json_error( array( 'message' => __( 'ابتدا توکن اتصال گروه تلگرام را وارد و ذخیره کنید.', 'rasadkhaneh' ) ), 400 );
+		$channel = sanitize_key( wp_unslash( $_POST['channel'] ?? 'all' ) );
+		if ( ! in_array( $channel, array( 'all', 'telegram', 'bale', 'eitaa', 'rubika' ), true ) ) {
+			$channel = 'all';
 		}
 
-		$res = $this->dispatch_period_report( $period, $settings, true );
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		$res      = $this->dispatch_period_report( $period, $settings, true, $channel );
 		if ( is_wp_error( $res ) ) {
 			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
 		}
 
-		wp_send_json_success( array( 'sent' => true, 'period' => $period ) );
+		$labels = $this->get_channel_labels();
+		$names  = array();
+		foreach ( (array) ( $res['sent_channels'] ?? array() ) as $ch ) {
+			if ( isset( $labels[ $ch ] ) ) {
+				$names[] = $labels[ $ch ];
+			}
+		}
+
+		wp_send_json_success(
+			array(
+				'sent'         => true,
+				'period'       => $period,
+				'sentChannels' => $names,
+			)
+		);
 	}
 
 	public function ajax_send_order_now() {
 		$this->verify_admin_ajax();
 		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
-		if ( '' === trim( (string) $settings['tg_group_token'] ) ) {
-			wp_send_json_error( array( 'message' => __( 'ابتدا توکن اتصال گروه تلگرام را وارد و سینک کنید.', 'rasadkhaneh' ) ), 400 );
+		$channel  = sanitize_key( wp_unslash( $_POST['channel'] ?? 'all' ) );
+		if ( ! in_array( $channel, array( 'all', 'telegram', 'bale', 'eitaa', 'rubika' ), true ) ) {
+			$channel = 'all';
+		}
+
+		if ( empty( $this->get_active_channels( $settings, $channel ) ) ) {
+			wp_send_json_error( array( 'message' => __( 'ابتدا حداقل یک پیام‌رسان (تلگرام، بله، ایتا یا روبیکا) را فعال و متصل کنید.', 'rasadkhaneh' ) ), 400 );
 		}
 
 		$oid   = absint( $_POST['order_id'] ?? 0 );
@@ -975,30 +1456,41 @@ class Rasadkhaneh_Telegram {
 		}
 
 		$norm_st = $this->normalize_status( $order->get_status() );
-		$text    = $this->build_order_telegram_html( $order, $norm_st, $settings );
+		$html    = $this->build_order_telegram_html( $order, $norm_st, $settings );
+		$plain   = $this->build_order_plain_text( $order, $norm_st, $settings );
 		$buttons = ! empty( $settings['tg_inline_buttons'] ) ? $this->build_order_inline_buttons( $order, $norm_st ) : array();
 		$topic   = absint( $settings['tg_topic_orders'] ?? 0 );
 
-		$res = $this->send_to_hub(
+		$res = $this->dispatch_to_channels(
 			array(
-				'action'   => 'send',
 				'type'     => 'order',
-				'text'     => $text,
+				'html'     => $html,
+				'text'     => $plain,
 				'topic_id' => $topic > 0 ? $topic : null,
 				'buttons'  => $buttons,
 			),
 			$settings,
-			true
+			true,
+			$channel
 		);
 
 		if ( is_wp_error( $res ) ) {
 			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
 		}
 
+		$labels = $this->get_channel_labels();
+		$names  = array();
+		foreach ( (array) ( $res['sent_channels'] ?? array() ) as $ch ) {
+			if ( isset( $labels[ $ch ] ) ) {
+				$names[] = $labels[ $ch ];
+			}
+		}
+
 		wp_send_json_success(
 			array(
-				'sent'        => true,
-				'orderNumber' => (string) $order->get_order_number(),
+				'sent'         => true,
+				'orderNumber'  => (string) $order->get_order_number(),
+				'sentChannels' => $names,
 			)
 		);
 	}
@@ -1167,9 +1659,10 @@ class Rasadkhaneh_Telegram {
 			wp_send_json_success( $cmd_res );
 		}
 
-		$order_id    = absint( $data['order_id'] ?? 0 );
-		$next_status = sanitize_text_field( (string) ( $data['status'] ?? '' ) );
-		$actor       = sanitize_text_field( (string) ( $data['actor'] ?? 'تلگرام' ) );
+		$order_id       = absint( $data['order_id'] ?? 0 );
+		$next_status    = sanitize_text_field( (string) ( $data['status'] ?? '' ) );
+		$platform_label = sanitize_text_field( (string) ( $data['platform_label'] ?? 'تلگرام' ) );
+		$actor          = sanitize_text_field( (string) ( $data['actor'] ?? $platform_label ) );
 
 		$allowed_map = array(
 			'processing' => 'processing',
@@ -1191,7 +1684,7 @@ class Rasadkhaneh_Telegram {
 		$this->runtime_sent[ 'ord_' . $order_id . '_' . $next_status ] = true;
 		$order->update_meta_data( '_rasadkhaneh_tg_last_status', $next_status );
 
-		$note = sprintf( __( 'وضعیت سفارش از طریق دکمه شیشه‌ای تلگرام توسط (%s) تغییر کرد.', 'rasadkhaneh' ), $actor );
+		$note = sprintf( __( 'وضعیت سفارش از طریق دکمه شیشه‌ای %1$s توسط (%2$s) تغییر کرد.', 'rasadkhaneh' ), $platform_label, $actor );
 		$order->update_status( $wc_target, $note, true );
 		$order->save();
 

@@ -260,6 +260,14 @@
     customersPer: 20,
     customersQuery: '',
     customersLoaded: false,
+    customersSegment: 'all',
+    customersCity: '',
+    customersSort: 'total:desc',
+    customersSummary: null,
+    customersSegmentCounts: null,
+    customersCities: [],
+    activeCustomerKey: null,
+    activeCustomerDetail: null,
 
     products: [],
     productsTotal: 0,
@@ -267,10 +275,21 @@
     productsPer: 20,
     productQuery: '',
     productsLoaded: false,
+    productsSegment: 'all',
+    productsCategory: '',
+    productsSort: 'date:desc',
+    selectedProducts: new Set(),
+    productsSummary: null,
+    productsSegmentCounts: null,
+    productsCategories: [],
     expandedVarProducts: new Set(),
 
     reportDays: 30,
     reportData: null,
+    reportCache: {},
+    reportMetric: 'sales',
+    reportDateFrom: '',
+    reportDateTo: '',
 
     qoCart: [],
     quickNotes: Array.isArray(initSettings.quick_notes) && initSettings.quick_notes.length
@@ -299,7 +318,7 @@
   /* ================= API ================= */
   let ordersReqSeq = 0;
 
-  async function api(action, data = {}) {
+  async function api(action, data = {}, opts = {}) {
     const body = new URLSearchParams();
     body.set('action', action);
     body.set('nonce', nonce);
@@ -313,12 +332,14 @@
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-      body: body.toString()
+      body: body.toString(),
+      signal: opts.signal
     });
     let json = null;
     try {
       json = await res.json();
     } catch (parseErr) {
+      if (parseErr.name === 'AbortError') throw parseErr;
       throw new Error(i18n.error || 'پاسخ نامعتبر از سرور دریافت شد.');
     }
     if (!res.ok || !json || !json.success) {
@@ -1709,9 +1730,9 @@
               کپی لینک پیگیری مشتری
             </button>
           ` : ''}
-          <button type="button" class="btn" data-od-tg-send="${o.id}" title="ارسال دستی مشخصات کامل این سفارش به گروه تلگرام متصل‌شده">
+          <button type="button" class="btn" data-od-tg-send="${o.id}" title="ارسال دستی مشخصات کامل این سفارش به پیام‌رسان‌های متصل‌شده">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
-            ارسال به تلگرام
+            ارسال به پیام‌رسان
           </button>
           <button type="button" class="btn" data-od-print="${o.id}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>
@@ -2555,6 +2576,20 @@
     boxes.forEach(b => { b.checked = !allChecked; });
   });
 
+  function downloadCsv(csv, filename) {
+    const bin = atob(csv);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function executeExportCsv() {
     const fmt = document.querySelector('input[name="rhExportFormat"]:checked')?.value || 'standard';
     const cols = $$('#exportColsGrid input[type="checkbox"]:checked').map(b => b.value);
@@ -2573,17 +2608,7 @@
         payload.ids = Array.from(state.selected);
       }
       const data = await api('rasadkhaneh_export_csv', payload);
-      const bin = atob(data.csv);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv;charset=utf-8' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = data.filename || 'orders.csv';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      downloadCsv(data.csv, data.filename || 'orders.csv');
       closeExportModal();
       toast(`${fa(data.count || 0)} سفارش در فایل CSV ذخیره شد`);
     } catch (e) {
@@ -3005,16 +3030,25 @@
     const rawW = el.clientWidth || (el.parentElement ? el.parentElement.clientWidth - 40 : 0) || 560;
     const W = Math.max(260, Math.round(rawW));
     const H = opts.height || 184;
-    const padT = 16, padB = 26, padX = 32;
+    const padT = 16, padB = 26, padX = 52;
     const vals = items.map(d => Math.max(0, Number(d.v) || 0));
     const max = Math.max(0, ...vals);
     const hi = max > 0 ? max * 1.16 : 1;
     const plotH = Math.max(40, H - padT - padB);
     const baseY = H - padB;
+    const yOf = v => padT + (1 - (v / hi)) * plotH;
+    const yFmt = opts.yFmt || (v => fa(Math.round(v)));
+    const yLabels = max > 0
+      ? [hi, max / 2].map(v => `<text class="viz-y-label" x="${padX - 8}" y="${(yOf(v) + 3).toFixed(1)}" text-anchor="end">${esc(yFmt(v))}</text>`).join('')
+      : '';
+    const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const avgLine = avg > 0
+      ? `<line class="viz-avg" x1="${padX}" y1="${yOf(avg).toFixed(1)}" x2="${W - padX}" y2="${yOf(avg).toFixed(1)}"><title>${esc('میانگین: ' + yFmt(avg))}</title></line>`
+      : '';
 
     const pts = items.map((d, i) => {
       const val = Math.max(0, Number(d.v) || 0);
-      const rawY = max > 0 ? (padT + (1 - (val / hi)) * plotH) : baseY;
+      const rawY = max > 0 ? yOf(val) : baseY;
       return {
         x: padX + (i / (items.length - 1)) * (W - padX * 2),
         y: Math.max(padT, Math.min(baseY, rawY)),
@@ -3071,7 +3105,9 @@
           <line class="viz-grid" x1="${padX}" y1="${(padT + plotH * 0.33).toFixed(1)}" x2="${W - padX}" y2="${(padT + plotH * 0.33).toFixed(1)}"/>
           <line class="viz-grid" x1="${padX}" y1="${(padT + plotH * 0.66).toFixed(1)}" x2="${W - padX}" y2="${(padT + plotH * 0.66).toFixed(1)}"/>
           <line class="viz-grid" x1="${padX}" y1="${baseY.toFixed(1)}" x2="${W - padX}" y2="${baseY.toFixed(1)}"/>
+          ${yLabels}
           <path class="viz-area" d="${areaD}" fill="url(#${gid})"/>
+          ${avgLine}
           <path class="viz-line" pathLength="1" d="${lineD}"/>
           <line class="viz-guide" x1="${last.x.toFixed(1)}" y1="${padT - 4}" x2="${last.x.toFixed(1)}" y2="${baseY.toFixed(1)}"/>
           <circle class="viz-halo" cx="${last.x.toFixed(1)}" cy="${last.y.toFixed(1)}" r="7" fill="var(--kpi-c)" opacity="0.18"/>
@@ -3159,14 +3195,17 @@
 
     updateBulkBar();
 
-    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'ربات تلگرام', settings: 'تنظیمات' };
+    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', settings: 'تنظیمات' };
     const crumb = document.querySelector('.crumbs .crumb-text');
     if (crumb) crumb.textContent = titles[name] || 'رصدخانه';
 
     if (name === 'customers' && !state.customersLoaded) loadCustomers();
     if (name === 'products' && !state.productsLoaded) loadProducts();
     if (name === 'reports') loadReports(state.reportDays);
-    if (name === 'tracking') renderTrackingLivePreview();
+    if (name === 'tracking') {
+      renderTrackingLivePreview();
+      probeSiteThemeStyle();
+    }
     if (name === 'orders') setTimeout(renderKpiCharts, 50);
   }
 
@@ -3180,27 +3219,91 @@
   }));
 
   /* ================= Customers Section ================= */
-  async function loadCustomers() {
+  let custAbortCtrl = null;
+  async function loadCustomers(force = false) {
     const body = $('#customersBody');
+    if (custAbortCtrl) custAbortCtrl.abort();
+    const ctrl = custAbortCtrl = new AbortController();
     setCardLoading('#customersCard', true, 'در حال بارگذاری مشتریان…');
     if (body && !state.customers.length) body.innerHTML = buildTableSkeletonRows(8, 5);
+    const [sortBy, sortDir] = String(state.customersSort || 'total:desc').split(':');
     try {
       const data = await api('rasadkhaneh_get_customers', {
         page: state.customersPage,
         per_page: state.customersPer,
-        search: state.customersQuery
-      });
+        search: state.customersQuery,
+        segment: state.customersSegment,
+        city: state.customersCity,
+        sort_by: sortBy || 'total',
+        sort_dir: sortDir || 'desc',
+        force: force ? 1 : 0
+      }, { signal: ctrl.signal });
+      if (ctrl !== custAbortCtrl) return;
       state.customersLoaded = true;
       state.customers = data.rows || [];
       state.customersTotal = data.total || 0;
+      state.customersSummary = data.summary || null;
+      state.customersSegmentCounts = data.segmentCounts || null;
+      state.customersCities = Array.isArray(data.cities) ? data.cities : [];
+      renderCustomersKpis();
+      renderCustomerSegments();
+      populateCustomerCities();
       renderCustomers();
     } catch (e) {
+      if (e.name === 'AbortError' || ctrl !== custAbortCtrl) return;
       console.error(e);
       if (body) body.innerHTML = `<tr><td colspan="8" style="padding:24px;text-align:center;color:var(--danger)">${esc(e.message || 'خطا در دریافت مشتریان')}</td></tr>`;
     } finally {
-      setCardLoading('#customersCard', false);
+      if (ctrl === custAbortCtrl) {
+        custAbortCtrl = null;
+        setCardLoading('#customersCard', false);
+      }
     }
   }
+
+  function renderCustomersKpis() {
+    const s = state.customersSummary || {};
+    const c = state.customersSegmentCounts || {};
+    const set = (sel, txt) => { const el = $(sel); if (el) el.textContent = txt; };
+    set('#custKpiTotal', fa(s.totalCustomers || 0));
+    set('#custKpiRegGuestSub', `عضو: ${fa(c.registered || 0)} · مهمان: ${fa(c.guest || 0)}`);
+    set('#custKpiRepeatRate', `${fa(s.repeatRate || 0)}٪`);
+    set('#custKpiRepeatSub', `مشتریان تکراری: ${fa(c.repeat || 0)}`);
+    const ltv = $('#custKpiLtv');
+    if (ltv) ltv.innerHTML = shortMoney(s.avgLtv || 0);
+    set('#custKpiVipSub', `مشتریان VIP: ${fa(s.vipCount || 0)}`);
+    set('#custKpiNew', fa(s.newThisMonth || 0));
+    set('#custKpiAtRiskSub', `در معرض ریزش: ${fa(s.atRiskCount || 0)}`);
+  }
+
+  function renderCustomerSegments() {
+    const counts = state.customersSegmentCounts || {};
+    $$('#customerSegmentTabs [data-cust-seg]').forEach(btn => {
+      const seg = btn.dataset.custSeg;
+      btn.setAttribute('aria-selected', seg === state.customersSegment ? 'true' : 'false');
+      const cnt = btn.querySelector('.count');
+      if (cnt) cnt.textContent = fa(counts[seg] || 0);
+    });
+  }
+
+  function populateCustomerCities() {
+    const sel = $('#customerCityFilter');
+    if (!sel) return;
+    const cur = state.customersCity;
+    const cities = state.customersCities.slice();
+    if (cur && !cities.includes(cur)) cities.unshift(cur);
+    sel.innerHTML = '<option value="">همه شهرها</option>' + cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    sel.value = cur;
+  }
+
+  const CUST_SEG_LABELS = { vip: 'VIP', repeat: 'تکراری', at_risk: 'در خطر', new: 'جدید' };
+  const custHue = key => {
+    let h = 0;
+    for (const ch of String(key || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return (h % 6) + 1; // CSS styles data-av-hue 1..6 (.cust-avatar-ring)
+  };
+  const CUST_COPY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>';
+  const CUST_NOTE_IC = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/></svg>';
 
   function renderCustomers() {
     const body = $('#customersBody');
@@ -3223,29 +3326,359 @@
     body.innerHTML = rows.map(c => {
       const ch = Array.from(c.name || 'م')[0] || 'م';
       const searchVal = c.phone || c.email || c.name || '';
+      const segs = Array.isArray(c.segments) ? c.segments : [];
+      const isVip = segs.includes('vip');
+      const badge = c.segmentBadge === 'risk' ? 'at_risk' : c.segmentBadge;
+      const pills = [];
+      if (CUST_SEG_LABELS[badge]) pills.push(`<span class="cust-pill" data-kind="${badge}">${CUST_SEG_LABELS[badge]}</span>`);
+      (Array.isArray(c.crmTags) ? c.crmTags : []).slice(0, 2).forEach(t => pills.push(`<span class="cust-pill" data-kind="tag">${esc(t)}</span>`));
+      if (c.hasCrmNote) pills.push(`<span class="cust-pill" data-kind="tag" title="یادداشت دارد" aria-label="یادداشت دارد">${CUST_NOTE_IC}</span>`);
+      const phone = String(c.phone || '');
+      const email = String(c.email || '');
+      const contact = (phone || email) ? `
+            <div class="cust-contact-col">
+              ${phone ? `<div class="cc-line"><a href="tel:${esc(enDigits(phone))}"><span class="num">${esc(faId(phone))}</span></a><button type="button" class="cust-copy-ic" data-cust-copy="${esc(phone)}" title="کپی شماره" aria-label="کپی شماره">${CUST_COPY_IC}</button></div>` : ''}
+              ${email ? `<div class="cc-line"><a href="mailto:${esc(email)}"><span>${esc(email)}</span></a><button type="button" class="cust-copy-ic" data-cust-copy="${esc(email)}" title="کپی ایمیل" aria-label="کپی ایمیل">${CUST_COPY_IC}</button></div>` : ''}
+            </div>` : '<span class="muted">—</span>';
+      const cancelled = +c.cancelledOrders || 0;
       return `
-        <tr data-cust-filter="${esc(searchVal)}">
+        <tr data-cust-key="${esc(c.key)}" data-cust-cid="${+c.customerId || 0}" data-cust-email="${esc(email)}" data-cust-phone="${esc(phone)}">
           <td>
             <div class="cust">
-              <span class="av" style="width:32px;height:32px;font-size:11.5px">${esc(ch)}</span>
+              <span class="cust-avatar-ring${isVip ? ' is-vip' : ''}" data-av-hue="${custHue(c.key)}"><span class="av${isVip ? ' is-vip' : ''}" style="width:32px;height:32px;font-size:11.5px">${esc(ch)}</span></span>
               <div class="cust-info">
                 <b>${esc(c.name || '—')}</b>
                 <span class="cust-sub">${c.customerId ? `کاربر عضو (#${faId(c.customerId)})` : 'خریدار مهمان'}</span>
               </div>
             </div>
           </td>
-          <td class="muted" dir="ltr" style="text-align:right">${esc(c.email || '—')}</td>
-          <td class="muted num">${esc(faId(c.phone || '—'))}</td>
+          <td>${contact}</td>
           <td class="muted">${esc(c.city || '—')}</td>
+          <td>${pills.length ? `<div class="cust-badges">${pills.join('')}</div>` : '<span class="muted">—</span>'}</td>
           <td class="muted num">${esc(c.lastOrder || '—')}</td>
-          <td><span class="badge" data-status="processing">${fa(c.orders || 0)} سفارش</span></td>
+          <td>
+            <span class="badge" data-status="processing">${fa(c.orders || 0)} سفارش</span>
+            ${cancelled > 0 ? `<div><span class="cust-sub-warn">${fa(cancelled)} لغو‌شده</span></div>` : ''}
+          </td>
           <td class="num" style="font-weight:600">${shortMoney(c.total || 0)}</td>
           <td class="col-actions">
+            <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:11.5px" data-open-cust="${esc(c.key)}">پروفایل</button>
             <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:11.5px" data-view-cust-orders="${esc(searchVal)}">سفارش‌ها</button>
           </td>
         </tr>`;
     }).join('');
   }
+
+  /* -------- Customer 360 Drawer -------- */
+  const CD_PRESET_TAGS = ['VIP', 'وفادار', 'پیگیری', 'تخفیف ویژه', 'پرداخت معوق'];
+  const CD_CLOSE_IC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  let cdSelectedTags = new Set();
+  let cdCrmSaving = false;
+
+  function closeCustomerDrawer() {
+    $('#customerDrawer')?.classList.remove('open');
+    $('#customerScrim')?.classList.remove('show');
+    state.activeCustomerKey = null;
+    state.activeCustomerDetail = null;
+  }
+
+  function openCustomerDrawer(meta = {}) {
+    const key = String(meta.cust_key || meta.key || '');
+    const drawer = $('#customerDrawer');
+    if (!key || !drawer) return;
+    closeFloatingPortals();
+    state.activeCustomerKey = key;
+    state.activeCustomerDetail = null;
+    drawer.innerHTML = `
+      <div class="d-head">
+        <div>
+          <div class="t1" id="custDrawerTitle">پروفایل ۳۶۰ درجه مشتری</div>
+          <div class="t2" style="display:flex;align-items:center;gap:6px"><span class="rh-spin" style="width:12px;height:12px;color:var(--accent-ink)"></span> در حال دریافت اطلاعات مشتری…</div>
+        </div>
+        <button type="button" class="circle" data-close-cust-drawer aria-label="بستن">${CD_CLOSE_IC}</button>
+      </div>
+      <div class="d-body">
+        <section class="d-sec"><span class="rh-skel card-blk" style="height:88px"></span></section>
+        <section class="d-sec"><div class="cd-kpi-grid">${'<span class="rh-skel card-blk" style="height:64px"></span>'.repeat(4)}</div></section>
+        <section class="d-sec"><span class="rh-skel card-blk" style="height:120px"></span></section>
+      </div>`;
+    drawer.classList.add('open');
+    $('#customerScrim')?.classList.add('show');
+
+    api('rasadkhaneh_get_customer_detail', {
+      cust_key: key,
+      customer_id: meta.customer_id || 0,
+      email: meta.email || '',
+      phone: meta.phone || ''
+    }).then(data => {
+      if (state.activeCustomerKey !== key) return;
+      state.activeCustomerDetail = data;
+      renderCustomerDrawer(data);
+    }).catch(err => {
+      if (state.activeCustomerKey !== key) return;
+      console.error(err);
+      drawer.innerHTML = `
+        <div class="d-head">
+          <div><div class="t1" id="custDrawerTitle">پروفایل مشتری</div></div>
+          <button type="button" class="circle" data-close-cust-drawer aria-label="بستن">${CD_CLOSE_IC}</button>
+        </div>
+        <div class="d-body"><div style="padding:36px 16px;text-align:center;color:var(--danger);font-size:12.5px">${esc(err.message || 'خطا در دریافت اطلاعات مشتری')}</div></div>`;
+    });
+  }
+
+  function renderCustomerDrawer(detail) {
+    const drawer = $('#customerDrawer');
+    if (!drawer) return;
+    const p = detail.profile || {};
+    const m = detail.metrics || {};
+    const crm = detail.crm || {};
+    const top = Array.isArray(detail.topProducts) ? detail.topProducts : [];
+    const series = Array.isArray(detail.monthlySeries) ? detail.monthlySeries : [];
+    const orders = Array.isArray(detail.orders) ? detail.orders : [];
+    const segs = Array.isArray(p.segments) ? p.segments : [];
+    const isVip = segs.includes('vip');
+    const ch = Array.from(p.name || 'م')[0] || 'م';
+    cdSelectedTags = new Set((Array.isArray(crm.tags) ? crm.tags : []).map(String));
+
+    const kpi = (label, val, sub = '') =>
+      `<div class="cd-kpi"><span>${label}</span><b class="num">${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+    const member = p.customerId
+      ? `<span class="cd-member-pill">عضو #${faId(p.customerId)}</span>`
+      : '<span class="cd-member-pill is-guest">خریدار مهمان</span>';
+    const segLabels = segs.map(s => CUST_SEG_LABELS[s]).filter(Boolean);
+    const place = [p.state, p.city].filter(Boolean).join('، ') || 'نشانی ثبت نشده';
+
+    const maxQty = Math.max(1, ...top.map(t => Number(t.qty) || 0));
+    const prodHtml = top.length ? top.map(t => {
+      const pct = Math.max(4, Math.round(100 * (Number(t.qty) || 0) / maxQty));
+      const attrs = +t.id ? ` data-cd-prod="${+t.id}" data-cd-prod-name="${esc(t.name)}" role="button" tabindex="0"` : '';
+      return `<div class="cd-prod-row"${attrs}>
+        <span class="nm">${esc(t.name || '—')}</span>
+        <span class="qt">${fa(t.qty || 0)} عدد · ${money(t.total || 0)}</span>
+        <span class="cd-prod-bar"><i style="--w:${pct}%"></i></span>
+      </div>`;
+    }).join('') : '<div class="muted" style="font-size:12px">خریدی برای این مشتری ثبت نشده است.</div>';
+
+    const ordersHtml = orders.length ? `<div class="cd-orders-list">${orders.map(o => `
+      <div class="cd-order-item" data-status="${esc(o.status || '')}" data-cd-order="${+o.id}" role="button" tabindex="0">
+        <span class="dot"></span>
+        <div style="min-width:0">
+          <span class="oid num">#${faId(o.number || o.id)}</span>
+          <span class="odt">${esc(o.date || '')} · ${esc(o.statusLabel || '')} · ${fa(o.itemsCount || 0)} قلم</span>
+        </div>
+        <span class="oamt num">${money(o.total || 0)}</span>
+      </div>`).join('')}</div>` : '<div class="muted" style="font-size:12px">سفارشی ثبت نشده است.</div>';
+
+    drawer.innerHTML = `
+      <div class="d-head">
+        <div>
+          <div class="t1" id="custDrawerTitle">پروفایل ۳۶۰ درجه مشتری</div>
+          <div class="t2">${esc(p.name || 'مهمان')} · ${fa(p.orders || 0)} سفارش معتبر</div>
+        </div>
+        <button type="button" class="circle" data-close-cust-drawer aria-label="بستن">${CD_CLOSE_IC}</button>
+      </div>
+      <div class="d-body">
+        <div class="cd-hero">
+          <span class="cust-avatar-ring${isVip ? ' is-vip' : ''}" data-av-hue="${custHue(p.key)}"><span class="av">${esc(ch)}</span></span>
+          <div class="cd-hero-id">
+            <b>${esc(p.name || 'مهمان')}${member}</b>
+            <small>${esc(place)}${p.lastOrder && p.lastOrder !== '—' ? ` · آخرین سفارش ${esc(p.lastOrder)}` : ''}</small>
+          </div>
+          <div class="cd-actions">
+            ${p.phone ? `<a class="cd-act" href="tel:${esc(enDigits(p.phone))}">تماس</a>` : ''}
+            ${p.email ? `<a class="cd-act" href="mailto:${esc(p.email)}">ایمیل</a>` : ''}
+            ${p.editUrl ? `<a class="cd-act" href="${esc(p.editUrl)}" target="_blank" rel="noopener">کاربر وردپرس</a>` : ''}
+            <button type="button" class="cd-act" data-cd-all-orders>همه سفارش‌ها</button>
+            <button type="button" class="cd-act is-cta" data-cust-quick-order>سفارش سریع</button>
+          </div>
+        </div>
+
+        <div class="cd-kpi-grid">
+          ${kpi('مجموع خرید', shortMoney(m.totalSpent || 0))}
+          ${kpi('میانگین سبد خرید', shortMoney(m.aov || 0))}
+          ${kpi('سفارش‌های معتبر', fa(m.validOrders || 0), m.cancelledOrders ? `${fa(m.cancelledOrders)} لغو‌شده` : '')}
+          ${kpi('آخرین خرید', esc(m.lastOrder || '—'), m.daysSinceLast != null ? `${fa(m.daysSinceLast)} روز پیش` : '')}
+        </div>
+        <div class="cd-kpi-row">
+          ${kpi('کل تخفیف دریافتی', shortMoney(m.totalDiscount || 0))}
+          ${kpi('اولین خرید', esc(m.firstOrder || '—'))}
+          ${kpi('تعداد سفارش', `${fa(p.orders || 0)} سفارش`)}
+          ${kpi('بخش مشتری', segLabels.length ? segLabels.map(esc).join('، ') : 'عادی')}
+        </div>
+
+        <div class="cd-card cd-spark">
+          <h4>روند خرید ۶ ماه اخیر</h4>
+          <div id="cdMonthlyChart" class="kpi-chart" style="position:relative"><div class="viz-tip num" aria-hidden="true"></div></div>
+          <div class="cd-spark-lbls">${series.map(s => `<span>${esc(s.label || '')}</span>`).join('')}</div>
+        </div>
+
+        <div class="cd-split">
+          <div class="cd-card"><h4>پرتکرارترین محصولات</h4>${prodHtml}</div>
+          <div class="cd-card">
+            <h4>برچسب‌ها و یادداشت CRM</h4>
+            <div class="cd-crm-box">
+              <div class="cd-tag-chips" id="cdTagChips"></div>
+              <div style="display:flex;gap:6px">
+                <input type="text" id="cdTagInput" class="rh-ctl-input" style="height:30px;font-size:12px" placeholder="برچسب جدید…" maxlength="40">
+                <button type="button" class="btn" id="cdAddTagBtn" style="height:30px;padding:0 10px;font-size:11.5px;flex:none">افزودن</button>
+              </div>
+              <textarea id="cdNoteInput" maxlength="5000" placeholder="یادداشت داخلی درباره این مشتری…">${esc(crm.note || '')}</textarea>
+              <button type="button" class="btn primary" id="cdSaveCrmBtn" style="height:32px;padding:0 14px;font-size:12px">ذخیره CRM</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cd-card" style="margin-top:10px">
+          <h4>سفارش‌های اخیر</h4>
+          ${ordersHtml}
+        </div>
+      </div>`;
+
+    renderCdTagChips();
+    drawBarChart($('#cdMonthlyChart'), series.map(s => ({ t: s.label, v: Number(s.total) || 0 })), {
+      height: 64,
+      label: 'روند خرید ماهانه',
+      fmt: v => money(v)
+    });
+  }
+
+  function renderCdTagChips() {
+    const host = $('#cdTagChips');
+    if (!host) return;
+    const tags = Array.from(new Set([...CD_PRESET_TAGS, ...cdSelectedTags]));
+    host.innerHTML = tags.map(t => `<button type="button" class="cd-tag-chip${cdSelectedTags.has(t) ? ' is-on' : ''}" data-cd-tag="${esc(t)}" aria-pressed="${cdSelectedTags.has(t)}">${esc(t)}</button>`).join('');
+  }
+
+  function toggleCdTag(tag) {
+    const t = String(tag || '').trim();
+    if (!t) return;
+    if (cdSelectedTags.has(t)) cdSelectedTags.delete(t);
+    else if (cdSelectedTags.size >= 20) { toast('حداکثر ۲۰ برچسب مجاز است'); return; }
+    else cdSelectedTags.add(t);
+    renderCdTagChips();
+  }
+
+  function addCdTagFromInput() {
+    const input = $('#cdTagInput');
+    if (!input) return;
+    const t = input.value.trim().replace(/^[,،\s]+|[,،\s]+$/g, '').slice(0, 40);
+    if (!t) return;
+    if (cdSelectedTags.size >= 20) { toast('حداکثر ۲۰ برچسب مجاز است'); return; }
+    cdSelectedTags.add(t);
+    input.value = '';
+    renderCdTagChips();
+    input.focus();
+  }
+
+  async function saveCustomerCrm() {
+    const key = state.activeCustomerKey;
+    if (!key || cdCrmSaving) return;
+    const btn = $('#cdSaveCrmBtn');
+    cdCrmSaving = true;
+    if (btn) { btn.disabled = true; btn.textContent = 'در حال ذخیره…'; }
+    try {
+      const data = await api('rasadkhaneh_save_customer_crm', {
+        cust_key: key,
+        tags: Array.from(cdSelectedTags),
+        note: $('#cdNoteInput')?.value.trim() || ''
+      });
+      if (state.activeCustomerDetail) state.activeCustomerDetail.crm = data;
+      cdSelectedTags = new Set((Array.isArray(data.tags) ? data.tags : []).map(String));
+      renderCdTagChips();
+      const row = state.customers.find(c => c.key === key);
+      if (row) {
+        row.crmTags = Array.isArray(data.tags) ? data.tags : [];
+        row.hasCrmNote = !!String(data.note || '').trim();
+        renderCustomers();
+      }
+      toast('اطلاعات CRM مشتری ذخیره شد');
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'خطا در ذخیره اطلاعات CRM');
+    } finally {
+      cdCrmSaving = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'ذخیره CRM'; }
+    }
+  }
+
+  function prefillQuickOrderFromCustomer(profile = {}) {
+    const setVal = (sel, v) => { const el = $(sel); if (el) el.value = v || ''; };
+    const name = String(profile.name || '').trim();
+    if (name && name !== 'مهمان') setVal('#qoName', name);
+    setVal('#qoPhone', profile.phone);
+    setVal('#qoEmail', profile.email);
+    setVal('#qoCity', profile.city);
+    setVal('#qoAddress', profile.address);
+    setVal('#qoPostcode', profile.postcode);
+    const stateSel = $('#qoState');
+    if (stateSel) {
+      const target = String(profile.state || '').trim();
+      const opt = target ? Array.from(stateSel.options).find(o => o.value === target || o.textContent.trim() === target) : null;
+      stateSel.value = opt ? opt.value : '';
+    }
+  }
+
+  $('#customerScrim')?.addEventListener('click', closeCustomerDrawer);
+  $('#customerDrawer')?.addEventListener('click', e => {
+    if (e.target.closest('[data-close-cust-drawer]')) { closeCustomerDrawer(); return; }
+
+    if (e.target.closest('[data-cust-quick-order]')) {
+      const profile = (state.activeCustomerDetail && state.activeCustomerDetail.profile) || {};
+      closeCustomerDrawer();
+      openQuickOrderDrawer();
+      prefillQuickOrderFromCustomer(profile);
+      return;
+    }
+
+    if (e.target.closest('[data-cd-all-orders]')) {
+      const profile = (state.activeCustomerDetail && state.activeCustomerDetail.profile) || {};
+      const q = String(profile.phone || profile.email || profile.name || '').trim();
+      closeCustomerDrawer();
+      if (!q) return;
+      state.q = q;
+      state.status = 'all';
+      state.page = 1;
+      if ($('#q')) $('#q').value = q;
+      switchSection('orders');
+      renderChips();
+      fetchOrders();
+      return;
+    }
+
+    const orderEl = e.target.closest('[data-cd-order]');
+    if (orderEl) {
+      const oid = +orderEl.dataset.cdOrder;
+      if (oid) {
+        closeCustomerDrawer();
+        openOrderByPreference(oid);
+      }
+      return;
+    }
+
+    const prodEl = e.target.closest('[data-cd-prod]');
+    if (prodEl) {
+      closeCustomerDrawer();
+      openProductByName(prodEl.dataset.cdProd, prodEl.dataset.cdProdName);
+      return;
+    }
+
+    if (e.target.closest('#cdAddTagBtn')) { addCdTagFromInput(); return; }
+    if (e.target.closest('#cdSaveCrmBtn')) { saveCustomerCrm(); return; }
+
+    const tagChip = e.target.closest('[data-cd-tag]');
+    if (tagChip) { toggleCdTag(tagChip.dataset.cdTag); return; }
+  });
+  $('#customerDrawer')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'cdTagInput') {
+      e.preventDefault();
+      addCdTagFromInput();
+      return;
+    }
+    if (e.key === 'Enter' && e.target.matches?.('[data-cd-prod],[data-cd-order]')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
 
   let custSearchTimer;
   $('#customerSearch')?.addEventListener('input', e => {
@@ -3256,7 +3689,58 @@
       loadCustomers();
     }, 350);
   });
-  $('#refreshCustomersBtn')?.addEventListener('click', () => { loadCustomers(); toast('لیست مشتریان به‌روز شد'); });
+  $('#refreshCustomersBtn')?.addEventListener('click', () => { loadCustomers(true); toast('لیست مشتریان به‌روز شد'); });
+
+  let custExporting = false;
+  $('#exportCustomersCsvBtn')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    if (custExporting) return;
+    custExporting = true;
+    btn.disabled = true;
+    try {
+      const data = await api('rasadkhaneh_export_customers_csv', {
+        search: state.customersQuery,
+        segment: state.customersSegment,
+        city: state.customersCity
+      });
+      const bin = atob(String(data.csv || ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = data.filename || 'rasadkhaneh-customers.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      toast(`${fa(data.count || 0)} مشتری در فایل CSV ذخیره شد`);
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'خطا در خروجی CSV مشتریان');
+    } finally {
+      custExporting = false;
+      btn.disabled = false;
+    }
+  });
+  $('#customerSegmentTabs')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-cust-seg]');
+    if (!b || b.dataset.custSeg === state.customersSegment) return;
+    state.customersSegment = b.dataset.custSeg;
+    state.customersPage = 1;
+    renderCustomerSegments();
+    loadCustomers();
+  });
+  $('#customerCityFilter')?.addEventListener('change', e => {
+    state.customersCity = e.target.value;
+    state.customersPage = 1;
+    loadCustomers();
+  });
+  $('#customerSortBy')?.addEventListener('change', e => {
+    state.customersSort = e.target.value || 'total:desc';
+    state.customersPage = 1;
+    loadCustomers();
+  });
   $('#customersPages')?.addEventListener('click', e => {
     const b = e.target.closest('[data-page]');
     if (!b || b.disabled) return;
@@ -3264,40 +3748,144 @@
     loadCustomers();
   });
   $('#customersBody')?.addEventListener('click', e => {
+    const copyBtn = e.target.closest('[data-cust-copy]');
+    if (copyBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      copyToClipboard(copyBtn.dataset.custCopy, copyBtn, copyBtn.dataset.custCopy.includes('@') ? 'ایمیل' : 'شماره');
+      copyBtn.classList.add('is-done');
+      setTimeout(() => copyBtn.classList.remove('is-done'), 1500);
+      return;
+    }
     const btn = e.target.closest('[data-view-cust-orders]');
-    const row = e.target.closest('tr[data-cust-filter]');
-    const qVal = btn ? btn.dataset.viewCustOrders : (row ? row.dataset.custFilter : '');
-    if (!qVal) return;
-    state.q = qVal;
-    state.status = 'all';
-    state.page = 1;
-    if ($('#q')) $('#q').value = qVal;
-    switchSection('orders');
-    renderChips();
-    fetchOrders();
+    if (btn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const qVal = btn.dataset.viewCustOrders;
+      if (!qVal) return;
+      state.q = qVal;
+      state.status = 'all';
+      state.page = 1;
+      if ($('#q')) $('#q').value = qVal;
+      switchSection('orders');
+      renderChips();
+      fetchOrders();
+      return;
+    }
+    if (e.target.closest('a')) return;
+    const row = e.target.closest('tr[data-cust-key]');
+    if (row) {
+      openCustomerDrawer({
+        cust_key: row.dataset.custKey,
+        customer_id: row.dataset.custCid,
+        email: row.dataset.custEmail,
+        phone: row.dataset.custPhone
+      });
+    }
   });
 
   /* ================= Products Section ================= */
-  async function loadProducts() {
+  let prodAbortCtrl;
+
+  async function loadProducts(force = false) {
+    prodAbortCtrl?.abort();
+    const controller = prodAbortCtrl = new AbortController();
     const body = $('#productsBody');
     setCardLoading('#productsCard', true, 'در حال بارگذاری محصولات…');
-    if (body && !state.products.length) body.innerHTML = buildTableSkeletonRows(6, 5);
+    if (body && !state.products.length) body.innerHTML = buildTableSkeletonRows(8, 5);
     try {
       const data = await api('rasadkhaneh_get_products', {
         page: state.productsPage,
         per_page: state.productsPer,
-        search: state.productQuery
-      });
+        search: state.productQuery,
+        segment: state.productsSegment,
+        category: state.productsCategory,
+        sort_by: state.productsSort,
+        force: force ? 1 : 0
+      }, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       state.productsLoaded = true;
       state.products = data.rows || [];
       state.productsTotal = data.total || 0;
+      state.productsSummary = data.summary || null;
+      state.productsSegmentCounts = data.segmentCounts || null;
+      state.productsCategories = data.categories || [];
+      renderProductsKpis();
+      renderProductSegments();
+      populateProductCategories();
+      syncProdBulkBar();
       renderProducts();
+      return true;
     } catch (e) {
+      if (controller.signal.aborted || e.name === 'AbortError') return;
       console.error(e);
-      if (body) body.innerHTML = `<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--danger)">${esc(e.message || 'خطا در دریافت محصولات')}</td></tr>`;
+      if (!state.productsLoaded && body) body.innerHTML = `<tr><td colspan="8" style="padding:24px;text-align:center;color:var(--danger)">${esc(e.message || 'خطا در دریافت محصولات')}</td></tr>`;
+      else toast(e.message || 'خطا در دریافت محصولات');
     } finally {
-      setCardLoading('#productsCard', false);
+      if (prodAbortCtrl === controller) setCardLoading('#productsCard', false);
     }
+  }
+
+  function renderProductsKpis() {
+    const s = state.productsSummary || {};
+    const share = n => `${fa(s.totalProducts ? Math.round(100 * n / s.totalProducts) : 0)}٪ از کل محصولات`;
+    for (const [id, value] of Object.entries({
+      prodKpiTotal: fa(s.totalProducts || 0),
+      prodKpiPubDraftSub: `منتشرشده: ${fa(s.publishedCount || 0)} · پیش‌نویس: ${fa(s.draftCount || 0)}`,
+      prodKpiOutStock: fa(s.outOfStockCount || 0),
+      prodKpiOutSub: share(s.outOfStockCount || 0),
+      prodKpiLowStock: fa(s.lowStockCount || 0),
+      prodKpiLowSub: share(s.lowStockCount || 0),
+      prodKpiOnSale: fa(s.onSaleCount || 0),
+      prodKpiInvValueSub: `ارزش انبار: ${money(s.inventoryValue || 0)}`
+    })) {
+      const el = $('#' + id);
+      if (el) el.textContent = value;
+    }
+  }
+
+  function renderProductSegments() {
+    $$('#productSegmentTabs [data-prod-seg]').forEach(btn => {
+      const seg = btn.dataset.prodSeg;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-selected', String(seg === state.productsSegment));
+      btn.querySelector('.count').textContent = fa(state.productsSegmentCounts?.[seg] || 0);
+    });
+    $$('[data-prod-kpi-seg]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.prodKpiSeg === state.productsSegment)));
+  }
+
+  function populateProductCategories() {
+    const select = $('#productCatFilter');
+    if (!select) return;
+    select.replaceChildren(new Option('همه دسته‌ها', ''), ...state.productsCategories.map(c => new Option(c.name, c.slug)));
+    select.value = state.productsCategory;
+  }
+
+  function syncProdBulkBar() {
+    const selected = state.selectedProducts;
+    const bar = $('#prodBulkBar');
+    if (bar) bar.hidden = !selected.size;
+    const count = $('#prodBulkCount');
+    if (count) count.textContent = `${fa(selected.size)} مورد انتخاب شده`;
+    const all = $('#prodCheckAll');
+    if (all) {
+      const checked = state.products.filter(p => selected.has(+p.id)).length;
+      all.checked = !!checked && checked === state.products.length;
+      all.indeterminate = !!checked && !all.checked;
+      all.disabled = !state.products.length;
+    }
+    $$('#productsBody [data-prod-check]').forEach(box => { box.checked = selected.has(+box.dataset.prodCheck); });
+  }
+
+  function productVariationCard(p, v) {
+    const label = v.label || ('#' + v.id);
+    const stock = v.stockStatus === 'outofstock' ? 'ناموجود' : (v.stock == null ? 'موجود' : `موجودی: ${fa(v.stock)}`);
+    return `<div class="var-sub-card">
+      <div><b>${esc(label)}</b><span class="muted num">${esc(stock)}${v.sku ? ` · SKU: ${esc(v.sku)}` : ''}</span></div>
+      <label>قیمت عادی <input class="var-mini-inp" type="number" min="0" step="any" data-var-price value="${esc(v.regularPrice ?? v.price ?? '')}"></label>
+      <label>موجودی مستقل <input class="var-mini-inp" type="number" min="0" step="1" data-var-stock value="${esc(v.stock ?? '')}"></label>
+      <button type="button" class="var-mini-save" data-var-quick-save="${v.id}" data-parent-id="${p.id}" aria-label="ذخیره ${esc(label)}">ذخیره</button>
+    </div>`;
   }
 
   function renderProducts() {
@@ -3314,7 +3902,7 @@
     if (pWrap) pWrap.innerHTML = buildPagerHtml(state.productsPage, total, state.productsPer);
 
     if (!rows.length) {
-      body.innerHTML = '<tr><td colspan="6" class="muted" style="padding:28px;text-align:center">محصولی یافت نشد.</td></tr>';
+      body.innerHTML = '<tr><td colspan="8" class="muted" style="padding:28px;text-align:center">محصولی یافت نشد.</td></tr>';
       return;
     }
 
@@ -3344,6 +3932,18 @@
         stockHtml = `<span class="muted">موجود</span>`;
       }
 
+      if (p.discountPct > 0) {
+        priceHtml += `<span class="prod-disc-pill">٪${fa(p.discountPct)}-</span><del class="prod-strike">${money(p.regularPrice)}</del>`;
+      }
+      if (!isVar && p.manageStock) {
+        stockHtml = `<span class="prod-stock-ctrl">
+          <button type="button" class="prod-step-btn" data-prod-stock-step="-1" aria-label="کاهش موجودی" ${p.stock > 0 ? '' : 'disabled'}>−</button>
+          ${stockHtml}
+          <button type="button" class="prod-step-btn" data-prod-stock-step="1" aria-label="افزایش موجودی">+</button>
+        </span>`;
+      }
+      if (p.isLowStock) stockHtml += '<span class="prod-low-tag">رو به اتمام</span>';
+
       const varBadge = isVar
         ? `<button type="button" class="var-toggle-btn num" data-toggle-vars="${p.id}" aria-expanded="${isExpanded}" title="مشاهده متغیرهای این محصول">
              متغیر (${fa(p.variationsCount || vars.length)})
@@ -3355,27 +3955,10 @@
 
       let subRowHtml = '';
       if (isVar && isExpanded && vars.length) {
-        const cards = vars.map(v => {
-          const vStock = v.stockStatus === 'outofstock'
-            ? `<span style="color:var(--danger);font-weight:700;font-size:11px">ناموجود</span>`
-            : (v.stock !== null ? `<span class="muted num" style="font-size:11px">موجودی: ${fa(v.stock)}</span>` : `<span style="color:var(--ok);font-size:11px">موجود</span>`);
-          return `
-            <div class="var-sub-card">
-              <div style="min-width:0">
-                <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.label || ('#' + v.id))}</b>
-                <div style="display:flex;gap:8px;align-items:center;margin-top:2px">
-                  ${v.sku ? `<span class="muted num" style="font-size:10.5px">SKU: ${esc(v.sku)}</span>` : ''}
-                  ${vStock}
-                </div>
-              </div>
-              <div class="num" style="font-weight:700;white-space:nowrap;color:var(--accent-ink)">${shortMoney(v.price || 0)}</div>
-            </div>
-          `;
-        }).join('');
         subRowHtml = `
           <tr class="var-sub-row">
-            <td colspan="6" style="padding:10px 18px">
-              <div class="var-sub-grid">${cards}</div>
+            <td colspan="8" style="padding:10px 18px">
+              <div class="var-sub-grid">${vars.map(v => productVariationCard(p, v)).join('')}</div>
             </td>
           </tr>
         `;
@@ -3383,16 +3966,18 @@
 
       return `
         <tr data-product-id="${p.id}">
+          <td class="col-check"><input type="checkbox" class="row-check" data-prod-check="${p.id}" aria-label="انتخاب ${esc(p.name || 'محصول')}" ${state.selectedProducts.has(+p.id) ? 'checked' : ''}></td>
           <td>
             <div class="cust">
               <div class="thumb">${p.img ? `<img src="${esc(p.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : esc(ch)}</div>
               <div class="cust-info">
                 <b><span>${esc(p.name || '—')}</span>${varBadge}</b>
-                <span class="cust-sub">${p.sku ? `SKU: ${esc(p.sku)}` : `#${faId(p.id)}`}</span>
+                <span class="cust-sub">${p.sku ? `SKU: ${esc(p.sku)} <button type="button" class="prod-copy-sku" data-prod-copy="${esc(p.sku)}" aria-label="کپی کد محصول">${CUST_COPY_IC}</button>` : `#${faId(p.id)}`}</span>
               </div>
             </div>
           </td>
-          <td class="num" style="font-weight:600">${priceHtml}</td>
+          <td>${(p.categories || []).slice(0, 2).map(c => `<span class="prod-cat-chip">${esc(c.name)}</span>`).join(' ') || '—'}</td>
+          <td class="num prod-price-col">${priceHtml}</td>
           <td>${stockHtml}</td>
           <td><span class="badge" data-status="${p.status === 'publish' ? 'completed' : 'onhold'}">${esc(pubLabel)}</span></td>
           <td class="num">${fa(p.total_sales || 0)} فروش</td>
@@ -3405,86 +3990,120 @@
     }).join('');
   }
 
-  function openProductModal(id) {
-    const p = (state.products || []).find(x => +x.id === +id);
-    if (!p) return;
+  let pdAbortCtrl;
+  let activeProduct;
+
+  async function openProductModal(id, p = state.products.find(x => +x.id === +id)) {
     const drawer = $('#productDrawer');
+    if (!p || !drawer) return;
+    pdAbortCtrl?.abort();
+    const controller = pdAbortCtrl = new AbortController();
+    activeProduct = p;
     const isVar = p.type === 'variable';
-    const vars = Array.isArray(p.variations) ? p.variations : [];
-
-    const stockTxt = p.stockStatus === 'outofstock'
-      ? 'ناموجود'
-      : (isVar && vars.length
-        ? (p.stock !== null ? `${fa(p.stock)} عدد در مجموع (${fa(p.inStockVariations ?? vars.length)} از ${fa(vars.length)} متغیر موجود)` : `${fa(p.inStockVariations ?? vars.length)} از ${fa(vars.length)} متغیر موجود`)
-        : (p.stock === null ? 'موجود (بدون مدیریت عددی انبار)' : `${fa(p.stock)} عدد در انبار`));
-
-    const priceSummary = (isVar && (p.maxPrice || 0) > (p.minPrice || 0))
-      ? `از ${money(p.minPrice)} تا ${money(p.maxPrice)}`
-      : money(p.price || 0);
-
-    const varsListHtml = (isVar && vars.length) ? `
-      <section class="d-sec">
-        <div class="d-label">فهرست متغیرهای محصول (${fa(vars.length)} گونه)</div>
-        <div class="items">
-          ${vars.map(v => {
-            const vst = v.stockStatus === 'outofstock'
-              ? '<span style="color:var(--danger)">ناموجود</span>'
-              : (v.stock !== null ? `${fa(v.stock)} عدد موجود` : 'موجود');
-            return `
-              <div class="item">
-                <div class="thumb">${v.img ? `<img src="${esc(v.img)}" alt="" style="width:100%;height:100%;object-fit:cover">` : '•'}</div>
-                <div class="nm">
-                  <b>${esc(v.label || ('#' + v.id))}</b>
-                  <span class="num">${vst}${v.sku ? ` · SKU: ${esc(v.sku)}` : ''}</span>
-                </div>
-                <div class="pr num">${money(v.price || 0)}</div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      </section>
-    ` : '';
-
+    const vars = isVar ? (p.variations || []) : [];
+    const available = vars.filter(v => v.stockStatus !== 'outofstock');
+    const canOrder = p.status === 'publish' && (isVar ? available.length > 0 : p.type === 'simple' && p.stockStatus !== 'outofstock');
+    const field = (label, name, value, attrs = '') => `<label>${label}<input class="rh-ctl-input" name="${name}" value="${esc(value ?? '')}" ${attrs}></label>`;
+    const select = (label, name, value, choices, disabled = false) => `<label>${label}<select class="rh-ctl-input" name="${name}" ${disabled ? 'disabled' : ''}>${Object.entries(choices).map(([key, text]) => `<option value="${key}" ${key === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
+    const prices = 'type="number" min="0" step="any"' + (isVar ? ' disabled' : '');
     drawer.innerHTML = `
       <div class="d-head">
-        <div>
-          <div class="t1" id="productDrawerTitle">
-            ${esc(p.name || 'محصول')}
-            ${isVar ? `<span class="badge" data-status="processing" style="font-size:10.5px;margin-inline-start:6px">محصول متغیر</span>` : ''}
-          </div>
-          <div class="t2 num">${p.sku ? 'کد محصول (SKU): ' + esc(p.sku) : 'شناسه: #' + faId(p.id)}</div>
-        </div>
-        <button type="button" class="circle" data-close-product aria-label="بستن">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-        </button>
+        <div><div class="t1" id="productDrawerTitle">${esc(p.name || 'محصول')}</div>
+        <div class="t2 num">${p.sku ? 'SKU: ' + esc(p.sku) : '#' + faId(p.id)}</div></div>
+        <button type="button" class="circle" data-close-product aria-label="بستن">×</button>
       </div>
       <div class="d-body">
-        ${p.img ? `<div style="margin:8px 0 14px;display:flex;justify-content:center"><img src="${esc(p.img)}" alt="" style="width:96px;height:96px;object-fit:cover;border-radius:16px;border:1px solid var(--border)"></div>` : ''}
-        <section class="d-sec" style="padding-top:4px">
-          <div class="d-label">وضعیت انتشار ${p.viewUrl ? `<a href="${esc(p.viewUrl)}" target="_blank" rel="noopener">مشاهده در سایت ↗</a>` : ''}</div>
-          <span class="badge" data-status="${p.status === 'publish' ? 'completed' : 'onhold'}">${p.status === 'publish' ? 'منتشر شده' : 'پیش‌نویس'}</span>
-        </section>
-        <section class="d-sec">
-          <div class="d-label">مشخصات قیمت و موجودی</div>
-          <div class="totals">
-            <div class="r"><span>${isVar ? 'بازه قیمت' : 'قیمت فعلی'}</span><b class="num">${esc(priceSummary)}</b></div>
-            ${!isVar && p.salePrice !== null && p.regularPrice > p.salePrice ? `<div class="r"><span>قیمت قبل از تخفیف</span><b class="num" style="text-decoration:line-through">${money(p.regularPrice)}</b></div>` : ''}
-            <div class="r"><span>وضعیت انبار</span><b class="num">${esc(stockTxt)}</b></div>
-            <div class="r"><span>تعداد کل فروش</span><b class="num">${fa(p.total_sales || 0)} عدد</b></div>
-            <div class="r"><span>شناسه محصول</span><b class="num">#${faId(p.id)}</b></div>
+        <section class="pd-hero">
+          ${p.img ? `<img src="${esc(p.img)}" alt="">` : ''}
+          <div>
+            ${isVar ? '<span class="badge" data-status="processing">محصول متغیر</span>' : ''}
+            <b class="num">${isVar && p.maxPrice > p.minPrice ? `${money(p.minPrice)} تا ${money(p.maxPrice)}` : money(p.price)}</b>
+            ${p.viewUrl ? `<a href="${esc(p.viewUrl)}" target="_blank" rel="noopener">مشاهده در سایت ↗</a>` : ''}
           </div>
         </section>
-        ${varsListHtml}
+        <section class="d-sec">
+          <div class="d-label">فروش ۳۰ روز اخیر</div>
+          <div class="pd-kpi-row">
+            <div>درآمد ۳۰ روزه <b class="num" id="pdRevenue30d">—</b></div>
+            <div>تعداد فروش ۳۰ روزه <b class="num" id="pdUnits30d">—</b></div>
+            <div>کل فروش <b class="num">${fa(p.total_sales || 0)}</b></div>
+          </div>
+          <div id="pdSalesChart"><div class="viz-tip num" aria-hidden="true"></div></div>
+        </section>
+        <form class="pd-quick-form" id="pdQuickForm">
+          ${field('نام محصول', 'name', p.name, 'required')}
+          ${field('کد محصول (SKU)', 'sku', p.sku)}
+          ${field('قیمت عادی', 'regular_price', p.regularPrice, prices)}
+          ${field('قیمت فروش ویژه', 'sale_price', p.salePrice, prices)}
+          ${field('موجودی', 'stock_qty', p.stock, 'type="number" min="0" step="1"' + (isVar ? ' disabled' : ''))}
+          ${select('وضعیت انتشار', 'status', p.status, { publish: 'منتشرشده', draft: 'پیش‌نویس', pending: 'در انتظار بررسی', private: 'خصوصی' })}
+          ${select('وضعیت انبار', 'stock_status', p.stockStatus, { instock: 'موجود', outofstock: 'ناموجود', onbackorder: 'پیش‌سفارش' }, isVar)}
+          <label><input type="checkbox" name="manage_stock" ${p.manageStock ? 'checked' : ''} ${isVar ? 'disabled' : ''}> مدیریت عددی موجودی</label>
+        </form>
+        ${vars.length ? `<section class="d-sec"><div class="d-label">ویرایش متغیرها</div><div class="var-sub-grid">${vars.map(v => productVariationCard(p, v)).join('')}</div></section>` : ''}
+        <section class="d-sec">
+          <div class="d-label">سفارش‌های اخیر</div>
+          <div id="pdRecentOrders" class="pd-orders-list" aria-live="polite" aria-busy="true">
+            <div class="rh-skel pill" aria-hidden="true"></div><div class="muted">در حال دریافت سفارش‌ها…</div>
+          </div>
+        </section>
+        ${isVar && canOrder ? `<label>متغیر سفارش سریع <select id="pdOrderVariation" class="rh-ctl-input"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select></label>` : ''}
       </div>
-      <div class="d-foot">
-        <button type="button" class="btn" data-close-product>بستن</button>
-        ${p.editUrl ? `<a class="btn primary" href="${esc(p.editUrl)}" target="_blank" rel="noopener">ویرایش محصول در ووکامرس</a>` : ''}
+      <div class="d-foot" style="flex-wrap:wrap">
+        <button type="submit" form="pdQuickForm" class="btn primary">ذخیره تغییرات</button>
+        <button type="button" class="btn" data-pd-add-to-qo ${canOrder ? '' : 'disabled'}>سفارش سریع با این محصول</button>
+        <button type="button" class="btn" data-pd-duplicate>تکثیر</button>
+        ${p.editUrl ? `<a class="btn" href="${esc(p.editUrl)}" target="_blank" rel="noopener">ویرایش ووکامرس</a>` : ''}
       </div>`;
-    drawer.classList.add('open');
+    drawer.classList.add('drawer-wide', 'open');
     $('#productScrim')?.classList.add('show');
+    drawer.querySelector('[data-close-product]').focus();
+
+    const form = $('#pdQuickForm');
+    const values = () => {
+      const fields = Object.fromEntries(new FormData(form));
+      const manage = form.elements.manage_stock;
+      if (!manage.disabled) fields.manage_stock = manage.checked ? '1' : '0';
+      return fields;
+    };
+    const initial = values();
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const fields = Object.fromEntries(Object.entries(values()).filter(([key, value]) => value !== initial[key]));
+      if (!Object.keys(fields).length) return;
+      if (fields.stock_qty === '' || fields.regular_price === '') return toast('قیمت عادی و موجودی نمی‌توانند خالی باشند');
+      form.inert = true;
+      try {
+        const saved = await updateProduct({ ...fields, product_id: p.id }, drawer.querySelector('[form="pdQuickForm"]'));
+        if (saved && !controller.signal.aborted) closeProductModal();
+      } finally {
+        form.inert = false;
+      }
+    });
+
+    const recent = $('#pdRecentOrders');
+    try {
+      const detail = await api('rasadkhaneh_get_product_detail', { product_id: id }, { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      $('#pdRevenue30d').textContent = money(detail.revenue30d || 0);
+      $('#pdUnits30d').textContent = fa(detail.units30d || 0);
+      const series = (detail.series || []).map(s => ({ t: s.label, v: s.units }));
+      drawBarChart($('#pdSalesChart'), series, { height: 64, label: 'روند تعداد فروش در ۳۰ روز اخیر' });
+      if (series.length) $('#pdSalesChart').insertAdjacentHTML('afterend', `<details><summary>داده‌های نمودار تعداد فروش</summary><table><thead><tr><th scope="col">شروع بازه</th><th scope="col">تعداد</th></tr></thead><tbody>${series.map(s => `<tr><td>${esc(s.t)}</td><td class="num">${fa(s.v)}</td></tr>`).join('')}</tbody></table></details>`);
+      recent.innerHTML = (detail.recentOrders || []).map(o => `<button type="button" data-pd-order-id="${o.id}">
+        <b class="num">#${faId(o.number || o.id)}</b><span>${esc(o.customerName)}</span>
+        <span class="odt">${esc(o.date)} · ${fa(o.qty)} عدد</span><span>${esc(o.statusLabel)}</span>
+        <span class="oamt num">${money(o.total)}</span></button>`).join('') || '<div class="muted">سفارش اخیری یافت نشد.</div>';
+    } catch (e) {
+      if (!controller.signal.aborted && e.name !== 'AbortError') recent.textContent = e.message || 'خطا در دریافت جزئیات فروش';
+    } finally {
+      recent.removeAttribute('aria-busy');
+    }
   }
 
   function closeProductModal() {
+    pdAbortCtrl?.abort();
+    activeProduct = null;
     $('#productDrawer')?.classList.remove('open');
     $('#productScrim')?.classList.remove('show');
   }
@@ -3498,7 +4117,95 @@
       loadProducts();
     }, 350);
   });
-  $('#refreshProductsBtn')?.addEventListener('click', () => { loadProducts(); toast('لیست محصولات به‌روز شد'); });
+  $('#refreshProductsBtn')?.addEventListener('click', async () => {
+    if (await loadProducts(true)) toast('لیست محصولات به‌روز شد');
+  });
+  $('#exportProductsCsvBtn')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const data = await api('rasadkhaneh_export_products_csv', {
+        search: state.productQuery,
+        segment: state.productsSegment,
+        category: state.productsCategory
+      });
+      downloadCsv(data.csv, data.filename || 'products.csv');
+      toast('فایل CSV محصولات آماده شد');
+    } catch (err) {
+      toast(err.message || 'خطا در خروجی CSV محصولات');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  function filterProducts(key, value) {
+    state[key] = value;
+    state.productsPage = 1;
+    renderProductSegments();
+    loadProducts();
+  }
+  $$('#productSegmentTabs [data-prod-seg], #productsKpis [data-prod-kpi-seg]').forEach(btn => {
+    btn.addEventListener('click', () => filterProducts('productsSegment', btn.dataset.prodSeg || btn.dataset.prodKpiSeg));
+    if (btn.dataset.prodKpiSeg) btn.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      btn.click();
+    });
+  });
+  $('#productCatFilter')?.addEventListener('change', e => filterProducts('productsCategory', e.target.value));
+  $('#productSortBy')?.addEventListener('change', e => filterProducts('productsSort', e.target.value));
+  $('#prodCheckAll')?.addEventListener('change', e => {
+    for (const p of state.products) {
+      if (e.target.checked) state.selectedProducts.add(+p.id);
+      else state.selectedProducts.delete(+p.id);
+    }
+    syncProdBulkBar();
+  });
+  $('#prodBulkClearBtn')?.addEventListener('click', () => {
+    state.selectedProducts.clear();
+    syncProdBulkBar();
+  });
+  const prodBulkOp = $('#prodBulkOpSelect');
+  const prodBulkVal = $('#prodBulkValInput');
+  function syncProdBulkValue() {
+    if (!prodBulkOp || !prodBulkVal) return;
+    const op = prodBulkOp.value;
+    prodBulkVal.hidden = prodBulkVal.disabled = op === 'clear_sale' || op.startsWith('status_') || op === 'stock_instock' || op === 'stock_outofstock';
+  }
+  prodBulkOp?.addEventListener('change', syncProdBulkValue);
+  syncProdBulkValue();
+  $('#prodBulkApplyBtn')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    if (btn.disabled || !prodBulkOp || !prodBulkVal || !state.selectedProducts.size) return;
+    const value = prodBulkVal.disabled ? undefined : prodBulkVal.value;
+    if (value === '') {
+      toast('مقدار عملیات را وارد کنید');
+      prodBulkVal.focus();
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const data = await api('rasadkhaneh_bulk_products', {
+        ids: [...state.selectedProducts],
+        bulk_op: prodBulkOp.value,
+        value
+      });
+      state.selectedProducts.clear();
+      syncProdBulkBar();
+      toast(`${fa(data.updated)} محصول به‌روز شد`);
+      await loadProducts(true);
+    } catch (err) {
+      toast(err.message || 'خطا در عملیات گروهی محصولات');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $('#productsBody')?.addEventListener('change', e => {
+    const box = e.target.closest('[data-prod-check]');
+    if (!box) return;
+    if (box.checked) state.selectedProducts.add(+box.dataset.prodCheck);
+    else state.selectedProducts.delete(+box.dataset.prodCheck);
+    syncProdBulkBar();
+  });
   $('#newProductBtn')?.addEventListener('click', () => {
     window.open(SB.newProductUrl || ((SB.adminUrl || '/wp-admin/') + 'post-new.php?post_type=product'), '_blank');
   });
@@ -3508,7 +4215,84 @@
     state.productsPage = +b.dataset.page;
     loadProducts();
   });
+  const pendingProdEdits = new Set();
+  async function updateProduct(payload, btn) {
+    const id = +payload.product_id;
+    if (pendingProdEdits.has(id)) return;
+    pendingProdEdits.add(id);
+    if (btn) btn.disabled = true;
+    try {
+      const data = await api('rasadkhaneh_quick_update_product', payload);
+      const row = !payload.variation_id && state.products.find(p => +p.id === id);
+      if (row) {
+        row.name = payload.name ?? row.name;
+        row.sku = payload.sku ?? row.sku;
+        row.status = data.status;
+        if (row.type !== 'variable') {
+          Object.assign(row, data);
+          if (!row.manageStock) row.stock = null;
+          row.isLowStock = row.stockStatus !== 'outofstock' && row.stock > 0 && row.stock <= 5;
+          row.discountPct = row.regularPrice > row.price ? Math.round(100 * (row.regularPrice - row.price) / row.regularPrice) : 0;
+        }
+        renderProducts();
+      }
+      toast('تغییرات ذخیره شد');
+      await loadProducts(true);
+      return data;
+    } catch (e) {
+      toast(e.message || 'خطا در ذخیره محصول');
+    } finally {
+      pendingProdEdits.delete(id);
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  async function saveProductVariation(btn) {
+    const card = btn.closest('.var-sub-card');
+    const price = card.querySelector('[data-var-price]');
+    const stock = card.querySelector('[data-var-stock]');
+    const payload = { product_id: btn.dataset.parentId, variation_id: btn.dataset.varQuickSave };
+    if (!price.reportValidity() || !stock.reportValidity()) return;
+    if (price.value !== price.defaultValue) {
+      if (!price.value) return toast('قیمت عادی را وارد کنید');
+      payload.regular_price = price.value;
+    }
+    if (stock.value !== stock.defaultValue) {
+      if (!stock.value) return toast('موجودی را وارد کنید');
+      payload.stock_qty = stock.value;
+      payload.manage_stock = 1;
+    }
+    if (Object.keys(payload).length === 2) return;
+    const saved = await updateProduct(payload, btn);
+    if (!saved) return;
+    const v = +activeProduct?.id === +payload.product_id && activeProduct.variations?.find(v => +v.id === +payload.variation_id);
+    if (v) Object.assign(v, saved);
+    if (payload.regular_price !== undefined) price.defaultValue = String(saved.regularPrice);
+    if (payload.stock_qty !== undefined) stock.defaultValue = String(saved.stock);
+  }
+
   $('#productsBody')?.addEventListener('click', e => {
+    const copy = e.target.closest('[data-prod-copy]');
+    if (copy) {
+      e.stopPropagation();
+      return copyToClipboard(copy.dataset.prodCopy, copy, 'SKU');
+    }
+    const variation = e.target.closest('[data-var-quick-save]');
+    if (variation) {
+      e.stopPropagation();
+      return saveProductVariation(variation);
+    }
+    const step = e.target.closest('[data-prod-stock-step]');
+    if (step) {
+      e.stopPropagation();
+      const p = state.products.find(p => +p.id === +step.closest('tr').dataset.productId);
+      if (!step.disabled && p?.manageStock) {
+        const newQty = Math.max(0, Number(p.stock) + Number(step.dataset.prodStockStep));
+        return updateProduct({ product_id: p.id, stock_qty: newQty, manage_stock: 1 }, step);
+      }
+      return;
+    }
+    if (e.target.closest('.col-check, input, label')) return;
     const varBtn = e.target.closest('[data-toggle-vars]');
     if (varBtn) {
       e.preventDefault();
@@ -3523,29 +4307,102 @@
     if (row) openProductModal(row.dataset.productId);
   });
   $('#productScrim')?.addEventListener('click', closeProductModal);
-  $('#productDrawer')?.addEventListener('click', e => {
-    if (e.target.closest('[data-close-product]')) closeProductModal();
+  $('#productDrawer')?.addEventListener('click', async e => {
+    if (e.target.closest('[data-close-product]')) return closeProductModal();
+    const variation = e.target.closest('[data-var-quick-save]');
+    if (variation) {
+      e.stopPropagation();
+      return saveProductVariation(variation);
+    }
+    const order = e.target.closest('[data-pd-order-id]');
+    if (order) {
+      closeProductModal();
+      return openOrder(+order.dataset.pdOrderId);
+    }
+    const p = activeProduct;
+    if (!p || pendingProdEdits.has(+p.id)) return;
+    const duplicate = e.target.closest('[data-pd-duplicate]');
+    if (duplicate) {
+      duplicate.disabled = true;
+      try {
+        await api('rasadkhaneh_duplicate_product', { product_id: p.id });
+        toast('نسخهٔ پیش‌نویس محصول ایجاد شد');
+        await loadProducts(true);
+      } catch (err) {
+        toast(err.message || 'خطا در تکثیر محصول');
+      } finally {
+        duplicate.disabled = false;
+      }
+      return;
+    }
+    if (e.target.closest('[data-pd-add-to-qo]')) {
+      const item = p.type === 'variable' ? p.variations.find(v => +v.id === +$('#pdOrderVariation')?.value) : p;
+      if (!item) return toast('ابتدا متغیر محصول را انتخاب کنید');
+      if (item.stockStatus === 'outofstock') return toast('محصول ناموجود است');
+      const existing = state.qoCart.find(x => +x.product_id === +item.id);
+      if (existing) existing.qty++;
+      else state.qoCart.push({ product_id: +item.id, name: item === p ? p.name : `${p.name} (${item.label || '#' + item.id})`, price: Number(item.price) || 0, qty: 1 });
+      closeProductModal();
+      openQuickOrderDrawer();
+    }
   });
 
   /* ================= Comprehensive Reports Section ================= */
-  async function loadReports(days = 30) {
+  const REPORT_CACHE_TTL = 3 * 60 * 1000;
+  const REP_PALETTE = ['var(--c-emerald)', 'var(--c-indigo)', 'var(--c-amber)', 'var(--c-rose)', 'var(--accent)', 'var(--muted-2)'];
+  const faCompact = new Intl.NumberFormat('fa-IR', { notation: 'compact', maximumFractionDigits: 1 });
+  const faPct = p => {
+    const n = Number(p) || 0;
+    return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: n > 0 && n < 10 ? 1 : 0 }).format(n) + '٪';
+  };
+  let reportsAbortCtrl = null;
+
+  const setReportCardsLoading = (on, label) => {
+    setCardLoading('#repMainChartCard', on, label);
+    $$('#section-reports .rep-card.rh-loadable').forEach(c => c.classList.toggle('is-loading', !!on));
+  };
+
+  async function loadReports(days = 30, force = false) {
     state.reportDays = days;
     $$('#reportRangeTabs [data-rep-days]').forEach(btn => {
-      btn.setAttribute('aria-selected', String(+btn.dataset.repDays === +days));
+      btn.setAttribute('aria-selected', String(!state.reportDateFrom && +btn.dataset.repDays === +days));
     });
+    const params = { days };
+    if (state.reportDateFrom) params.date_from = state.reportDateFrom;
+    if (state.reportDateTo) params.date_to = state.reportDateTo;
+    const key = [days, state.reportDateFrom, state.reportDateTo].join('|');
+
+    const hit = state.reportCache[key];
+    if (!force && hit && Date.now() - hit.t < REPORT_CACHE_TTL) {
+      reportsAbortCtrl?.abort();
+      reportsAbortCtrl = null;
+      setReportCardsLoading(false);
+      state.reportData = hit.data;
+      renderReports(hit.data);
+      return;
+    }
+
+    reportsAbortCtrl?.abort();
+    const ctrl = reportsAbortCtrl = new AbortController();
     const subEl = $('#repChartSubtitle');
     if (subEl) subEl.textContent = 'در حال دریافت داده‌های تحلیلی…';
-    setCardLoading('#repMainChartCard', true, 'در حال تحلیل گزارش فروش…');
+    setReportCardsLoading(true, 'در حال تحلیل گزارش فروش…');
     try {
-      const r = await api('rasadkhaneh_get_reports', { days });
+      if (force) params.force = true;
+      const r = await api('rasadkhaneh_get_reports', params, { signal: ctrl.signal });
+      state.reportCache[key] = { t: Date.now(), data: r };
       state.reportData = r;
       renderReports(r);
     } catch (e) {
+      if (e.name === 'AbortError') return;
       console.error(e);
       if (subEl) subEl.textContent = 'خطا در بارگذاری گزارش‌ها';
       toast(e.message || 'خطا در دریافت گزارش‌ها');
     } finally {
-      setCardLoading('#repMainChartCard', false);
+      if (reportsAbortCtrl === ctrl) {
+        reportsAbortCtrl = null;
+        setReportCardsLoading(false);
+      }
     }
   }
 
@@ -3557,20 +4414,57 @@
       return;
     }
     const maxVal = Math.max(1, ...rows.map(r => Number(opts.getValue(r)) || 0));
-    host.innerHTML = rows.map(r => {
+    host.innerHTML = rows.map((r, i) => {
       const val = Number(opts.getValue(r)) || 0;
       const pct = Math.max(3, Math.round((val / maxVal) * 100));
+      const color = typeof opts.color === 'function' ? opts.color(r, i) : opts.color;
+      const rank = opts.rank ? `<span class="rep-rank${i < 3 ? ` rep-rank-${i + 1}` : ''} num">${fa(i + 1)}</span>` : '';
+      const rowAttrs = opts.getRowAttrs ? ` ${opts.getRowAttrs(r)} role="button" tabindex="0"` : '';
       return `
-        <div class="rep-row">
+        <div class="rep-row${opts.getRowAttrs ? ' is-clickable' : ''}" ${opts.attrs ? opts.attrs(r) : ''}${rowAttrs}>
           <div class="rep-row-top">
-            <span class="rep-row-title">${opts.renderTitle(r)}</span>
+            <span class="rep-row-title">${rank}${opts.renderTitle(r)}</span>
             <span class="rep-row-meta num">${opts.renderMeta(r)}</span>
           </div>
           <div class="rep-bar-track">
-            <div class="rep-bar-fill" style="width:${pct}%;${opts.color ? `background:${opts.color}` : ''}"></div>
+            <div class="rep-bar-fill" style="width:${pct}%;${color ? `background:${color}` : ''}"></div>
           </div>
         </div>`;
     }).join('');
+  }
+
+  function renderDonutChart(el, items, opts = {}) {
+    if (!el) return;
+    const total = items.reduce((a, d) => a + Math.max(0, Number(d.value) || 0), 0);
+    if (!items.length || total <= 0) { el.innerHTML = ''; return; }
+    const size = 148, r = 60, C = 2 * Math.PI * r;
+    const gap = items.length > 1 ? 2 : 0;
+    let offset = 0;
+    const segs = items.map((d, i) => {
+      const len = (Math.max(0, Number(d.value) || 0) / total) * C;
+      const dash = Math.max(0.5, len - gap);
+      const s = `<circle class="rep-donut-seg" data-i="${i}" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${d.color}"
+        stroke-dasharray="${dash.toFixed(2)} ${(C - dash).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"><title>${esc(d.label)}</title></circle>`;
+      offset += len;
+      return s;
+    }).join('');
+    const centerHtml = (value, label) => `<strong class="num">${value}</strong><span>${esc(label)}</span>`;
+    const defValue = opts.centerValue ?? fa(items.length);
+    const defLabel = opts.centerLabel ?? '';
+    el.innerHTML = `
+      <svg viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(opts.label || '')}">
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--surface-3)" stroke-width="18"/>
+        ${segs}
+      </svg>
+      <div class="rep-donut-center">${centerHtml(defValue, defLabel)}</div>`;
+    const center = el.querySelector('.rep-donut-center');
+    el.querySelectorAll('.rep-donut-seg').forEach(seg => {
+      seg.addEventListener('pointerenter', () => {
+        const d = items[+seg.dataset.i];
+        center.innerHTML = centerHtml(faPct((d.value / total) * 100), d.label);
+      });
+    });
+    el.onpointerleave = () => { center.innerHTML = centerHtml(defValue, defLabel); };
   }
 
   function renderReports(r) {
@@ -3585,62 +4479,208 @@
     setHtml('repItemsSoldSub', `تعداد اقلام فروخته‌شده: <b class="num" style="color:var(--ink-2)">${fa(r.itemsSold || 0)} قلم</b>`);
     setHtml('repShippingTotal', shortMoney(r.shippingTotal || 0));
     setHtml('repDiscountSub', `مجموع تخفیف‌ها: <b class="num" style="color:var(--ink-2)">${money(r.discountTotal || 0)}</b>`);
+    setHtml('repSuccessRateSub', `نرخ موفقیت: <b class="num" style="color:var(--ink-2)">${faPct(r.successRate)}</b>`);
+    setHtml('repRefundSub', (r.refundedTotal || 0) > 0
+      ? `مسترد: <b class="num" style="color:var(--danger)">${money(r.refundedTotal)}</b>`
+      : '');
 
-    const subEl = $('#repChartSubtitle');
-    if (subEl) subEl.textContent = `روند درآمد سفارش‌های پرداخت‌شده در ${fa(r.days)} روز گذشته`;
-
-    const chartItems = (r.chart || []).map(c => ({ t: c.label, v: c.sales, count: c.count }));
-    const drawRep = () => {
-      if (chartItems.length >= 2) {
-        drawAreaChart($('#repMainChart'), chartItems, {
-          height: 184,
-          label: 'نمودار روند فروش',
-          fmt: (v, extra) => `${money(v)} (${fa(extra?.count || 0)} سفارش)`
-        });
-      } else if (chartItems.length === 1) {
-        drawBarChart($('#repMainChart'), chartItems, {
-          height: 184,
-          label: 'نمودار روند فروش',
-          fmt: v => money(v)
-        });
+    const prev = r.prev || null;
+    [['repGrossDelta', 'grossSales'], ['repPaidDelta', 'paidOrdersCount'], ['repAovDelta', 'aov']].forEach(([id, k]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (prev) {
+        formatPctBadge(el, r[k], prev[k]);
+        el.title = 'نسبت به بازه مشابه قبلی';
+      } else {
+        el.className = 'delta';
+        el.innerHTML = '';
       }
+    });
+
+    const isCount = state.reportMetric === 'count';
+    const subEl = $('#repChartSubtitle');
+    if (subEl) subEl.textContent = isCount
+      ? `روند تعداد سفارش‌های ثبت‌شده در ${fa(r.days)} روز`
+      : `روند درآمد سفارش‌های پرداخت‌شده در ${fa(r.days)} روز`;
+    $$('#repChartMetricTabs [data-rep-metric]').forEach(btn => {
+      btn.setAttribute('aria-selected', String(btn.dataset.repMetric === state.reportMetric));
+    });
+
+    const days = Math.max(1, Number(r.days) || 1);
+    setHtml('repChartAvgPill', isCount
+      ? `میانگین روزانه: ${fa(Math.round(((r.allOrdersCount || 0) / days) * 10) / 10)} سفارش`
+      : `میانگین روزانه: ${shortMoney(r.dailyAvgSales || 0)}`);
+
+    const chartEl = $('#repMainChart');
+    chartEl?.classList.toggle('is-orders-metric', isCount);
+    const chartItems = (r.chart || []).map(c => ({ t: c.label, v: isCount ? c.count : c.sales, sales: c.sales, count: c.count }));
+    const chartOpts = {
+      height: 216,
+      label: isCount ? 'نمودار روند تعداد سفارش' : 'نمودار روند فروش',
+      yFmt: v => faCompact.format(Math.round(v)),
+      fmt: isCount
+        ? (v, extra) => `${fa(v)} سفارش (${money(extra?.sales || 0)})`
+        : (v, extra) => `${money(v)} (${fa(extra?.count || 0)} سفارش)`
     };
-    drawRep();
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(drawRep);
+    if (chartItems.length >= 2) drawAreaChart(chartEl, chartItems, chartOpts);
+    else if (chartItems.length === 1) drawBarChart(chartEl, chartItems, chartOpts);
 
     renderProgressList('#repStatusList', r.byStatus || [], {
       emptyText: 'سفارشی در این بازه وجود ندارد.',
       getValue: x => x.count,
+      attrs: x => `data-status="${esc(x.status)}"`,
+      getRowAttrs: x => `data-rep-status="${esc(x.status)}"`,
       renderTitle: x => `<span class="badge" data-status="${esc(x.status)}">${esc(x.label)}</span>`,
-      renderMeta: x => `<b>${fa(x.count)} سفارش</b> <span class="muted">(${money(x.total)})</span>`,
-      color: 'var(--c-indigo)'
+      renderMeta: x => `<b>${fa(x.count)} سفارش</b> <span class="muted">(${money(x.total)})</span>`
     });
-    renderProgressList('#repGatewayList', r.byGateway || [], {
+
+    const gateways = r.byGateway || [];
+    const gwColor = (x, i) => REP_PALETTE[i % REP_PALETTE.length];
+    renderDonutChart($('#repGatewayDonut'), gateways.map((x, i) => ({ label: x.title, value: x.total, color: gwColor(x, i) })), {
+      label: 'سهم درگاه‌های پرداخت',
+      centerValue: fa(gateways.reduce((a, x) => a + (Number(x.count) || 0), 0)),
+      centerLabel: 'تراکنش موفق'
+    });
+    renderProgressList('#repGatewayList', gateways, {
       emptyText: 'تراکنش موفقی در این بازه ثبت نشده است.',
       getValue: x => x.total,
+      getRowAttrs: x => (x.gateway ? `data-rep-gateway="${esc(x.gateway)}"` : ''),
       renderTitle: x => esc(x.title),
       renderMeta: x => `<b>${money(x.total)}</b> <span class="muted">(${fa(x.count)})</span>`,
-      color: 'var(--c-emerald)'
+      color: gwColor
     });
     renderProgressList('#repTopProducts', r.topProducts || [], {
       emptyText: 'فروش محصولی در این بازه ثبت نشده است.',
+      rank: true,
       getValue: x => x.total,
+      getRowAttrs: x => `data-rep-product-id="${esc(x.id)}" data-rep-product-name="${esc(x.name)}"`,
       renderTitle: x => esc(x.name),
-      renderMeta: x => `<b>${money(x.total)}</b> <span class="muted">(${fa(x.qty)} عدد)</span>`,
+      renderMeta: x => `<b>${money(x.total)}</b> <span class="muted">(${fa(x.qty)} عدد · ${faPct(x.sharePct)})</span>`,
       color: 'var(--c-rose)'
     });
     renderProgressList('#repTopCities', r.topCities || [], {
       emptyText: 'اطلاعات شهری برای سفارش‌ها ثبت نشده است.',
+      rank: true,
       getValue: x => x.count,
+      getRowAttrs: x => `data-rep-city="${esc(x.city)}"`,
       renderTitle: x => esc(x.city),
-      renderMeta: x => `<b>${fa(x.count)} سفارش</b> <span class="muted">(${money(x.total)})</span>`,
+      renderMeta: x => `<b>${fa(x.count)} سفارش</b> <span class="muted">(${faPct(x.sharePct)})</span>`,
       color: 'var(--c-amber)'
     });
   }
 
   $('#reportRangeTabs')?.addEventListener('click', e => {
     const btn = e.target.closest('[data-rep-days]');
-    if (btn) loadReports(+btn.dataset.repDays);
+    if (!btn) return;
+    // Presets override any custom range.
+    state.reportDateFrom = state.reportDateTo = '';
+    ['#repDateFrom', '#repDateTo', '#repDateFromDisplay', '#repDateToDisplay'].forEach(s => { if ($(s)) $(s).value = ''; });
+    loadReports(+btn.dataset.repDays);
+  });
+
+  $('#repChartMetricTabs')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-rep-metric]');
+    if (!btn || btn.dataset.repMetric === state.reportMetric) return;
+    state.reportMetric = btn.dataset.repMetric;
+    renderReports(state.reportData); // also syncs aria-selected
+  });
+
+  [['#repDateFromDisplay', '#repDateFrom'], ['#repDateToDisplay', '#repDateTo']].forEach(([disp, iso]) => {
+    $(disp)?.addEventListener('click', e => {
+      e.stopPropagation();
+      openJalaliPicker($(disp), $(iso));
+    });
+  });
+
+  $('#repApplyCustomRangeBtn')?.addEventListener('click', () => {
+    const from = $('#repDateFrom')?.value || '';
+    const to = $('#repDateTo')?.value || '';
+    if (!from && !to) { toast('ابتدا بازه تاریخ را انتخاب کنید'); return; }
+    if (from && to && from > to) { toast('تاریخ شروع نباید بعد از تاریخ پایان باشد'); return; }
+    state.reportDateFrom = from;
+    state.reportDateTo = to;
+    loadReports('custom', true);
+  });
+
+  $('#repRefreshBtn')?.addEventListener('click', () => loadReports(state.reportDays, true));
+
+  // Drill-down from report lists into the orders table, scoped to the report's date range.
+  function drillToOrders(apply) {
+    const r = state.reportData || {};
+    state.filters.dateFrom = r.dateFrom || state.reportDateFrom || '';
+    state.filters.dateTo = r.dateTo || state.reportDateTo || '';
+    apply();
+    const f = state.filters;
+    [['#fltDateFrom', f.dateFrom], ['#fltDateTo', f.dateTo], ['#fltPayment', f.paymentMethod], ['#fltCity', f.cityFilter]]
+      .forEach(([s, v]) => { if ($(s)) $(s).value = v; });
+    if ($('#fltDateFromDisplay')) $('#fltDateFromDisplay').value = f.dateFrom ? isoToJalaliDisplay(f.dateFrom) : '';
+    if ($('#fltDateToDisplay')) $('#fltDateToDisplay').value = f.dateTo ? isoToJalaliDisplay(f.dateTo) : '';
+    state.quickDate = '';
+    $$('#quickDateBar [data-qdate]').forEach(b => b.classList.remove('active'));
+    state.page = 1;
+    state.selected.clear();
+    updateFilterIndicator();
+    switchSection('orders');
+    renderChips();
+    fetchOrders();
+  }
+
+  async function openProductByName(id, name) {
+    let p = state.products.find(x => +x.id === +id);
+    if (!p) {
+      try {
+        const d = await api('rasadkhaneh_get_products', { search: name, page: 1, per_page: 20 });
+        p = (d.rows || []).find(x => +x.id === +id);
+      } catch (e) { console.error(e); }
+    }
+    if (p) openProductModal(id, p);
+    else toast('اطلاعات این محصول یافت نشد');
+  }
+
+  const REP_DRILLS = {
+    '#repStatusList': ['[data-rep-status]', el => drillToOrders(() => { state.status = el.dataset.repStatus; })],
+    '#repGatewayList': ['[data-rep-gateway]', el => drillToOrders(() => { state.filters.paymentMethod = el.dataset.repGateway; })],
+    '#repTopCities': ['[data-rep-city]', el => drillToOrders(() => { state.filters.cityFilter = el.dataset.repCity; })],
+    '#repTopProducts': ['[data-rep-product-id]', el => openProductByName(el.dataset.repProductId, el.dataset.repProductName || '')]
+  };
+  Object.entries(REP_DRILLS).forEach(([host, [sel, run]]) => {
+    const handler = e => {
+      if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+      const el = e.target.closest(sel);
+      if (!el) return;
+      e.preventDefault();
+      run(el);
+    };
+    $(host)?.addEventListener('click', handler);
+    $(host)?.addEventListener('keydown', handler);
+  });
+
+  $('#repExportCsvBtn')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const data = await api('rasadkhaneh_export_report_csv', {
+        days: state.reportDays,
+        date_from: state.reportDateFrom,
+        date_to: state.reportDateTo
+      });
+      const bin = atob(data.csv);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'text/csv;charset=utf-8' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = data.filename || 'rasadkhaneh-report.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'خطا در خروجی CSV گزارش');
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   /* ================= Events, Filters, Quick Dates, Dropdowns ================= */
@@ -4241,8 +5281,11 @@
         tgSendBtn.classList.add('is-busy');
         tgSendBtn.disabled = true;
         api('rasadkhaneh_tg_send_order', { order_id: oid })
-          .then(res => toast(`سفارش #${faId(res.orderNumber || oid)} به گروه تلگرام ارسال شد ✓`))
-          .catch(err => toast(err.message || 'خطا در ارسال به تلگرام'))
+          .then(res => {
+            const chTxt = (Array.isArray(res.sentChannels) && res.sentChannels.length) ? res.sentChannels.join('، ') : 'پیام‌رسان';
+            toast(`سفارش #${faId(res.orderNumber || oid)} به ${chTxt} ارسال شد ✓`);
+          })
+          .catch(err => toast(err.message || 'خطا در ارسال به پیام‌رسان‌ها'))
           .finally(() => { tgSendBtn.classList.remove('is-busy'); tgSendBtn.disabled = false; });
         return;
       }
@@ -4472,6 +5515,7 @@
       if ($('#bulkStatusModal') && !$('#bulkStatusModal').hidden) { closeBulkStatusModal(); return; }
       if ($('#quickOrderDrawer')?.classList.contains('open')) { closeQuickOrderDrawer(); return; }
       if ($('#productDrawer')?.classList.contains('open')) { closeProductModal(); return; }
+      if ($('#customerDrawer')?.classList.contains('open')) { closeCustomerDrawer(); return; }
       if (state.openId) { closeDrawer(); return; }
     }
     if (e.key === '/' && !typing) {
@@ -4506,29 +5550,113 @@
     `).join('');
   }
 
+  function paintBannerState(dotEl, txtEl, timeEl, pillEl, opts) {
+    if (dotEl && txtEl) {
+      if (opts.connected) {
+        dotEl.style.background = 'var(--ok)';
+        dotEl.style.boxShadow = '0 0 0 3px rgba(16,185,129,.18)';
+        txtEl.textContent = opts.connectedText;
+        if (timeEl) timeEl.textContent = opts.time ? `آخرین سینک: ${opts.time}` : '';
+      } else if (opts.ready) {
+        dotEl.style.background = 'var(--warn)';
+        dotEl.style.boxShadow = 'none';
+        txtEl.textContent = opts.readyText;
+        if (timeEl) timeEl.textContent = '';
+      } else {
+        dotEl.style.background = 'var(--ink-3)';
+        dotEl.style.boxShadow = 'none';
+        txtEl.textContent = opts.emptyText;
+        if (timeEl) timeEl.textContent = '';
+      }
+    }
+    if (pillEl) {
+      pillEl.classList.toggle('is-on', !!opts.enabledOn && !!(opts.connected || opts.ready));
+      pillEl.classList.toggle('is-wait', !opts.enabledOn && !!(opts.connected || opts.ready));
+    }
+  }
+
   function syncTelegramStatusBanner(s) {
-    const dot = $('#tgConnDot');
-    const txt = $('#tgConnStatusTxt');
-    const timeEl = $('#tgConnTimeTxt');
-    if (!dot || !txt) return;
-    const hasToken = !!((s && s.tg_group_token) || ($('#setTgGroupToken')?.value || '').trim());
-    const grpTitle = (s && s.tg_group_title) ? s.tg_group_title : '';
-    const connTime = (s && s.tg_connected_at) ? s.tg_connected_at : '';
-    if (hasToken && grpTitle) {
-      dot.style.background = 'var(--ok)';
-      dot.style.boxShadow = '0 0 0 3px rgba(16,185,129,.18)';
-      txt.textContent = `متصل به گروه: «${grpTitle}»`;
-      if (timeEl) timeEl.textContent = connTime ? `آخرین سینک: ${connTime}` : '';
-    } else if (hasToken) {
-      dot.style.background = 'var(--warn)';
-      dot.style.boxShadow = 'none';
-      txt.textContent = 'توکن وارد شده است — برای تأیید دکمه «سینک و ارسال پیام تست» را بزنید';
-      if (timeEl) timeEl.textContent = '';
-    } else {
-      dot.style.background = 'var(--ink-3)';
-      dot.style.boxShadow = 'none';
-      txt.textContent = 'گروهی متصل نشده است';
-      if (timeEl) timeEl.textContent = '';
+    const tgToken = (s && s.tg_group_token !== undefined) ? s.tg_group_token : ($('#setTgGroupToken')?.value || '').trim();
+    const tgEnabled = (s && s.tg_enabled !== undefined) ? !!s.tg_enabled : !!$('#setTgEnabled')?.checked;
+    const tgTitle = (s && s.tg_group_title) ? s.tg_group_title : '';
+    paintBannerState($('#tgConnDot'), $('#tgConnStatusTxt'), $('#tgConnTimeTxt'), $('#msgPillDotTg'), {
+      enabledOn: tgEnabled,
+      connected: !!(tgToken && tgTitle),
+      ready: !!tgToken,
+      time: (s && s.tg_connected_at) ? s.tg_connected_at : '',
+      connectedText: `متصل به گروه: «${tgTitle}»`,
+      readyText: 'توکن وارد شده است — برای تأیید دکمه «سینک و ارسال پیام تست» را بزنید',
+      emptyText: 'گروهی متصل نشده است'
+    });
+
+    const baleToken = (s && s.bale_group_token !== undefined) ? s.bale_group_token : ($('#setBaleGroupToken')?.value || '').trim();
+    const baleEnabled = (s && s.bale_enabled !== undefined) ? !!s.bale_enabled : !!$('#setBaleEnabled')?.checked;
+    const baleTitle = (s && s.bale_group_title) ? s.bale_group_title : '';
+    paintBannerState($('#baleConnDot'), $('#baleConnStatusTxt'), $('#baleConnTimeTxt'), $('#msgPillDotBale'), {
+      enabledOn: baleEnabled,
+      connected: !!(baleToken && baleTitle),
+      ready: !!baleToken,
+      time: (s && s.bale_connected_at) ? s.bale_connected_at : '',
+      connectedText: `متصل به گروه بله: «${baleTitle}»`,
+      readyText: 'توکن بله وارد شده است — دکمه «سینک و ارسال پیام تست به بله» را بزنید',
+      emptyText: 'گروه بله متصل نشده است'
+    });
+
+    const eitaaTok = (s && s.eitaa_token !== undefined) ? s.eitaa_token : ($('#setEitaaToken')?.value || '').trim();
+    const eitaaChat = (s && s.eitaa_chat_id !== undefined) ? s.eitaa_chat_id : ($('#setEitaaChatId')?.value || '').trim();
+    const eitaaEnabled = (s && s.eitaa_enabled !== undefined) ? !!s.eitaa_enabled : !!$('#setEitaaEnabled')?.checked;
+    const eitaaTime = (s && s.eitaa_connected_at) ? s.eitaa_connected_at : '';
+    paintBannerState($('#eitaaConnDot'), $('#eitaaConnStatusTxt'), $('#eitaaConnTimeTxt'), $('#msgPillDotEitaa'), {
+      enabledOn: eitaaEnabled,
+      connected: !!(eitaaTok && eitaaChat && eitaaTime),
+      ready: !!(eitaaTok && eitaaChat),
+      time: eitaaTime,
+      connectedText: `متصل به مقصد ایتا: «${eitaaChat}»`,
+      readyText: 'مشخصات وارد شده — دکمه «تست اتصال و ارسال پیام به ایتا» را بزنید',
+      emptyText: 'ایتا پیکربندی نشده است'
+    });
+
+    const rubTok = (s && s.rubika_token !== undefined) ? s.rubika_token : ($('#setRubikaToken')?.value || '').trim();
+    const rubChat = (s && s.rubika_chat_id !== undefined) ? s.rubika_chat_id : ($('#setRubikaChatId')?.value || '').trim();
+    const rubEnabled = (s && s.rubika_enabled !== undefined) ? !!s.rubika_enabled : !!$('#setRubikaEnabled')?.checked;
+    const rubTime = (s && s.rubika_connected_at) ? s.rubika_connected_at : '';
+    paintBannerState($('#rubikaConnDot'), $('#rubikaConnStatusTxt'), $('#rubikaConnTimeTxt'), $('#msgPillDotRubika'), {
+      enabledOn: rubEnabled,
+      connected: !!(rubTok && rubChat && rubTime),
+      ready: !!(rubTok && rubChat),
+      time: rubTime,
+      connectedText: `متصل به مقصد روبیکا: «${rubChat}»`,
+      readyText: 'مشخصات وارد شده — دکمه «تست اتصال و ارسال پیام به روبیکا» را بزنید',
+      emptyText: 'روبیکا پیکربندی نشده است'
+    });
+  }
+
+  // Messenger Platform Switcher Tabs
+  $$('[data-msg-tab]').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      const target = tabBtn.dataset.msgTab;
+      $$('[data-msg-tab]').forEach(b => {
+        const active = b.dataset.msgTab === target;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      $$('[data-msg-panel]').forEach(pnl => {
+        pnl.hidden = pnl.dataset.msgPanel !== target;
+      });
+    });
+  });
+
+  async function withBusyButton(btn, fn) {
+    try {
+      btn.classList.add('is-busy');
+      btn.disabled = true;
+      await fn();
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'خطا در برقراری ارتباط با پیام‌رسان');
+    } finally {
+      btn.classList.remove('is-busy');
+      btn.disabled = false;
     }
   }
 
@@ -4537,63 +5665,104 @@
     if (box) box.hidden = !box.hidden;
   });
 
-  $('#tgSyncTestBtn')?.addEventListener('click', async e => {
-    const btn = e.currentTarget;
+  $('#tgSyncTestBtn')?.addEventListener('click', e => {
     const token = ($('#setTgGroupToken')?.value || '').trim();
     const hubUrl = ($('#setTgHubUrl')?.value || '').trim();
     if (!token) {
-      toast('لطفاً ابتدا توکن اختصاصی گروه را وارد کنید');
+      toast('لطفاً ابتدا توکن اختصاصی گروه تلگرام را وارد کنید');
       $('#setTgGroupToken')?.focus();
       return;
     }
-    try {
-      btn.classList.add('is-busy');
-      btn.disabled = true;
+    withBusyButton(e.currentTarget, async () => {
       const data = await api('rasadkhaneh_tg_sync_test', { group_token: token, hub_url: hubUrl });
       if ($('#setTgEnabled')) $('#setTgEnabled').checked = true;
       if (data.settings) applySettings(data.settings, false);
-      else syncTelegramStatusBanner({ tg_group_token: token, tg_group_title: data.groupTitle, tg_connected_at: data.connectedAt });
+      else syncTelegramStatusBanner({ tg_enabled: 1, tg_group_token: token, tg_group_title: data.groupTitle, tg_connected_at: data.connectedAt });
       toast(`گروه «${data.groupTitle || 'تلگرام'}» با موفقیت سینک شد و پیام تست ارسال گردید ✓`);
-    } catch (err) {
-      console.error(err);
-      toast(err.message || 'خطا در برقراری ارتباط با ربات تلگرام');
-    } finally {
-      btn.classList.remove('is-busy');
-      btn.disabled = false;
-    }
+    });
   });
 
-  $('#tgSendSampleOrderBtn')?.addEventListener('click', async e => {
-    const btn = e.currentTarget;
-    try {
-      btn.classList.add('is-busy');
-      btn.disabled = true;
-      const res = await api('rasadkhaneh_tg_send_order', { order_id: 0 });
-      toast(`سفارش #${faId(res.orderNumber || '')} با فرمت جدید به گروه تلگرام ارسال شد ✓`);
-    } catch (err) {
-      console.error(err);
-      toast(err.message || 'خطا در ارسال سفارش به تلگرام');
-    } finally {
-      btn.classList.remove('is-busy');
-      btn.disabled = false;
+  $('#baleSyncTestBtn')?.addEventListener('click', e => {
+    const token = ($('#setBaleGroupToken')?.value || '').trim();
+    const hubUrl = ($('#setTgHubUrl')?.value || '').trim();
+    if (!token) {
+      toast('لطفاً ابتدا توکن اختصاصی گروه بله (SBB1) را وارد کنید');
+      $('#setBaleGroupToken')?.focus();
+      return;
     }
+    withBusyButton(e.currentTarget, async () => {
+      const data = await api('rasadkhaneh_bale_sync_test', { group_token: token, hub_url: hubUrl });
+      if ($('#setBaleEnabled')) $('#setBaleEnabled').checked = true;
+      if (data.settings) applySettings(data.settings, false);
+      else syncTelegramStatusBanner({ bale_enabled: 1, bale_group_token: token, bale_group_title: data.groupTitle, bale_connected_at: data.connectedAt });
+      toast(`گروه بله «${data.groupTitle || 'بله'}» با موفقیت سینک شد و پیام تست ارسال گردید ✓`);
+    });
   });
 
-  $('#tgSendReportNowBtn')?.addEventListener('click', async e => {
-    const btn = e.currentTarget;
+  $('#eitaaTestBtn')?.addEventListener('click', e => {
+    const token = ($('#setEitaaToken')?.value || '').trim();
+    const chatId = ($('#setEitaaChatId')?.value || '').trim().replace(/^@+/, '');
+    if ($('#setEitaaChatId')) $('#setEitaaChatId').value = chatId;
+    if (!token || !chatId) {
+      toast('لطفاً توکن ایتایار و شناسه کانال/گروه ایتا را وارد کنید');
+      return;
+    }
+    withBusyButton(e.currentTarget, async () => {
+      const data = await api('rasadkhaneh_messenger_test', { platform: 'eitaa', token, chat_id: chatId });
+      if ($('#setEitaaEnabled')) $('#setEitaaEnabled').checked = true;
+      if (data.settings) applySettings(data.settings, false);
+      toast(`اتصال به ایتا («${chatId}») برقرار و پیام تست ارسال شد ✓`);
+    });
+  });
+
+  $('#rubikaDetectChatBtn')?.addEventListener('click', e => {
+    const token = ($('#setRubikaToken')?.value || '').trim();
+    if (!token) {
+      toast('ابتدا توکن ربات روبیکا را وارد کنید');
+      $('#setRubikaToken')?.focus();
+      return;
+    }
+    withBusyButton(e.currentTarget, async () => {
+      const data = await api('rasadkhaneh_rubika_detect_chat', { token });
+      if ($('#setRubikaChatId') && data.chatId) {
+        $('#setRubikaChatId').value = data.chatId;
+      }
+      toast('شناسه چت روبیکا دریافت شد ✓ اکنون دکمه تست اتصال را بزنید');
+    });
+  });
+
+  $('#rubikaTestBtn')?.addEventListener('click', e => {
+    const token = ($('#setRubikaToken')?.value || '').trim();
+    const chatId = ($('#setRubikaChatId')?.value || '').trim();
+    if (!token || !chatId) {
+      toast('لطفاً توکن ربات و شناسه چت روبیکا را وارد کنید');
+      return;
+    }
+    withBusyButton(e.currentTarget, async () => {
+      const data = await api('rasadkhaneh_messenger_test', { platform: 'rubika', token, chat_id: chatId });
+      if ($('#setRubikaEnabled')) $('#setRubikaEnabled').checked = true;
+      if (data.settings) applySettings(data.settings, false);
+      toast(`اتصال به روبیکا برقرار و پیام تست ارسال شد ✓`);
+    });
+  });
+
+  $('#tgSendSampleOrderBtn')?.addEventListener('click', e => {
+    const channel = $('#tgManualChannel')?.value || 'all';
+    withBusyButton(e.currentTarget, async () => {
+      const res = await api('rasadkhaneh_tg_send_order', { order_id: 0, channel });
+      const chTxt = (Array.isArray(res.sentChannels) && res.sentChannels.length) ? res.sentChannels.join('، ') : 'پیام‌رسان';
+      toast(`سفارش #${faId(res.orderNumber || '')} به ${chTxt} ارسال شد ✓`);
+    });
+  });
+
+  $('#tgSendReportNowBtn')?.addEventListener('click', e => {
     const period = $('#tgManualReportPeriod')?.value || 'daily';
-    try {
-      btn.classList.add('is-busy');
-      btn.disabled = true;
-      await api('rasadkhaneh_tg_send_report_now', { period });
-      toast('گزارش عملکرد با موفقیت به گروه تلگرام ارسال شد ✓');
-    } catch (err) {
-      console.error(err);
-      toast(err.message || 'خطا در ارسال گزارش به تلگرام');
-    } finally {
-      btn.classList.remove('is-busy');
-      btn.disabled = false;
-    }
+    const channel = $('#tgManualChannel')?.value || 'all';
+    withBusyButton(e.currentTarget, async () => {
+      const res = await api('rasadkhaneh_tg_send_report_now', { period, channel });
+      const chTxt = (Array.isArray(res.sentChannels) && res.sentChannels.length) ? res.sentChannels.join('، ') : 'پیام‌رسان';
+      toast(`گزارش عملکرد با موفقیت به ${chTxt} ارسال شد ✓`);
+    });
   });
 
   // Populate WP pages dropdown for Customer Order Tracking
@@ -4610,6 +5779,12 @@
     const txt = $('#trackingPageUrlTxt');
     const lnk = $('#viewTrackingPageLink');
     const headBtn = $('#viewTrackingPageHeadBtn');
+    const createBtn = $('#createTrackingPageBtn');
+    const hasSelectedPage = !!(trkPageSel && Number(trkPageSel.value || 0) > 0);
+
+    if (createBtn) {
+      createBtn.hidden = hasSelectedPage || !!trackingPageUrl;
+    }
     if (trackingPageUrl) {
       if (box) box.hidden = false;
       if (txt) txt.textContent = trackingPageUrl;
@@ -4621,6 +5796,238 @@
     }
   }
 
+  trkPageSel?.addEventListener('change', () => {
+    const selOpt = trkPageSel.options[trkPageSel.selectedIndex];
+    const optUrl = (selOpt && selOpt.dataset && selOpt.dataset.url) ? selOpt.dataset.url : '';
+    syncTrackingPageStatusUi(Number(trkPageSel.value || 0) > 0 ? optUrl : '');
+    probeSiteThemeStyle();
+  });
+
+  let siteThemeProbe = {
+    probing: false,
+    probedUrl: '',
+    accent: SB.themeAccent || '#2563eb',
+    btnBg: '',
+    btnFg: '#ffffff',
+    btnRadius: '10px',
+    fontFamily: '',
+    pageBg: '',
+    cardBg: '',
+    cardBorder: '',
+    inputBg: '',
+    inputFg: '',
+    inputBorder: '',
+    inputRadius: '10px',
+    textColor: '',
+    isLightSurface: true
+  };
+
+  function isUsableThemeColor(raw) {
+    if (!raw || typeof raw !== 'string') return false;
+    const c = raw.trim().toLowerCase();
+    if (!c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)' || c === 'inherit' || c === 'initial') return false;
+    if (/^#([f0]{3}|[f0]{6})$/i.test(c)) return false;
+    if (/^rgba?\(\s*(255\s*,\s*255\s*,\s*255|0\s*,\s*0\s*,\s*0)(\s*,\s*0(\.0+)?)?\s*\)$/.test(c)) return false;
+    return true;
+  }
+
+  function isOpaqueBgColor(raw) {
+    if (!raw || typeof raw !== 'string') return false;
+    const c = raw.trim().toLowerCase();
+    if (!c || c === 'transparent' || c === 'inherit' || c === 'initial') return false;
+    const m = c.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/i);
+    if (m && parseFloat(m[1]) < 0.75) return false;
+    return true;
+  }
+
+  function isLightRgb(colorStr) {
+    const m = String(colorStr || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/i);
+    if (!m) return false;
+    if (m[4] !== undefined && parseFloat(m[4]) < 0.2) return true; // transparent defaults to light browser canvas
+    const lum = (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]) / 255;
+    return lum >= 0.55;
+  }
+
+  function findCanvasBg(win, doc, startEl) {
+    let el = startEl;
+    while (el && el.nodeType === 1) {
+      const bg = win.getComputedStyle(el).backgroundColor;
+      if (isOpaqueBgColor(bg)) return bg;
+      el = el.parentElement;
+    }
+    const bodyBg = doc.body ? win.getComputedStyle(doc.body).backgroundColor : '';
+    if (isOpaqueBgColor(bodyBg)) return bodyBg;
+    const htmlBg = doc.documentElement ? win.getComputedStyle(doc.documentElement).backgroundColor : '';
+    if (isOpaqueBgColor(htmlBg)) return htmlBg;
+    return '#ffffff';
+  }
+
+  function probeSiteThemeStyle(force = false) {
+    const targetUrl = trackingPageUrl || SB.siteUrl || '';
+    if (!targetUrl || typeof document === 'undefined' || !document.createElement || !document.body) return;
+    if (siteThemeProbe.probing || (!force && siteThemeProbe.probedUrl === targetUrl)) return;
+
+    try {
+      const parsed = new URL(targetUrl, window.location.origin);
+      if (parsed.origin !== window.location.origin) return;
+    } catch (e) {
+      return;
+    }
+
+    siteThemeProbe.probing = true;
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    frame.style.cssText = 'position:fixed;width:320px;height:200px;opacity:0;pointer-events:none;left:-9999px;top:-9999px;border:0;';
+
+    const cleanup = () => {
+      siteThemeProbe.probing = false;
+      if (frame.parentNode) frame.parentNode.removeChild(frame);
+    };
+
+    const timeoutId = setTimeout(cleanup, 6000);
+
+    frame.onload = () => {
+      clearTimeout(timeoutId);
+      try {
+        const win = frame.contentWindow;
+        const doc = win && win.document;
+        if (doc && doc.documentElement && doc.body) {
+          const rootCs = win.getComputedStyle(doc.documentElement);
+          const bodyCs = win.getComputedStyle(doc.body);
+
+          // If probing the live tracking page itself, strip any previously saved custom accent so Auto reflects true theme styles
+          const trackWrap = doc.querySelector('.rh-track-wrap');
+          if (trackWrap && trackWrap.style) {
+            trackWrap.style.removeProperty('--rh-custom-accent');
+          }
+          const trackBox = doc.querySelector('.rh-track-search-box');
+          const trackIc = doc.querySelector('.rh-track-ic');
+          const trackBtn = doc.querySelector('.rh-track-btn');
+          const trackInp = doc.querySelector('.rh-track-input');
+
+          // 1. Accent color (mirrors .rh-track-ic / --sbt-accent cascade)
+          let detectedAcc = '';
+          if (trackIc) {
+            const icCol = win.getComputedStyle(trackIc).color;
+            if (isUsableThemeColor(icCol)) detectedAcc = icCol;
+          }
+          if (!detectedAcc) {
+            const varNames = [
+              '--wd-primary-color',
+              '--wp--preset--color--primary',
+              '--e-global-color-primary',
+              '--ast-global-color-0',
+              '--flatsome-primary-color'
+            ];
+            for (const vn of varNames) {
+              const v = (rootCs.getPropertyValue(vn) || bodyCs.getPropertyValue(vn) || '').trim();
+              if (isUsableThemeColor(v)) {
+                detectedAcc = v;
+                break;
+              }
+            }
+          }
+
+          // 2. Real CTA Button styles (theme .button.alt / .wp-element-button / .rh-track-btn)
+          let detectedBtnBg = '';
+          let detectedBtnFg = '#ffffff';
+          let detectedBtnRadius = '10px';
+          const btnEl = trackBtn || Array.from(doc.querySelectorAll(
+            '.woocommerce .button.alt, .button.alt, .wp-element-button, .wp-block-button__link, .elementor-button, .btn-primary, button[type="submit"], input[type="submit"]'
+          )).find(el => isUsableThemeColor(win.getComputedStyle(el).backgroundColor));
+          if (btnEl) {
+            const bCs = win.getComputedStyle(btnEl);
+            if (isUsableThemeColor(bCs.backgroundColor)) detectedBtnBg = bCs.backgroundColor;
+            if (bCs.color) detectedBtnFg = bCs.color;
+            if (bCs.borderRadius && bCs.borderRadius !== '0px') detectedBtnRadius = bCs.borderRadius;
+          }
+
+          if (!detectedAcc && detectedBtnBg) detectedAcc = detectedBtnBg;
+          if (!detectedAcc) {
+            const linkProbe = doc.querySelector('main a, article a, .entry-content a, a');
+            if (linkProbe) {
+              const lc = win.getComputedStyle(linkProbe).color;
+              if (isUsableThemeColor(lc)) detectedAcc = lc;
+            }
+          }
+
+          // 3. Outer page canvas background behind tracking box
+          const canvasAnchor = (trackWrap && trackWrap.parentElement)
+            || doc.querySelector('main, #main, #content, .site-content, .entry-content, article')
+            || doc.body;
+          const finalBg = findCanvasBg(win, doc, canvasAnchor);
+          const isLight = isLightRgb(finalBg);
+          const boxTextCol = ((trackWrap ? win.getComputedStyle(trackWrap).color : '') || bodyCs.color || '').trim()
+            || (isLight ? '#1f2937' : '#f4f4f5');
+
+          // 4. Card box surface & border
+          let cardBg = '';
+          let cardBorder = '';
+          if (trackBox) {
+            const tbCs = win.getComputedStyle(trackBox);
+            if (tbCs.backgroundColor && tbCs.backgroundColor !== 'transparent') cardBg = tbCs.backgroundColor;
+            if (tbCs.borderTopColor) cardBorder = tbCs.borderTopColor;
+          }
+          if (!cardBg) {
+            cardBg = isLight ? 'rgba(15, 23, 42, 0.045)' : 'rgba(255, 255, 255, 0.05)';
+          }
+
+          // 5. Text input surface & border
+          let inputBg = '';
+          let inputFg = '';
+          let inputBorder = '';
+          let inputRadius = '10px';
+          const inpEl = trackInp || doc.querySelector('input.input-text, input[type="search"], input[type="text"]');
+          if (inpEl) {
+            const iCs = win.getComputedStyle(inpEl);
+            if (iCs.backgroundColor && iCs.backgroundColor !== 'transparent' && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(iCs.backgroundColor)) {
+              inputBg = iCs.backgroundColor;
+            }
+            if (iCs.color) inputFg = iCs.color;
+            if (iCs.borderTopColor && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(iCs.borderTopColor)) {
+              inputBorder = iCs.borderTopColor;
+            }
+            if (iCs.borderRadius && iCs.borderRadius !== '0px') inputRadius = iCs.borderRadius;
+          }
+          if (!inputBg) inputBg = isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.06)';
+
+          siteThemeProbe = {
+            probing: false,
+            probedUrl: targetUrl,
+            accent: detectedAcc || SB.themeAccent || '#2563eb',
+            btnBg: detectedBtnBg || detectedAcc || SB.themeAccent || '#2563eb',
+            btnFg: detectedBtnFg || '#ffffff',
+            btnRadius: detectedBtnRadius || '10px',
+            fontFamily: ((trackWrap ? win.getComputedStyle(trackWrap).fontFamily : '') || bodyCs.fontFamily || '').trim(),
+            pageBg: finalBg,
+            cardBg: cardBg,
+            cardBorder: cardBorder,
+            inputBg: inputBg,
+            inputFg: inputFg,
+            inputBorder: inputBorder,
+            inputRadius: inputRadius,
+            textColor: boxTextCol,
+            isLightSurface: isLight
+          };
+          renderTrackingLivePreview();
+        }
+      } catch (e) {
+        /* ignore cross-origin or blocked frames */
+      } finally {
+        cleanup();
+      }
+    };
+
+    frame.onerror = () => {
+      clearTimeout(timeoutId);
+      cleanup();
+    };
+
+    frame.src = targetUrl;
+    document.body.appendChild(frame);
+  }
+
   function renderTrackingLivePreview() {
     const stage = $('#trkPreviewStage');
     if (!stage) return;
@@ -4629,13 +6036,51 @@
     const subTxt = ($('#setTrackingSubtitle')?.value || '').trim() || 'برای مشاهده آخرین وضعیت پردازش و کد رهگیری پستی، شماره سفارش و شماره موبایل ثبت‌شده هنگام خرید را وارد نمایید.';
     const btnTxt = ($('#setTrackingBtnText')?.value || '').trim() || 'بررسی وضعیت سفارش';
     const colorMode = $('#setTrackingColorMode')?.value || 'auto';
-    const accColor = colorMode === 'custom' ? ($('#setTrackingAccent')?.value || '#2563eb') : '#2563eb';
+    const autoAcc = siteThemeProbe.accent || SB.themeAccent || '#2563eb';
+    const accColor = colorMode === 'custom' ? ($('#setTrackingAccent')?.value || '#2563eb') : autoAcc;
+    const btnBg = colorMode === 'custom' ? accColor : (siteThemeProbe.btnBg || accColor);
+    const btnFg = colorMode === 'custom' ? '#ffffff' : (siteThemeProbe.btnFg || '#ffffff');
+    const btnRadius = siteThemeProbe.probedUrl ? (siteThemeProbe.btnRadius || '10px') : '9px';
     const radiusPx = ($('#setTrackingRadius')?.value || '16') + 'px';
     const allowInv = $('#setTrackingAllowInvoice') ? $('#setTrackingAllowInvoice').checked : true;
     const showItems = $('#setTrackingShowItems') ? $('#setTrackingShowItems').checked : true;
     const showNotes = $('#setTrackingShowNotes') ? $('#setTrackingShowNotes').checked : true;
 
-    const boxVars = `--tpv-acc:${esc(accColor)};--tpv-r:${esc(radiusPx)}`;
+    if (siteThemeProbe.probedUrl && siteThemeProbe.pageBg) {
+      stage.style.setProperty('--tpv-stage-bg', siteThemeProbe.pageBg);
+    } else {
+      stage.style.removeProperty('--tpv-stage-bg');
+    }
+
+    let styleParts = [
+      `--tpv-acc:${esc(accColor)}`,
+      `--tpv-btn-bg:${esc(btnBg)}`,
+      `--tpv-btn-fg:${esc(btnFg)}`,
+      `--tpv-btn-r:${esc(btnRadius)}`,
+      `--tpv-r:${esc(radiusPx)}`
+    ];
+    if (siteThemeProbe.probedUrl) {
+      const fg = siteThemeProbe.textColor || '#1f2937';
+      const isLight = siteThemeProbe.isLightSurface;
+      styleParts.push(`--tpv-bg:${esc(siteThemeProbe.pageBg)}`);
+      styleParts.push(`--tpv-card-bg:${esc(siteThemeProbe.cardBg || (isLight ? 'rgba(15,23,42,.045)' : 'rgba(255,255,255,.05)'))}`);
+      styleParts.push(`--tpv-fg:${esc(fg)}`);
+      styleParts.push(`--tpv-muted:${isLight ? 'rgba(15,23,42,.62)' : 'rgba(244,244,245,.66)'}`);
+      styleParts.push(`--tpv-soft:${isLight ? 'rgba(15,23,42,.045)' : 'rgba(255,255,255,.05)'}`);
+      styleParts.push(`--tpv-line:${esc(siteThemeProbe.cardBorder || (isLight ? 'rgba(15,23,42,.12)' : 'rgba(255,255,255,.14)'))}`);
+      if (siteThemeProbe.inputBg) styleParts.push(`--tpv-inp-bg:${esc(siteThemeProbe.inputBg)}`);
+      if (siteThemeProbe.inputFg) styleParts.push(`--tpv-inp-fg:${esc(siteThemeProbe.inputFg)}`);
+      if (siteThemeProbe.inputBorder) styleParts.push(`--tpv-inp-line:${esc(siteThemeProbe.inputBorder)}`);
+      if (siteThemeProbe.inputRadius) styleParts.push(`--tpv-inp-r:${esc(siteThemeProbe.inputRadius)}`);
+      if (siteThemeProbe.fontFamily) {
+        styleParts.push(`--tpv-font:${esc(siteThemeProbe.fontFamily)}`);
+      }
+    }
+    const boxVars = styleParts.join(';');
+    const btnDiffers = btnBg.toLowerCase() !== accColor.toLowerCase();
+    const autoBadgeHtml = colorMode === 'auto'
+      ? `<div class="trk-auto-badge"><span class="trk-auto-dot" style="background:${esc(accColor)}"></span>${btnDiffers ? `<span class="trk-auto-dot" style="background:${esc(btnBg)}"></span>` : ''}<span>استایل و رنگ زنده از پوسته سایت</span></div>`
+      : '';
 
     if (trkPreviewMode === 'form') {
       stage.innerHTML = `
@@ -4651,15 +6096,16 @@
           </div>
           <div class="tpv-inputs">
             <div>
-              <div style="font-size:11px;font-weight:600;margin-bottom:4px;color:var(--ink-2)">شماره سفارش *</div>
+              <div class="tpv-lbl">شماره سفارش *</div>
               <div class="tpv-fake-inp" dir="ltr">مثلاً 204</div>
             </div>
             <div>
-              <div style="font-size:11px;font-weight:600;margin-bottom:4px;color:var(--ink-2)">شماره موبایل خریدار *</div>
-              <div class="tpv-fake-inp" dir="ltr">09123456789</div>
+              <div class="tpv-lbl">شماره موبایل خریدار *</div>
+              <div class="tpv-fake-inp" dir="ltr">مثلاً 09123456789</div>
             </div>
           </div>
-          <div style="display:flex;justify-content:flex-end">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            ${autoBadgeHtml || '<span></span>'}
             <span class="tpv-btn">${esc(btnTxt)}</span>
           </div>
         </div>
@@ -4667,7 +6113,7 @@
     } else {
       stage.innerHTML = `
         <div class="tpv-box" style="${boxVars};display:flex;flex-direction:column;gap:12px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--border-soft)">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--tpv-line, var(--border-soft))">
             <div>
               <b style="font-size:13.5px">سفارش #۲۰۴</b>
               <span class="badge" data-status="processing" style="margin-inline-start:6px">در حال آماده‌سازی</span>
@@ -4680,12 +6126,13 @@
             <div class="tpv-step active"><div class="tpv-dot">۳</div>آماده‌سازی</div>
             <div class="tpv-step"><div class="tpv-dot">۴</div>تحویل پست</div>
           </div>
-          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px dashed var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px">
+          <div class="tpv-tracking-card">
             <span>کد رهگیری مرسوله: <b dir="ltr" class="num">248900119988</b></span>
             <span class="tpv-btn" style="height:26px;padding:0 10px;font-size:10.5px">رهگیری پست ↗</span>
           </div>
-          ${showNotes ? `<div style="padding:8px 10px;border-radius:8px;background:var(--surface-2);font-size:11px;color:var(--ink-2)"><b>پیام فروشگاه:</b> بسته شما تحویل واحد ارسال گردید.</div>` : ''}
-          ${showItems ? `<div style="padding-top:8px;border-top:1px solid var(--border-soft);display:flex;justify-content:space-between;font-size:11.5px"><span>هدفون بی‌سیم سونی (× ۱)</span><b class="num">۸٬۵۰۰٬۰۰۰ ${esc(CURRENCY)}</b></div>` : ''}
+          ${showNotes ? `<div class="tpv-note-card"><b>پیام فروشگاه:</b> بسته شما تحویل واحد ارسال گردید.</div>` : ''}
+          ${showItems ? `<div style="padding-top:8px;border-top:1px solid var(--tpv-line, var(--border-soft));display:flex;justify-content:space-between;font-size:11.5px"><span>هدفون بی‌سیم سونی (× ۱)</span><b class="num">۸٬۵۰۰٬۰۰۰ ${esc(CURRENCY)}</b></div>` : ''}
+          ${autoBadgeHtml}
         </div>
       `;
     }
@@ -4697,12 +6144,6 @@
       $$('[data-trk-prev-tab]').forEach(b => b.classList.toggle('active', b === btn));
       renderTrackingLivePreview();
     });
-  });
-
-  $('#setTrackingPageId')?.addEventListener('change', e => {
-    const opt = e.target.selectedOptions ? e.target.selectedOptions[0] : null;
-    const url = opt?.dataset?.url || '';
-    syncTrackingPageStatusUi(url);
   });
 
   $('#setTrackingColorMode')?.addEventListener('change', e => {
@@ -4827,13 +6268,21 @@
       $('#setQuickNotes').value = (state.quickNotes || []).join('\n');
     }
 
-    // Telegram Hub Settings UI Sync
+    // Messenger Hub Settings UI Sync (Telegram, Bale, Eitaa, Rubika)
     if ($('#setTgEnabled')) $('#setTgEnabled').checked = !!s.tg_enabled;
     if ($('#setTgGroupToken') && s.tg_group_token !== undefined) $('#setTgGroupToken').value = s.tg_group_token || '';
     if ($('#setTgHubUrl') && s.tg_hub_url !== undefined) $('#setTgHubUrl').value = s.tg_hub_url || '';
     if ($('#setTgTopicOrders') && s.tg_topic_orders !== undefined) $('#setTgTopicOrders').value = s.tg_topic_orders || '';
     if ($('#setTgTopicStock') && s.tg_topic_stock !== undefined) $('#setTgTopicStock').value = s.tg_topic_stock || '';
     if ($('#setTgTopicReports') && s.tg_topic_reports !== undefined) $('#setTgTopicReports').value = s.tg_topic_reports || '';
+    if ($('#setBaleEnabled')) $('#setBaleEnabled').checked = !!s.bale_enabled;
+    if ($('#setBaleGroupToken') && s.bale_group_token !== undefined) $('#setBaleGroupToken').value = s.bale_group_token || '';
+    if ($('#setEitaaEnabled')) $('#setEitaaEnabled').checked = !!s.eitaa_enabled;
+    if ($('#setEitaaToken') && s.eitaa_token !== undefined) $('#setEitaaToken').value = s.eitaa_token || '';
+    if ($('#setEitaaChatId') && s.eitaa_chat_id !== undefined) $('#setEitaaChatId').value = s.eitaa_chat_id || '';
+    if ($('#setRubikaEnabled')) $('#setRubikaEnabled').checked = !!s.rubika_enabled;
+    if ($('#setRubikaToken') && s.rubika_token !== undefined) $('#setRubikaToken').value = s.rubika_token || '';
+    if ($('#setRubikaChatId') && s.rubika_chat_id !== undefined) $('#setRubikaChatId').value = s.rubika_chat_id || '';
     if ($('#setTgNotifyOrders')) $('#setTgNotifyOrders').checked = s.tg_notify_orders !== undefined ? !!s.tg_notify_orders : true;
     if (Array.isArray(s.tg_order_statuses)) {
       const selSet = new Set(s.tg_order_statuses);
@@ -4885,6 +6334,14 @@
       tg_topic_orders: $('#setTgTopicOrders')?.value.trim() || '',
       tg_topic_stock: $('#setTgTopicStock')?.value.trim() || '',
       tg_topic_reports: $('#setTgTopicReports')?.value.trim() || '',
+      bale_enabled: $('#setBaleEnabled')?.checked ? 1 : 0,
+      bale_group_token: $('#setBaleGroupToken')?.value.trim() || '',
+      eitaa_enabled: $('#setEitaaEnabled')?.checked ? 1 : 0,
+      eitaa_token: $('#setEitaaToken')?.value.trim() || '',
+      eitaa_chat_id: ($('#setEitaaChatId')?.value.trim() || '').replace(/^@+/, ''),
+      rubika_enabled: $('#setRubikaEnabled')?.checked ? 1 : 0,
+      rubika_token: $('#setRubikaToken')?.value.trim() || '',
+      rubika_chat_id: $('#setRubikaChatId')?.value.trim() || '',
       tg_notify_orders: $('#setTgNotifyOrders')?.checked ? 1 : 0,
       tg_order_statuses: pickedTgStatuses.length ? pickedTgStatuses : ['__none__'],
       tg_inline_buttons: $('#setTgInlineButtons')?.checked ? 1 : 0,
@@ -4935,7 +6392,7 @@
 
   $('#rhTelegramSettingsForm')?.addEventListener('submit', e => {
     e.preventDefault();
-    submitUnifiedSettings('#rhTelegramSettingsMsg', 'تنظیمات ربات تلگرام ذخیره شد ✓');
+    submitUnifiedSettings('#rhTelegramSettingsMsg', 'تنظیمات پیام‌رسان‌ها ذخیره شد ✓');
   });
 
   // Restore theme & density on boot

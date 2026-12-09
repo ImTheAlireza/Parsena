@@ -21,6 +21,7 @@ class Rasadkhaneh_API {
 			'rasadkhaneh_get_orders_batch',
 			'rasadkhaneh_get_stats',
 			'rasadkhaneh_get_reports',
+			'rasadkhaneh_export_report_csv',
 			'rasadkhaneh_update_status',
 			'rasadkhaneh_add_note',
 			'rasadkhaneh_delete_note',
@@ -32,13 +33,49 @@ class Rasadkhaneh_API {
 			'rasadkhaneh_export_csv',
 			'rasadkhaneh_get_customers',
 			'rasadkhaneh_get_products',
+			'rasadkhaneh_quick_update_product',
+			'rasadkhaneh_bulk_products',
+			'rasadkhaneh_get_product_detail',
+			'rasadkhaneh_duplicate_product',
+			'rasadkhaneh_export_products_csv',
 			'rasadkhaneh_get_settings',
 			'rasadkhaneh_save_settings',
 			'rasadkhaneh_create_tracking_page',
 			'rasadkhaneh_modify_order_items',
+			'rasadkhaneh_get_customer_detail',
+			'rasadkhaneh_save_customer_crm',
+			'rasadkhaneh_export_customers_csv',
 		);
 		foreach ( $actions as $action ) {
 			add_action( 'wp_ajax_' . $action, array( $this, $action ) );
+		}
+		foreach ( array( 'new_order', 'order_status_changed', 'order_refunded', 'trash_order', 'untrash_order' ) as $event ) {
+			add_action( 'woocommerce_' . $event, array( $this, 'invalidate_reports_cache' ), 10, 0 );
+			add_action( 'woocommerce_' . $event, array( $this, 'invalidate_customers_cache' ), 10, 0 );
+		}
+		add_action( 'user_register', array( $this, 'invalidate_customers_cache' ), 10, 0 );
+		add_action( 'profile_update', array( $this, 'invalidate_customers_cache' ), 10, 0 );
+		foreach ( array( 'update_product', 'new_product', 'trash_product', 'untrash_product', 'product_set_stock', 'variation_set_stock' ) as $event ) {
+			add_action( 'woocommerce_' . $event, array( $this, 'invalidate_products_cache' ), 10, 0 );
+		}
+		// CPT restores use WordPress's status transition, not the WooCommerce untrash hook.
+		add_action( 'transition_post_status', function ( $new_status, $old_status, $post ) {
+			if ( 'shop_order' === $post->post_type && 'trash' === $old_status && 'trash' !== $new_status && ! $this->is_hpos_enabled() ) {
+				$this->invalidate_reports_cache();
+				$this->invalidate_customers_cache();
+			}
+		}, 10, 3 );
+	}
+
+	public function invalidate_reports_cache() {
+		update_option( 'rasadkhaneh_reports_cache_ver', (int) get_option( 'rasadkhaneh_reports_cache_ver', 1 ) + 1, false );
+	}
+
+	public function invalidate_products_cache() {
+		static $invalidated = false;
+		if ( ! $invalidated ) {
+			update_option( 'rasadkhaneh_products_cache_ver', (int) get_option( 'rasadkhaneh_products_cache_ver', 1 ) + 1, false );
+			$invalidated = true;
 		}
 	}
 
@@ -168,6 +205,9 @@ class Rasadkhaneh_API {
 		}
 		if ( 'short' === $mode ) {
 			return $to_fa( $jd ) . ' ' . $m_name;
+		}
+		if ( 'month' === $mode ) {
+			return $m_name . ' ' . $to_fa( $jy );
 		}
 		if ( 'time' === $mode ) {
 			return $to_fa( $dt->format( 'H:i' ) );
@@ -1105,202 +1145,286 @@ class Rasadkhaneh_API {
 
 	public function rasadkhaneh_get_reports() {
 		$this->verify();
+		wp_send_json_success( $this->get_report_data() );
+	}
 
-		$days = absint( $_POST['days'] ?? 30 );
+	public function rasadkhaneh_export_report_csv() {
+		$this->verify();
+		$report = $this->get_report_data();
+		$stream = fopen( 'php://temp', 'w+' );
+		fwrite( $stream, "\xEF\xBB\xBF" );
+		$write = function ( $row ) use ( $stream ) {
+			fputcsv( $stream, array_map( array( $this, 'escape_csv_cell' ), $row ), ',', '"', '' );
+		};
+		$write( array( 'Metric', 'Current', 'Previous' ) );
+		foreach ( $report as $key => $value ) {
+			if ( ! is_array( $value ) ) {
+				$write( array( $key, $value, $report['prev'][ $key ] ?? '' ) );
+			}
+		}
+		$sections = array(
+			'chart'       => array( 'label', 'sales', 'count' ),
+			'byStatus'    => array( 'status', 'label', 'count', 'total', 'sharePct' ),
+			'byGateway'   => array( 'gateway', 'title', 'count', 'total', 'sharePct' ),
+			'topProducts' => array( 'id', 'name', 'qty', 'total', 'sharePct' ),
+			'topCities'   => array( 'city', 'count', 'total', 'sharePct' ),
+		);
+		foreach ( $sections as $section => $columns ) {
+			$write( array( $section ) );
+			$write( $columns );
+			foreach ( $report[ $section ] as $row ) {
+				$write( array_map( static function ( $key ) use ( $row ) { return $row[ $key ]; }, $columns ) );
+			}
+		}
+		rewind( $stream );
+		$csv = stream_get_contents( $stream );
+		fclose( $stream );
+		wp_send_json_success( array(
+			'csv'      => base64_encode( $csv ),
+			'filename' => 'rasadkhaneh-report-' . $report['dateFrom'] . '-to-' . $report['dateTo'] . '.csv',
+		) );
+	}
+
+	private function get_report_data() {
+		$days = is_scalar( $_POST['days'] ?? null ) ? (int) $_POST['days'] : 30;
 		if ( ! in_array( $days, array( 7, 30, 90, 365 ), true ) ) {
 			$days = 30;
 		}
-
-		$today_b = $this->get_local_day_bounds_utc( 0 );
-		$start_b = $this->get_local_day_bounds_utc( $days - 1 );
-
-		$orders = wc_get_orders(
-			array(
-				'type'         => 'shop_order',
-				'limit'        => 3000,
-				'return'       => 'objects',
-				'orderby'      => 'date',
-				'order'        => 'DESC',
-				'date_created' => $start_b['start_utc'] . '...' . $today_b['end_utc'],
-				'status'       => array_keys( wc_get_order_statuses() ),
-			)
-		);
-
-		$paid_statuses = wc_get_is_paid_statuses();
-
-		$gross_sales     = 0.0;
-		$net_sales       = 0.0;
-		$total_shipping  = 0.0;
-		$total_discounts = 0.0;
-		$total_refunded  = 0.0;
-		$paid_orders_cnt = 0;
-		$all_orders_cnt  = 0;
-		$items_sold      = 0;
-
-		$by_status  = array();
-		$by_gateway = array();
-		$by_product = array();
-		$by_city    = array();
-
-		$bucket_count = min( $days, 14 );
-		$bucket_span  = max( 1, (int) ceil( $days / $bucket_count ) );
-		$chart_series = array();
-		for ( $i = $bucket_count - 1; $i >= 0; $i-- ) {
-			$end_ago   = $i * $bucket_span;
-			$start_ago = min( $days - 1, ( $i + 1 ) * $bucket_span - 1 );
-			if ( $start_ago < $end_ago ) {
+		$today = $this->get_local_day_bounds_utc()['local_dt'];
+		$dates = array();
+		foreach ( array( 'date_from', 'date_to' ) as $key ) {
+			$raw = $_POST[ $key ] ?? '';
+			if ( '' === $raw ) {
 				continue;
 			}
-			$be             = $this->get_local_day_bounds_utc( $end_ago );
-			$bs             = $this->get_local_day_bounds_utc( $start_ago );
-			$chart_series[] = array(
-				'start' => $bs['start_utc'],
-				'end'   => $be['end_utc'],
-				'label' => 0 === $end_ago ? __( 'امروز', 'rasadkhaneh' ) : $this->format_jalali_ts( $be['end_utc'], 'short' ),
+			$raw = is_string( $raw ) ? trim( $this->normalize_digits( wp_unslash( $raw ) ) ) : '';
+			$ts  = $this->parse_date_filter_utc( $raw, 'date_to' === $key );
+			$dt  = null === $ts ? null : $today->setTimestamp( $ts );
+			if ( ! $dt || $dt->format( 'Y-m-d' ) !== $raw ) {
+				wp_send_json_error( array( 'message' => __( 'تاریخ گزارش نامعتبر است.', 'rasadkhaneh' ) ), 400 );
+			}
+			$dates[ $key ] = $dt->setTime( 0, 0 );
+		}
+		$to   = $dates['date_to'] ?? $today;
+		$from = $dates['date_from'] ?? $to->modify( '-' . ( $days - 1 ) . ' days' )->setTime( 0, 0 );
+		if ( $from > $to ) {
+			wp_send_json_error( array( 'message' => __( 'بازه گزارش نامعتبر است.', 'rasadkhaneh' ) ), 400 );
+		}
+		$from_day = $from->format( 'Y-m-d' );
+		$to_day   = $to->format( 'Y-m-d' );
+		$version  = (int) get_option( 'rasadkhaneh_reports_cache_ver', 1 );
+		$key      = "rasadkhaneh_rep_{$version}_{$days}_{$from_day}_{$to_day}_" . $today->format( 'Y-m-d' );
+		if ( ! in_array( $_POST['force'] ?? '', array( '1', 1 ), true ) ) {
+			$cached = get_transient( $key );
+			if ( is_array( $cached ) ) {
+				return $cached;
+			}
+		}
+
+		// Count calendar dates, not elapsed UTC seconds (a local day may span 23 or 25 hours).
+		$days = ( new DateTimeImmutable( $from_day, new DateTimeZone( 'UTC' ) ) )->diff( new DateTimeImmutable( $to_day, new DateTimeZone( 'UTC' ) ) )->days + 1;
+		$report = $this->aggregate_report( $from, $to, $today, $days );
+		$report['days']     = $days;
+		$report['dateFrom'] = $from_day;
+		$report['dateTo']   = $to_day;
+		set_transient( $key, $report, 5 * MINUTE_IN_SECONDS );
+		return $report;
+	}
+
+	private function aggregate_report( $from, $to, $today, $days ) {
+		global $wpdb;
+		$hpos = $this->is_hpos_enabled();
+		if ( $hpos ) {
+			$orders   = "{$wpdb->prefix}wc_orders";
+			$id       = 'o.id';
+			$date     = 'o.date_created_gmt';
+			$status   = 'o.status';
+			$type     = 'o.type';
+			$total    = 'COALESCE(o.total_amount, 0)';
+			$shipping = 'COALESCE(op.shipping_total_amount, 0)';
+			$discount = 'COALESCE(op.discount_total_amount, 0)';
+			$tax      = '(COALESCE(o.tax_amount, 0) + COALESCE(op.shipping_tax_amount, 0))';
+			$refund   = "COALESCE((SELECT -SUM(r.total_amount) FROM $orders r WHERE r.parent_order_id = $id AND r.type = 'shop_order_refund'), 0)";
+			$gateway  = "COALESCE(o.payment_method, '')";
+			$title    = "COALESCE(o.payment_method_title, '')";
+			$op_join  = "LEFT JOIN {$wpdb->prefix}wc_order_operational_data op ON op.order_id = $id";
+			$city_join = "LEFT JOIN {$wpdb->prefix}wc_order_addresses sa ON sa.order_id = $id AND sa.address_type = 'shipping'
+			              LEFT JOIN {$wpdb->prefix}wc_order_addresses ba ON ba.order_id = $id AND ba.address_type = 'billing'";
+			$city     = "COALESCE(NULLIF(TRIM(sa.city), ''), NULLIF(TRIM(ba.city), ''))";
+		} else {
+			$orders = $wpdb->posts;
+			$id     = 'o.ID';
+			$date   = 'o.post_date_gmt';
+			$status = 'o.post_status';
+			$type   = 'o.post_type';
+			$meta   = static function ( $key, $default = '0' ) use ( $wpdb ) {
+				return "COALESCE((SELECT m.meta_value FROM {$wpdb->postmeta} m WHERE m.post_id = o.ID AND m.meta_key = '$key' ORDER BY m.meta_id LIMIT 1), $default)";
+			};
+			$total    = "CAST({$meta('_order_total')} AS DECIMAL(26,8))";
+			$shipping = "CAST({$meta('_order_shipping')} AS DECIMAL(26,8))";
+			$discount = "CAST({$meta('_cart_discount')} AS DECIMAL(26,8))";
+			$tax      = "({$meta('_order_tax')} + {$meta('_order_shipping_tax')})";
+			$refund   = "COALESCE((SELECT SUM(m.meta_value) FROM $orders r JOIN {$wpdb->postmeta} m ON m.post_id = r.ID AND m.meta_key = '_refund_amount'
+			                       WHERE r.post_parent = $id AND r.post_type = 'shop_order_refund'), 0)";
+			$gateway  = $meta( '_payment_method', "''" );
+			$title    = $meta( '_payment_method_title', "''" );
+			$op_join  = $city_join = '';
+			$city     = "COALESCE(NULLIF(TRIM({$meta('_shipping_city', 'NULL')}), ''), NULLIF(TRIM({$meta('_billing_city', 'NULL')}), ''))";
+		}
+
+		$chart = array();
+		$utc   = static function ( $dt ) { return gmdate( 'Y-m-d H:i:s', $dt->getTimestamp() ); };
+		$span  = (int) ceil( $days / 14 );
+		$end   = $to->modify( '+1 day' )->setTime( 0, 0 );
+		$prev  = $from->modify( "-$days days" )->setTime( 0, 0 );
+		$bucket = "CASE WHEN $date < %s THEN -1";
+		$bounds = array( $utc( $from ) );
+		for ( $ago = (int) floor( ( $days - 1 ) / $span ) * $span; $ago >= 0; $ago -= $span ) {
+			$day = $to->modify( "-$ago days" );
+			$bucket  .= " WHEN $date < %s THEN " . count( $chart );
+			$bounds[] = $utc( $day->modify( '+1 day' )->setTime( 0, 0 ) );
+			$chart[]  = array(
+				'label' => $day->format( 'Y-m-d' ) === $today->format( 'Y-m-d' ) ? __( 'امروز', 'rasadkhaneh' ) : $this->format_jalali_ts( $day->getTimestamp(), 'short' ),
 				'sales' => 0.0,
 				'count' => 0,
 			);
 		}
+		$bucket = $wpdb->prepare( "$bucket END", $bounds );
+		$statuses = array_keys( wc_get_order_statuses() );
+		$paid = array_values( array_intersect( $statuses, array_map( static function ( $s ) { return 'wc-' . $s; }, wc_get_is_paid_statuses() ) ) );
+		$list = static function ( $values ) use ( $wpdb ) {
+			return $values ? $wpdb->prepare( implode( ',', array_fill( 0, count( $values ), '%s' ) ), $values ) : 'NULL';
+		};
+		$range = static function ( $start, $before ) use ( $wpdb, $utc, $date, $type ) {
+			return $wpdb->prepare( "$type = 'shop_order' AND $date >= %s AND $date < %s", $utc( $start ), $utc( $before ) );
+		};
+		$both        = $range( $prev, $end ) . " AND $status IN (" . $list( $statuses ) . ')';
+		$paid_filter = " AND $status IN (" . $list( $paid ) . ')';
+		$paid_where  = $range( $from, $end ) . $paid_filter;
+		$read = static function ( $sql ) use ( $wpdb ) {
+			$rows = $wpdb->get_results( $sql, ARRAY_A );
+			if ( $wpdb->last_error ) {
+				wp_send_json_error( array( 'message' => __( 'دریافت داده‌های گزارش ناموفق بود.', 'rasadkhaneh' ) ), 500 );
+			}
+			return $rows;
+		};
 
-		foreach ( $orders as $o ) {
-			if ( ! $this->is_real_order( $o ) ) {
+		$summary = array( 'grossSales' => 0.0, 'netSales' => 0.0, 'paidOrdersCount' => 0, 'aov' => 0, 'itemsSold' => 0 );
+		$previous = $summary;
+		$current  = $summary + array( 'allOrdersCount' => 0, 'shippingTotal' => 0.0, 'discountTotal' => 0.0, 'refundedTotal' => 0.0 );
+		$by_status = array();
+		$rows = $read( "SELECT $status AS status, $bucket AS bucket, COUNT(*) AS count, SUM($total) AS gross,
+		                       SUM(GREATEST(0, $total - $shipping - $tax - $refund)) AS net,
+		                       SUM(GREATEST(0, $total - $refund)) AS sales, SUM($shipping) AS shipping,
+		                       SUM($discount) AS discount, SUM($refund) AS refund
+		                FROM $orders o $op_join WHERE $both GROUP BY status, bucket" );
+		foreach ( $rows as $row ) {
+			$count   = (int) $row['count'];
+			$is_paid = in_array( $row['status'], $paid, true );
+			$i       = (int) $row['bucket'];
+			if ( $i < 0 ) {
+				if ( $is_paid ) {
+					$previous['grossSales']      += (float) $row['gross'];
+					$previous['netSales']        += (float) $row['net'];
+					$previous['paidOrdersCount'] += $count;
+				}
 				continue;
 			}
-			$all_orders_cnt++;
-			$st       = $this->normalize_status( $o->get_status() );
-			$st_label = $this->status_label( $st );
-			$amt      = (float) $o->get_total();
-			$refund   = (float) $o->get_total_refunded();
-
+			$st = $this->normalize_status( $row['status'] );
 			if ( ! isset( $by_status[ $st ] ) ) {
-				$by_status[ $st ] = array(
-					'status' => $st,
-					'label'  => $st_label,
-					'count'  => 0,
-					'total'  => 0.0,
-				);
+				$by_status[ $st ] = array( 'status' => $st, 'label' => $this->status_label( $st ), 'count' => 0, 'total' => 0.0 );
 			}
-			$by_status[ $st ]['count']++;
-			$by_status[ $st ]['total'] += $amt;
-
-			$total_refunded += $refund;
-
-			$raw_status = $o->get_status();
-			$is_paid    = in_array( $raw_status, $paid_statuses, true ) || $o->is_paid();
-
-			$created = $o->get_date_created();
-			$ts      = $created ? $created->getTimestamp() : 0;
-
-			foreach ( $chart_series as $idx => $cs ) {
-				if ( $ts >= $cs['start'] && $ts <= $cs['end'] ) {
-					$chart_series[ $idx ]['count']++;
-					if ( $is_paid ) {
-						$chart_series[ $idx ]['sales'] += max( 0, $amt - $refund );
-					}
-					break;
-				}
-			}
-
+			$by_status[ $st ]['count']  += $count;
+			$by_status[ $st ]['total']  += (float) $row['gross'];
+			$current['allOrdersCount'] += $count;
+			$current['refundedTotal']  += (float) $row['refund'];
+			$chart[ $i ]['count']      += $count;
 			if ( $is_paid ) {
-				$paid_orders_cnt++;
-				$ship = (float) $o->get_shipping_total();
-				$disc = (float) $o->get_discount_total();
-
-				$gross_sales     += $amt;
-				$net_sales       += max( 0, $amt - $ship - (float) $o->get_total_tax() - $refund );
-				$total_shipping  += $ship;
-				$total_discounts += $disc;
-
-				$gw_title = $o->get_payment_method_title() ? $o->get_payment_method_title() : __( 'نامشخص', 'rasadkhaneh' );
-				$gw_key   = $o->get_payment_method() ? $o->get_payment_method() : md5( $gw_title );
-				if ( ! isset( $by_gateway[ $gw_key ] ) ) {
-					$by_gateway[ $gw_key ] = array(
-						'title' => $gw_title,
-						'count' => 0,
-						'total' => 0.0,
-					);
-				}
-				$by_gateway[ $gw_key ]['count']++;
-				$by_gateway[ $gw_key ]['total'] += $amt;
-
-				$city = trim( $o->get_shipping_city() ? $o->get_shipping_city() : $o->get_billing_city() );
-				if ( '' !== $city ) {
-					if ( ! isset( $by_city[ $city ] ) ) {
-						$by_city[ $city ] = array(
-							'city'  => $city,
-							'count' => 0,
-							'total' => 0.0,
-						);
-					}
-					$by_city[ $city ]['count']++;
-					$by_city[ $city ]['total'] += $amt;
-				}
-
-				foreach ( $o->get_items() as $item ) {
-					$pid        = is_callable( array( $item, 'get_product_id' ) ) ? (int) $item->get_product_id() : 0;
-					$pname      = $item->get_name();
-					$pkey       = $pid ? 'p_' . $pid : 'n_' . md5( $pname );
-					$qty        = (int) $item->get_quantity();
-					$ltot       = (float) $o->get_line_total( $item, false, false );
-					$items_sold += $qty;
-
-					if ( ! isset( $by_product[ $pkey ] ) ) {
-						$by_product[ $pkey ] = array(
-							'id'    => $pid,
-							'name'  => $pname,
-							'qty'   => 0,
-							'total' => 0.0,
-						);
-					}
-					$by_product[ $pkey ]['qty']   += $qty;
-					$by_product[ $pkey ]['total'] += $ltot;
-				}
+				$chart[ $i ]['sales']        += (float) $row['sales'];
+				$current['grossSales']      += (float) $row['gross'];
+				$current['netSales']        += (float) $row['net'];
+				$current['paidOrdersCount'] += $count;
+				$current['shippingTotal']   += (float) $row['shipping'];
+				$current['discountTotal']   += (float) $row['discount'];
 			}
 		}
-
-		$status_list = array_values( $by_status );
-		usort( $status_list, function( $a, $b ) { return $b['count'] <=> $a['count']; } );
-
-		$gateway_list = array_values( $by_gateway );
-		usort( $gateway_list, function( $a, $b ) { return $b['total'] <=> $a['total']; } );
-
-		$product_list = array_values( $by_product );
-		usort( $product_list, function( $a, $b ) { return $b['total'] <=> $a['total']; } );
-		$product_list = array_slice( $product_list, 0, 8 );
-
-		$city_list = array_values( $by_city );
-		usort( $city_list, function( $a, $b ) { return $b['count'] <=> $a['count']; } );
-		$city_list = array_slice( $city_list, 0, 6 );
-
-		$chart_out = array();
-		foreach ( $chart_series as $cs ) {
-			$chart_out[] = array(
-				'label' => $cs['label'],
-				'sales' => round( $cs['sales'] ),
-				'count' => $cs['count'],
-			);
+		foreach ( $chart as &$point ) {
+			$point['sales'] = round( $point['sales'] );
 		}
+		unset( $point );
+		$by_status = array_values( $by_status );
+		usort( $by_status, static function ( $a, $b ) { return $b['count'] <=> $a['count']; } );
 
-		$aov = $paid_orders_cnt > 0 ? ( $gross_sales / $paid_orders_cnt ) : 0;
+		$by_gateway = $read( "SELECT gateway, MAX(title) AS title, COUNT(*) AS count, SUM(total) AS total
+		                      FROM (SELECT $gateway AS gateway, $title AS title, $total AS total FROM $orders o WHERE $paid_where) g
+		                      GROUP BY gateway, CASE WHEN g.gateway = '' THEN g.title ELSE '' END ORDER BY total DESC, gateway, title" );
+		$top_cities = $read( "SELECT city, COUNT(*) AS count, SUM(total) AS total
+		                     FROM (SELECT $city AS city, $total AS total FROM $orders o $city_join WHERE $paid_where) c
+		                     WHERE city IS NOT NULL GROUP BY city ORDER BY count DESC, city LIMIT 6" );
 
-		wp_send_json_success(
-			array(
-				'days'            => $days,
-				'allOrdersCount'  => $all_orders_cnt,
-				'paidOrdersCount' => $paid_orders_cnt,
-				'grossSales'      => $gross_sales,
-				'netSales'        => $net_sales,
-				'shippingTotal'   => $total_shipping,
-				'discountTotal'   => $total_discounts,
-				'refundedTotal'   => $total_refunded,
-				'itemsSold'       => $items_sold,
-				'aov'             => $aov,
-				'chart'           => $chart_out,
-				'byStatus'        => $status_list,
-				'byGateway'       => $gateway_list,
-				'topProducts'     => $product_list,
-				'topCities'       => $city_list,
-			)
+		$item_meta = static function ( $key ) use ( $wpdb ) {
+			return "(SELECT m.meta_value FROM {$wpdb->prefix}woocommerce_order_itemmeta m WHERE m.order_item_id = i.order_item_id AND m.meta_key = '$key' ORDER BY m.meta_id LIMIT 1)";
+		};
+		$product_id = $item_meta( '_product_id' );
+		$qty        = $item_meta( '_qty' );
+		$line_total = $item_meta( '_line_total' );
+		$lookup     = '';
+		if ( $hpos ) {
+			// Analytics may not have imported a newly created line yet.
+			$lookup     = "LEFT JOIN {$wpdb->prefix}wc_order_product_lookup p ON p.order_item_id = i.order_item_id AND p.order_id = $id";
+			$product_id = "COALESCE(p.product_id, $product_id)";
+			$qty        = "COALESCE(p.product_qty, $qty)";
+			$line_total = "COALESCE(p.product_net_revenue, $line_total)";
+		}
+		$item_from = "FROM $orders o JOIN {$wpdb->prefix}woocommerce_order_items i ON i.order_id = $id AND i.order_item_type = 'line_item' $lookup";
+		$top_products = $read( "SELECT id, MAX(name) AS name, COALESCE(SUM(qty), 0) AS qty, COALESCE(SUM(total), 0) AS total
+		                    FROM (SELECT COALESCE($product_id, 0) + 0 AS id, i.order_item_name AS name,
+		                                 CAST($qty AS DECIMAL(26,8)) AS qty, CAST($line_total AS DECIMAL(26,8)) AS total
+		                          $item_from WHERE $paid_where) p
+		                    GROUP BY id, CASE WHEN p.id = 0 THEN p.name ELSE '' END ORDER BY total DESC, id, name LIMIT 8" );
+		$item_where = $range( $prev, $end ) . $paid_filter;
+		$is_current = $wpdb->prepare( "$date >= %s", $utc( $from ) );
+		$item_totals = $read( "SELECT SUM(CASE WHEN $is_current THEN $qty ELSE 0 END) AS qty,
+		                              SUM(CASE WHEN $is_current THEN 0 ELSE $qty END) AS prev_qty,
+		                              SUM(CASE WHEN $is_current THEN $line_total ELSE 0 END) AS revenue
+		                       $item_from WHERE $item_where" )[0];
+		$previous['itemsSold'] = (int) $item_totals['prev_qty'];
+		$current['itemsSold']  = (int) $item_totals['qty'];
+		$product_total        = (float) $item_totals['revenue'];
+
+		$pct = static function ( $part, $whole ) { return $whole > 0 ? 100.0 * $part / $whole : 0; };
+		foreach ( $by_status as &$row ) {
+			$row['sharePct'] = $pct( $row['count'], $current['allOrdersCount'] );
+		}
+		foreach ( $by_gateway as &$row ) {
+			$row['title']    = '' !== $row['title'] ? $row['title'] : __( 'نامشخص', 'rasadkhaneh' );
+			$row['count']    = (int) $row['count'];
+			$row['total']    = (float) $row['total'];
+			$row['sharePct'] = $pct( $row['total'], $current['grossSales'] );
+		}
+		foreach ( $top_products as &$row ) {
+			$row['id']       = (int) $row['id'];
+			$row['qty']      = (int) $row['qty'];
+			$row['total']    = (float) $row['total'];
+			$row['sharePct'] = $pct( $row['total'], $product_total );
+		}
+		foreach ( $top_cities as &$row ) {
+			$row['count']    = (int) $row['count'];
+			$row['total']    = (float) $row['total'];
+			$row['sharePct'] = $pct( $row['count'], $current['paidOrdersCount'] );
+		}
+		unset( $row );
+		$previous['aov'] = $previous['paidOrdersCount'] ? $previous['grossSales'] / $previous['paidOrdersCount'] : 0;
+		$current['aov']  = $current['paidOrdersCount'] ? $current['grossSales'] / $current['paidOrdersCount'] : 0;
+		return $current + array(
+			'prev'          => $previous,
+			'successRate'   => $pct( $current['paidOrdersCount'], $current['allOrdersCount'] ),
+			'dailyAvgSales' => $current['grossSales'] / $days,
+			'chart'         => $chart,
+			'byStatus'      => $by_status,
+			'byGateway'     => $by_gateway,
+			'topProducts'   => $top_products,
+			'topCities'     => $top_cities,
 		);
 	}
 
@@ -2205,155 +2329,650 @@ class Rasadkhaneh_API {
 		);
 	}
 
-	public function rasadkhaneh_get_customers() {
-		$this->verify();
+	public function invalidate_customers_cache() {
+		update_option( 'rasadkhaneh_customers_cache_ver', (int) get_option( 'rasadkhaneh_customers_cache_ver', 1 ) + 1, false );
+	}
 
-		$search   = sanitize_text_field( wp_unslash( $_POST['search'] ?? '' ) );
-		$search   = trim( $this->normalize_digits( $search ) );
-		$page     = max( 1, absint( $_POST['page'] ?? 1 ) );
-		$per_page = absint( $_POST['per_page'] ?? 20 );
-		if ( ! in_array( $per_page, array( 12, 20, 50, 100 ), true ) ) {
-			$per_page = 20;
+	/**
+	 * One normalized row per real order: billing falls back to shipping, `ck` is the customer key.
+	 * Works on HPOS tables or the legacy posts/postmeta pivot. `$where` must be prepared SQL.
+	 */
+	private function customer_orders_sql( $where = '' ) {
+		global $wpdb;
+		$statuses = array_values( array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ) );
+		$in       = $statuses ? $wpdb->prepare( implode( ',', array_fill( 0, count( $statuses ), '%s' ) ), $statuses ) : "''";
+		if ( $this->is_hpos_enabled() ) {
+			$addr = "{$wpdb->prefix}wc_order_addresses";
+			$base = "SELECT o.id, o.customer_id AS cid, o.status, o.date_created_gmt AS d, o.total_amount AS total,
+			                op.discount_total_amount AS discount, COALESCE(NULLIF(TRIM(o.billing_email), ''), ba.email) AS b_email,
+			                ba.phone AS b_phone, sa.phone AS s_phone, ba.first_name AS b_first, ba.last_name AS b_last,
+			                sa.first_name AS s_first, sa.last_name AS s_last, ba.city AS b_city, sa.city AS s_city,
+			                ba.state AS b_state, sa.state AS s_state, ba.country AS b_country, sa.country AS s_country,
+			                ba.address_1 AS b_addr1, ba.address_2 AS b_addr2, sa.address_1 AS s_addr1, sa.address_2 AS s_addr2,
+			                ba.postcode AS b_post, sa.postcode AS s_post
+			         FROM {$wpdb->prefix}wc_orders o
+			         LEFT JOIN {$wpdb->prefix}wc_order_operational_data op ON op.order_id = o.id
+			         LEFT JOIN $addr ba ON ba.order_id = o.id AND ba.address_type = 'billing'
+			         LEFT JOIN $addr sa ON sa.order_id = o.id AND sa.address_type = 'shipping'
+			         WHERE o.type = 'shop_order' AND o.status IN ($in) $where";
+		} else {
+			$meta = array(
+				'cid'       => '_customer_user',
+				'total'     => '_order_total',
+				'discount'  => '_cart_discount',
+				'b_email'   => '_billing_email',
+				'b_phone'   => '_billing_phone',
+				's_phone'   => '_shipping_phone',
+				'b_first'   => '_billing_first_name',
+				'b_last'    => '_billing_last_name',
+				's_first'   => '_shipping_first_name',
+				's_last'    => '_shipping_last_name',
+				'b_city'    => '_billing_city',
+				's_city'    => '_shipping_city',
+				'b_state'   => '_billing_state',
+				's_state'   => '_shipping_state',
+				'b_country' => '_billing_country',
+				's_country' => '_shipping_country',
+				'b_addr1'   => '_billing_address_1',
+				'b_addr2'   => '_billing_address_2',
+				's_addr1'   => '_shipping_address_1',
+				's_addr2'   => '_shipping_address_2',
+				'b_post'    => '_billing_postcode',
+				's_post'    => '_shipping_postcode',
+			);
+			$cols = '';
+			foreach ( $meta as $alias => $key ) {
+				$cols .= ", MAX(CASE WHEN m.meta_key = '$key' THEN m.meta_value END) AS $alias";
+			}
+			$base = "SELECT p.ID AS id, MAX(p.post_status) AS status, MAX(p.post_date_gmt) AS d $cols
+			         FROM {$wpdb->posts} p
+			         LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key IN ('" . implode( "','", $meta ) . "')
+			         WHERE p.post_type = 'shop_order' AND p.post_status IN ($in) $where
+			         GROUP BY p.ID";
+		}
+		$pick = static function ( $col ) {
+			return "COALESCE(NULLIF(TRIM(b.b_$col), ''), NULLIF(TRIM(b.s_$col), ''), '')";
+		};
+		$join = static function ( $a, $b ) {
+			return "NULLIF(TRIM(CONCAT_WS(' ', TRIM(b.$a), TRIM(b.$b))), '')";
+		};
+		$norm = "SELECT b.id, CAST(COALESCE(b.cid, 0) AS UNSIGNED) AS cid, b.status, b.d,
+		                CAST(COALESCE(b.total, 0) AS DECIMAL(26,8)) AS total, CAST(COALESCE(b.discount, 0) AS DECIMAL(26,8)) AS discount,
+		                CASE WHEN b.status IN ('wc-cancelled', 'wc-failed') THEN 0 ELSE 1 END AS valid,
+		                LOWER(TRIM(COALESCE(b.b_email, ''))) AS email, {$pick('phone')} AS phone,
+		                COALESCE({$join('b_first', 'b_last')}, {$join('s_first', 's_last')}, '') AS name,
+		                {$pick('city')} AS city, {$pick('post')} AS postcode,
+		                COALESCE({$join('b_addr1', 'b_addr2')}, {$join('s_addr1', 's_addr2')}, '') AS address,
+		                CASE WHEN NULLIF(TRIM(b.b_state), '') IS NOT NULL THEN CONCAT(COALESCE(b.b_country, ''), ':', TRIM(b.b_state))
+		                     WHEN NULLIF(TRIM(b.s_state), '') IS NOT NULL THEN CONCAT(COALESCE(b.s_country, ''), ':', TRIM(b.s_state))
+		                     ELSE '' END AS region
+		         FROM ($base) b";
+		return "SELECT n.*, CASE WHEN n.cid > 0 THEN CONCAT('u_', n.cid) WHEN n.email <> '' THEN CONCAT('e_', n.email)
+		                         WHEN n.phone <> '' THEN CONCAT('p_', n.phone) ELSE CONCAT('g_', n.id) END AS ck
+		        FROM ($norm) n";
+	}
+
+	/** Prepared pre-filter so a single customer's lookup doesn't normalize every order. */
+	private function customer_key_where( $key ) {
+		global $wpdb;
+		$hpos    = $this->is_hpos_enabled();
+		$val     = substr( $key, 2 );
+		$meta_in = static function ( $keys, $value ) use ( $wpdb ) {
+			return $wpdb->prepare( "AND p.ID IN (SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ('" . implode( "','", $keys ) . "') AND meta_value = %s)", $value );
+		};
+		switch ( $key[0] ) {
+			case 'g':
+				return $wpdb->prepare( $hpos ? 'AND o.id = %d' : 'AND p.ID = %d', (int) $val );
+			case 'u':
+				return $hpos ? $wpdb->prepare( 'AND o.customer_id = %d', (int) $val ) : $meta_in( array( '_customer_user' ), (string) (int) $val );
+			case 'e':
+				return $hpos ? $wpdb->prepare( 'AND (o.billing_email = %s OR ba.email = %s)', $val, $val ) : $meta_in( array( '_billing_email' ), $val );
+			default:
+				return $hpos ? $wpdb->prepare( 'AND (ba.phone = %s OR sa.phone = %s)', $val, $val ) : $meta_in( array( '_billing_phone', '_shipping_phone' ), $val );
+		}
+	}
+
+	private function build_customers_dataset() {
+		global $wpdb;
+		$sep  = "\x1f";
+		$last = static function ( $col ) use ( $sep ) {
+			return "SUBSTRING_INDEX(GROUP_CONCAT(NULLIF(c.$col, '') ORDER BY c.d DESC, c.id DESC SEPARATOR '$sep'), '$sep', 1) AS $col";
+		};
+		$agg = $wpdb->get_results(
+			"SELECT c.ck, MAX(c.cid) AS cid, SUM(c.valid) AS orders, COUNT(*) - SUM(c.valid) AS cancelled,
+			        SUM(c.valid * c.total) AS total, MIN(c.d) AS first_d, MAX(c.d) AS last_d,
+			        {$last('name')}, {$last('email')}, {$last('phone')}, {$last('city')}, {$last('region')}, {$last('address')}, {$last('postcode')}
+			 FROM (" . $this->customer_orders_sql() . ') c GROUP BY c.ck',
+			ARRAY_A
+		);
+		if ( $wpdb->last_error ) {
+			wp_send_json_error( array( 'message' => __( 'دریافت اطلاعات مشتریان ناموفق بود.', 'rasadkhaneh' ) ), 500 );
 		}
 
-		$orders = wc_get_orders(
-			array(
-				'type'    => 'shop_order',
-				'limit'   => 1000,
-				'return'  => 'objects',
-				'orderby' => 'date',
-				'order'   => 'DESC',
-				'status'  => array_keys( wc_get_order_statuses() ),
-			)
-		);
+		$now  = time();
+		$ts   = static function ( $gmt ) {
+			return $gmt ? (int) strtotime( $gmt . ' UTC' ) : 0;
+		};
+		$make = function ( array $c ) use ( $now ) {
+			$c['state']         = $this->state_name( $c['country'], $c['state'] );
+			$c['aov']           = $c['orders'] > 0 ? round( $c['total'] / $c['orders'], 2 ) : 0;
+			$c['total']         = round( $c['total'], 2 );
+			$c['lastOrder']     = $c['lastOrderTs'] ? $this->format_jalali_ts( $c['lastOrderTs'], 'date' ) : '—';
+			$c['daysSinceLast'] = $c['lastOrderTs'] ? (int) floor( max( 0, $now - $c['lastOrderTs'] ) / DAY_IN_SECONDS ) : null;
+			$c['editUrl']       = $c['customerId'] > 0 ? admin_url( 'user-edit.php?user_id=' . $c['customerId'] ) : '';
+			unset( $c['country'] );
+			return $c;
+		};
 
-		$map = array();
-		foreach ( $orders as $order ) {
-			if ( ! $this->is_real_order( $order ) ) {
+		$rows = array();
+		foreach ( $agg as $r ) {
+			list( $country, $state ) = array_pad( explode( ':', (string) $r['region'], 2 ), 2, '' );
+			$rows[ $r['ck'] ] = $make(
+				array(
+					'key'             => $r['ck'],
+					'customerId'      => (int) $r['cid'],
+					'name'            => '' !== (string) $r['name'] ? $r['name'] : __( 'مهمان', 'rasadkhaneh' ),
+					'email'           => (string) $r['email'],
+					'phone'           => (string) $r['phone'],
+					'city'            => (string) $r['city'],
+					'country'         => $country,
+					'state'           => $state,
+					'address'         => (string) $r['address'],
+					'postcode'        => (string) $r['postcode'],
+					'orders'          => (int) $r['orders'],
+					'cancelledOrders' => (int) $r['cancelled'],
+					'total'           => (float) $r['total'],
+					'firstOrderTs'    => $ts( $r['first_d'] ),
+					'lastOrderTs'     => $ts( $r['last_d'] ),
+				)
+			);
+		}
+
+		// Registered customers who never ordered.
+		$um_keys = array( 'billing_first_name', 'billing_last_name', 'billing_phone', 'billing_city', 'billing_state', 'billing_country', 'billing_address_1', 'billing_address_2', 'billing_postcode' );
+		$cols    = '';
+		foreach ( $um_keys as $k ) {
+			$cols .= ", MAX(CASE WHEN um.meta_key = '$k' THEN um.meta_value END) AS $k";
+		}
+		$users = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT u.ID, MAX(u.user_email) AS user_email, MAX(u.display_name) AS display_name, MAX(u.user_registered) AS registered $cols
+				 FROM {$wpdb->users} u
+				 JOIN {$wpdb->usermeta} cap ON cap.user_id = u.ID AND cap.meta_key = %s AND cap.meta_value LIKE %s
+				 LEFT JOIN {$wpdb->usermeta} um ON um.user_id = u.ID AND um.meta_key IN ('" . implode( "','", $um_keys ) . "')
+				 GROUP BY u.ID",
+				$wpdb->get_blog_prefix() . 'capabilities',
+				'%' . $wpdb->esc_like( '"customer"' ) . '%'
+			),
+			ARRAY_A
+		);
+		$registered = array();
+		foreach ( (array) $users as $u ) {
+			$key = 'u_' . $u['ID'];
+			if ( isset( $rows[ $key ] ) ) {
 				continue;
 			}
-
-			$cid   = (int) $order->get_customer_id();
-			$email = strtolower( trim( (string) $order->get_billing_email() ) );
-			$phone = trim( (string) $order->get_billing_phone() );
-
-			if ( $cid > 0 ) {
-				$key = 'u_' . $cid;
-			} elseif ( '' !== $email ) {
-				$key = 'e_' . $email;
-			} elseif ( '' !== $phone ) {
-				$key = 'p_' . $phone;
-			} else {
-				$key = 'g_' . $order->get_id();
-			}
-
-			$name = trim( $order->get_formatted_billing_full_name() );
+			$name = trim( $u['billing_first_name'] . ' ' . $u['billing_last_name'] );
 			if ( '' === $name ) {
-				$name = trim( $order->get_formatted_shipping_full_name() );
+				$name = '' !== (string) $u['display_name'] ? $u['display_name'] : __( 'کاربر', 'rasadkhaneh' );
 			}
-			$city    = $order->get_billing_city() ? $order->get_billing_city() : $order->get_shipping_city();
-			$date_pt = $this->format_date_parts( $order );
-
-			if ( ! isset( $map[ $key ] ) ) {
-				$map[ $key ] = array(
-					'customerId' => $cid,
-					'name'       => '' !== $name ? $name : __( 'مهمان', 'rasadkhaneh' ),
-					'email'      => $order->get_billing_email(),
-					'phone'      => $phone,
-					'city'       => $city,
-					'orders'     => 0,
-					'total'      => 0.0,
-					'lastOrder'  => $date_pt['date'],
-					'editUrl'    => $cid > 0 ? get_edit_user_link( $cid ) : '',
-				);
-			}
-
-			$st = $order->get_status();
-			if ( ! in_array( $st, array( 'cancelled', 'failed', 'trash' ), true ) ) {
-				$map[ $key ]['total'] += (float) $order->get_total();
-			}
-			$map[ $key ]['orders'] += 1;
-
-			if ( '' === $map[ $key ]['phone'] && '' !== $phone ) {
-				$map[ $key ]['phone'] = $phone;
-			}
-			if ( '' === $map[ $key ]['city'] && '' !== $city ) {
-				$map[ $key ]['city'] = $city;
-			}
-			if ( '' === $map[ $key ]['email'] && '' !== $email ) {
-				$map[ $key ]['email'] = $order->get_billing_email();
-			}
-		}
-
-		if ( count( $map ) < 200 ) {
-			$wc_users = get_users(
+			$registered[ $key ] = $ts( $u['registered'] );
+			$rows[ $key ]       = $make(
 				array(
-					'role__in' => array( 'customer' ),
-					'number'   => 200,
-					'orderby'  => 'registered',
-					'order'    => 'DESC',
+					'key'             => $key,
+					'customerId'      => (int) $u['ID'],
+					'name'            => $name,
+					'email'           => (string) $u['user_email'],
+					'phone'           => trim( (string) $u['billing_phone'] ),
+					'city'            => trim( (string) $u['billing_city'] ),
+					'country'         => (string) $u['billing_country'],
+					'state'           => (string) $u['billing_state'],
+					'address'         => trim( $u['billing_address_1'] . ' ' . $u['billing_address_2'] ),
+					'postcode'        => (string) $u['billing_postcode'],
+					'orders'          => 0,
+					'cancelledOrders' => 0,
+					'total'           => 0.0,
+					'firstOrderTs'    => 0,
+					'lastOrderTs'     => 0,
 				)
 			);
-			foreach ( $wc_users as $u ) {
-				$ukey = 'u_' . $u->ID;
-				if ( isset( $map[ $ukey ] ) ) {
-					continue;
+		}
+
+		// VIP = top 10% by spend, or above an optional fixed threshold.
+		$opts      = get_option( 'rasadkhaneh_settings', array() );
+		$threshold = (float) apply_filters( 'rasadkhaneh_vip_threshold', is_array( $opts ) ? (float) ( $opts['vip_threshold'] ?? 0 ) : 0.0 );
+		$totals    = array_values( array_filter( array_column( $rows, 'total' ), static function ( $t ) { return $t > 0; } ) );
+		rsort( $totals );
+		$cutoff = $totals ? $totals[ max( 0, (int) ceil( count( $totals ) * 0.1 ) - 1 ) ] : INF;
+
+		$today = new DateTimeImmutable( 'today', $this->get_timezone() );
+		list( , , $jd ) = self::gregorian_to_jalali( $today->format( 'Y' ), $today->format( 'n' ), $today->format( 'j' ) );
+		$month_start = $today->modify( '-' . ( $jd - 1 ) . ' days' )->getTimestamp();
+
+		$counts    = array_fill_keys( array( 'all', 'vip', 'repeat', 'new', 'at_risk', 'registered', 'guest' ), 0 );
+		$buyers    = 0;
+		$repeaters = 0;
+		$ltv       = 0.0;
+		$new_month = 0;
+		$cities    = array();
+		foreach ( $rows as $k => &$row ) {
+			$days = $row['daysSinceLast'];
+			$segs = array();
+			if ( $row['total'] > 0 && ( $row['total'] >= $cutoff || ( $threshold > 0 && $row['total'] >= $threshold ) ) ) {
+				$segs[] = 'vip';
+			}
+			if ( $row['orders'] >= 1 && null !== $days && $days >= 90 ) {
+				$segs[] = 'at_risk';
+			}
+			if ( $row['orders'] >= 2 ) {
+				$segs[] = 'repeat';
+			}
+			if ( 1 === $row['orders'] && null !== $days && $days <= 30 ) {
+				$segs[] = 'new';
+			}
+			$row['segments']     = $segs;
+			$row['segmentBadge'] = ( $row['cancelledOrders'] >= 2 && $row['cancelledOrders'] >= $row['orders'] ) ? 'risk' : ( $segs[0] ?? '' );
+
+			$counts['all']++;
+			$counts[ $row['customerId'] > 0 ? 'registered' : 'guest' ]++;
+			foreach ( $segs as $s ) {
+				$counts[ $s ]++;
+			}
+			if ( $row['orders'] > 0 ) {
+				$buyers++;
+				$ltv += $row['total'];
+				if ( $row['orders'] >= 2 ) {
+					$repeaters++;
 				}
-				$fname = trim( get_user_meta( $u->ID, 'billing_first_name', true ) . ' ' . get_user_meta( $u->ID, 'billing_last_name', true ) );
-				if ( '' === $fname ) {
-					$fname = $u->display_name;
-				}
-				$map[ $ukey ] = array(
-					'customerId' => $u->ID,
-					'name'       => $fname ? $fname : __( 'کاربر', 'rasadkhaneh' ),
-					'email'      => $u->user_email,
-					'phone'      => (string) get_user_meta( $u->ID, 'billing_phone', true ),
-					'city'       => (string) get_user_meta( $u->ID, 'billing_city', true ),
-					'orders'     => (int) wc_get_customer_order_count( $u->ID ),
-					'total'      => (float) wc_get_customer_total_spent( $u->ID ),
-					'lastOrder'  => '—',
-					'editUrl'    => get_edit_user_link( $u->ID ),
-				);
+			}
+			if ( ( $row['firstOrderTs'] ?: ( $registered[ $k ] ?? 0 ) ) >= $month_start ) {
+				$new_month++;
+			}
+			if ( '' !== $row['city'] ) {
+				$cities[ $row['city'] ] = true;
 			}
 		}
+		unset( $row );
+		$cities = array_map( 'strval', array_keys( $cities ) );
+		sort( $cities );
 
-		$all_rows = array_values( $map );
+		return array(
+			'rows'          => $rows,
+			'summary'       => array(
+				'totalCustomers' => $counts['all'],
+				'repeatRate'     => $buyers ? round( 100 * $repeaters / $buyers, 1 ) : 0,
+				'avgLtv'         => $buyers ? round( $ltv / $buyers, 2 ) : 0,
+				'newThisMonth'   => $new_month,
+				'vipCount'       => $counts['vip'],
+				'atRiskCount'    => $counts['at_risk'],
+			),
+			'segmentCounts' => $counts,
+			'cities'        => $cities,
+		);
+	}
 
-		if ( '' !== $search ) {
-			$pattern  = '/' . preg_quote( $search, '/' ) . '/iu';
-			$all_rows = array_values(
-				array_filter(
-					$all_rows,
-					function( $c ) use ( $pattern ) {
-						return ( 1 === preg_match( $pattern, (string) $c['name'] ) )
-							|| ( 1 === preg_match( $pattern, (string) $c['email'] ) )
-							|| ( 1 === preg_match( $pattern, (string) $c['phone'] ) )
-							|| ( 1 === preg_match( $pattern, (string) $c['city'] ) );
-					}
-				)
-			);
+	/** Cached customer dataset (rows keyed by customer key) with live CRM tags overlaid. */
+	private function get_customers_dataset( $force = false ) {
+		$cache_key = 'rasadkhaneh_cust_v' . (int) get_option( 'rasadkhaneh_customers_cache_ver', 1 );
+		$data      = $force ? false : get_transient( $cache_key );
+		if ( ! is_array( $data ) || ! isset( $data['rows'] ) ) {
+			$data = $this->build_customers_dataset();
+			set_transient( $cache_key, $data, 5 * MINUTE_IN_SECONDS );
 		}
+		$crm = $this->get_crm_map();
+		foreach ( $data['rows'] as $k => &$row ) {
+			$entry             = $crm[ $k ] ?? null;
+			$row['crmTags']    = $entry ? $entry['tags'] : array();
+			$row['hasCrmNote'] = $entry && '' !== $entry['note'];
+		}
+		unset( $row );
+		return $data;
+	}
 
-		usort(
-			$all_rows,
-			function( $a, $b ) {
-				if ( $b['orders'] !== $a['orders'] ) {
-					return $b['orders'] <=> $a['orders'];
+	private function normalize_crm( $v ) {
+		$v = is_array( $v ) ? $v : array();
+		return array(
+			'tags' => array_values( array_filter( array_map( 'strval', (array) ( $v['tags'] ?? array() ) ), 'strlen' ) ),
+			'note' => (string) ( $v['note'] ?? '' ),
+		);
+	}
+
+	/** All CRM entries: option map wins over the per-user meta copy. */
+	private function get_crm_map() {
+		global $wpdb;
+		$map  = array();
+		$meta = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s", '_rasadkhaneh_crm' ), ARRAY_A );
+		foreach ( (array) $meta as $m ) {
+			$map[ 'u_' . $m['user_id'] ] = $this->normalize_crm( maybe_unserialize( $m['meta_value'] ) );
+		}
+		$opt = get_option( 'rasadkhaneh_customer_crm', array() );
+		foreach ( is_array( $opt ) ? $opt : array() as $k => $v ) {
+			$map[ (string) $k ] = $this->normalize_crm( $v );
+		}
+		return $map;
+	}
+
+	private function get_customer_crm( $key ) {
+		$opt = get_option( 'rasadkhaneh_customer_crm', array() );
+		if ( is_array( $opt ) && isset( $opt[ $key ] ) ) {
+			return $this->normalize_crm( $opt[ $key ] );
+		}
+		if ( 0 === strpos( $key, 'u_' ) ) {
+			return $this->normalize_crm( get_user_meta( (int) substr( $key, 2 ), '_rasadkhaneh_crm', true ) );
+		}
+		return $this->normalize_crm( null );
+	}
+
+	/** `cust_key`, or one derived from customer_id/email/phone with the same precedence as the aggregation. */
+	private function request_customer_key() {
+		$raw = wp_unslash( $_POST );
+		$str = static function ( $k ) use ( $raw ) {
+			return isset( $raw[ $k ] ) && is_scalar( $raw[ $k ] ) ? trim( sanitize_text_field( (string) $raw[ $k ] ) ) : '';
+		};
+		$key = $str( 'cust_key' );
+		if ( '' === $key ) {
+			$cid   = absint( $str( 'customer_id' ) );
+			$email = strtolower( sanitize_email( $str( 'email' ) ) );
+			$phone = $str( 'phone' );
+			$key   = $cid ? 'u_' . $cid : ( '' !== $email ? 'e_' . $email : ( '' !== $phone ? 'p_' . $phone : '' ) );
+		}
+		return preg_match( '/^(?:[ug]_[1-9]\d*|[ep]_.{1,190})$/u', $key ) ? $key : '';
+	}
+
+	private function customer_query_params() {
+		$raw = wp_unslash( $_POST );
+		$str = static function ( $k, $default = '' ) use ( $raw ) {
+			return isset( $raw[ $k ] ) && is_scalar( $raw[ $k ] ) ? trim( sanitize_text_field( (string) $raw[ $k ] ) ) : $default;
+		};
+		$pick = static function ( $value, array $allowed ) {
+			return in_array( $value, $allowed, true ) ? $value : $allowed[0];
+		};
+		return array(
+			'search'   => $this->normalize_digits( $str( 'search' ) ),
+			'segment'  => $pick( $str( 'segment', 'all' ), array( 'all', 'vip', 'repeat', 'new', 'at_risk', 'registered', 'guest' ) ),
+			'city'     => $str( 'city' ),
+			'sort_by'  => $pick( $str( 'sort_by', 'total' ), array( 'total', 'orders', 'recent' ) ),
+			'sort_dir' => $pick( $str( 'sort_dir', 'desc' ), array( 'desc', 'asc' ) ),
+			'page'     => max( 1, absint( $str( 'page', '1' ) ) ),
+			'per_page' => (int) $pick( $str( 'per_page', '20' ), array( '20', '12', '50', '100' ) ),
+			'force'    => '1' === $str( 'force' ),
+		);
+	}
+
+	/** Filter by segment/city/search, then sort. Returns a list. */
+	private function filter_customers( array $rows, array $p ) {
+		$rows = array_filter(
+			$rows,
+			function ( $c ) use ( $p ) {
+				if ( 'registered' === $p['segment'] && $c['customerId'] <= 0 ) {
+					return false;
 				}
-				return $b['total'] <=> $a['total'];
+				if ( 'guest' === $p['segment'] && $c['customerId'] > 0 ) {
+					return false;
+				}
+				if ( ! in_array( $p['segment'], array( 'all', 'registered', 'guest' ), true ) && ! in_array( $p['segment'], $c['segments'], true ) ) {
+					return false;
+				}
+				if ( '' !== $p['city'] && 0 !== strcasecmp( trim( $c['city'] ), $p['city'] ) ) {
+					return false;
+				}
+				if ( '' === $p['search'] ) {
+					return true;
+				}
+				$hay = $this->normalize_digits( implode( ' ', array( $c['name'], $c['email'], $c['phone'], $c['city'], implode( ' ', $c['crmTags'] ) ) ) );
+				return false !== stripos( $hay, $p['search'] );
 			}
 		);
+		$field = array( 'total' => 'total', 'orders' => 'orders', 'recent' => 'lastOrderTs' )[ $p['sort_by'] ];
+		$dir   = 'asc' === $p['sort_dir'] ? 1 : -1;
+		usort(
+			$rows,
+			static function ( $a, $b ) use ( $field, $dir ) {
+				return ( $a[ $field ] <=> $b[ $field ] ) * $dir ?: ( $b['total'] <=> $a['total'] ) ?: strcmp( $a['key'], $b['key'] );
+			}
+		);
+		return $rows;
+	}
 
-		$total  = count( $all_rows );
-		$offset = ( $page - 1 ) * $per_page;
-		$rows   = array_slice( $all_rows, $offset, $per_page );
+	public function rasadkhaneh_get_customers() {
+		$this->verify();
+		$p    = $this->customer_query_params();
+		$data = $this->get_customers_dataset( $p['force'] );
+		$rows = $this->filter_customers( $data['rows'], $p );
 
 		wp_send_json_success(
 			array(
-				'rows'    => $rows,
-				'total'   => $total,
-				'page'    => $page,
-				'perPage' => $per_page,
+				'rows'          => array_slice( $rows, ( $p['page'] - 1 ) * $p['per_page'], $p['per_page'] ),
+				'total'         => count( $rows ),
+				'page'          => $p['page'],
+				'perPage'       => $p['per_page'],
+				'summary'       => $data['summary'],
+				'segmentCounts' => $data['segmentCounts'],
+				'cities'        => $data['cities'],
+			)
+		);
+	}
+
+	public function rasadkhaneh_get_customer_detail() {
+		$this->verify();
+		global $wpdb;
+
+		$key = $this->request_customer_key();
+		if ( '' === $key ) {
+			wp_send_json_error( array( 'message' => __( 'شناسه مشتری نامعتبر است.', 'rasadkhaneh' ) ), 400 );
+		}
+		$data = $this->get_customers_dataset();
+		if ( ! isset( $data['rows'][ $key ] ) ) {
+			$data = $this->get_customers_dataset( true );
+		}
+		if ( ! isset( $data['rows'][ $key ] ) ) {
+			wp_send_json_error( array( 'message' => __( 'مشتری یافت نشد.', 'rasadkhaneh' ) ), 404 );
+		}
+
+		$orders = $wpdb->get_results(
+			'SELECT c.id, c.status, c.d, c.total, c.discount, c.valid FROM (' . $this->customer_orders_sql( $this->customer_key_where( $key ) ) . ') c
+			 WHERE ' . $wpdb->prepare( 'c.ck = %s', $key ) . ' ORDER BY c.d DESC, c.id DESC',
+			ARRAY_A
+		);
+		if ( $wpdb->last_error ) {
+			wp_send_json_error( array( 'message' => __( 'دریافت اطلاعات مشتری ناموفق بود.', 'rasadkhaneh' ) ), 500 );
+		}
+
+		// Last 6 Jalali months, oldest first. Stepping back `jd` days lands on the previous month's last day.
+		$tz        = $this->get_timezone();
+		$month_key = static function ( DateTimeImmutable $dt ) {
+			list( $jy, $jm, $jd ) = self::gregorian_to_jalali( $dt->format( 'Y' ), $dt->format( 'n' ), $dt->format( 'j' ) );
+			return array( $jy . '-' . $jm, $jd );
+		};
+		$series = array();
+		$cursor = new DateTimeImmutable( 'today', $tz );
+		for ( $i = 0; $i < 6; $i++ ) {
+			list( $mk, $jd )  = $month_key( $cursor );
+			$series[ $mk ] = array( 'label' => $this->format_jalali_ts( $cursor->getTimestamp(), 'month' ), 'total' => 0.0, 'count' => 0 );
+			$cursor        = $cursor->modify( '-' . $jd . ' days' );
+		}
+		$series = array_reverse( $series );
+
+		$valid_ids = array();
+		$spent     = 0.0;
+		$discount  = 0.0;
+		$cancelled = 0;
+		$first     = 0;
+		$last      = 0;
+		foreach ( (array) $orders as $o ) {
+			$ts = $o['d'] ? (int) strtotime( $o['d'] . ' UTC' ) : 0;
+			if ( $ts ) {
+				$first = $first ? min( $first, $ts ) : $ts;
+				$last  = max( $last, $ts );
+			}
+			if ( ! (int) $o['valid'] ) {
+				$cancelled++;
+				continue;
+			}
+			$valid_ids[] = (int) $o['id'];
+			$spent      += (float) $o['total'];
+			$discount   += (float) $o['discount'];
+			if ( $ts ) {
+				list( $mk ) = $month_key( ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( $tz ) );
+				if ( isset( $series[ $mk ] ) ) {
+					$series[ $mk ]['total'] += (float) $o['total'];
+					$series[ $mk ]['count']++;
+				}
+			}
+		}
+
+		$top = array();
+		if ( $valid_ids ) {
+			$top = $wpdb->get_results(
+				"SELECT x.pid AS id, MAX(x.name) AS name, SUM(x.qty) AS qty, SUM(x.total) AS total
+				 FROM (SELECT MAX(i.order_item_name) AS name,
+				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_product_id' THEN m.meta_value END), 0) AS UNSIGNED) AS pid,
+				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_qty' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS qty,
+				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_line_total' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS total
+				       FROM {$wpdb->prefix}woocommerce_order_items i
+				       LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta m ON m.order_item_id = i.order_item_id AND m.meta_key IN ('_product_id', '_qty', '_line_total')
+				       WHERE i.order_item_type = 'line_item' AND i.order_id IN (" . implode( ',', $valid_ids ) . ')
+				       GROUP BY i.order_item_id) x
+				 GROUP BY x.pid, CASE WHEN x.pid = 0 THEN x.name ELSE \'\' END
+				 ORDER BY SUM(x.qty) DESC, SUM(x.total) DESC LIMIT 5',
+				ARRAY_A
+			);
+			$top = array_map(
+				static function ( $t ) {
+					return array( 'id' => (int) $t['id'], 'name' => $t['name'], 'qty' => (float) $t['qty'], 'total' => round( (float) $t['total'], 2 ) );
+				},
+				(array) $top
+			);
+		}
+
+		$recent = array();
+		foreach ( array_slice( (array) $orders, 0, 30 ) as $o ) {
+			$order = wc_get_order( (int) $o['id'] );
+			if ( ! $this->is_real_order( $order ) ) {
+				continue;
+			}
+			$qty = 0;
+			foreach ( $order->get_items() as $item ) {
+				$qty += (int) $item->get_quantity();
+			}
+			$st       = $this->normalize_status( $order->get_status() );
+			$recent[] = array(
+				'id'          => $order->get_id(),
+				'number'      => $order->get_order_number(),
+				'date'        => $this->format_date_parts( $order )['date'],
+				'status'      => $st,
+				'statusLabel' => $this->status_label( $st ),
+				'total'       => (float) $order->get_total(),
+				'itemsCount'  => $qty,
+				'payment'     => $order->get_payment_method_title(),
+			);
+		}
+
+		$valid = count( $valid_ids );
+		wp_send_json_success(
+			array(
+				'profile'       => $data['rows'][ $key ],
+				'metrics'       => array(
+					'totalSpent'      => round( $spent, 2 ),
+					'aov'             => $valid ? round( $spent / $valid, 2 ) : 0,
+					'validOrders'     => $valid,
+					'cancelledOrders' => $cancelled,
+					'totalDiscount'   => round( $discount, 2 ),
+					'firstOrder'      => $first ? $this->format_jalali_ts( $first, 'date' ) : '—',
+					'lastOrder'       => $last ? $this->format_jalali_ts( $last, 'date' ) : '—',
+					'daysSinceLast'   => $last ? (int) floor( max( 0, time() - $last ) / DAY_IN_SECONDS ) : null,
+				),
+				'topProducts'   => $top,
+				'monthlySeries' => array_values( $series ),
+				'orders'        => $recent,
+				'crm'           => $this->get_customer_crm( $key ),
+			)
+		);
+	}
+
+	public function rasadkhaneh_save_customer_crm() {
+		$this->verify();
+
+		$key = $this->request_customer_key();
+		if ( '' === $key ) {
+			wp_send_json_error( array( 'message' => __( 'شناسه مشتری نامعتبر است.', 'rasadkhaneh' ) ), 400 );
+		}
+
+		$raw  = wp_unslash( $_POST['tags'] ?? array() );
+		$raw  = is_array( $raw ) ? $raw : ( preg_split( '/[,،]/u', (string) $raw ) ?: array() );
+		$tags = array();
+		foreach ( $raw as $t ) {
+			$t = is_scalar( $t ) ? trim( sanitize_text_field( (string) $t ) ) : '';
+			if ( '' !== $t ) {
+				$tags[] = mb_substr( $t, 0, 40 );
+			}
+		}
+		$note = $_POST['note'] ?? '';
+		$crm  = array(
+			'tags' => array_slice( array_values( array_unique( $tags ) ), 0, 20 ),
+			'note' => is_scalar( $note ) ? mb_substr( sanitize_textarea_field( wp_unslash( (string) $note ) ), 0, 5000 ) : '',
+		);
+		$empty = ! $crm['tags'] && '' === $crm['note'];
+
+		$map = get_option( 'rasadkhaneh_customer_crm', array() );
+		$map = is_array( $map ) ? $map : array();
+		if ( $empty ) {
+			unset( $map[ $key ] );
+		} else {
+			$map[ $key ] = $crm;
+		}
+		update_option( 'rasadkhaneh_customer_crm', $map, false );
+
+		$cid = 0 === strpos( $key, 'u_' ) ? (int) substr( $key, 2 ) : 0;
+		if ( $cid > 0 && get_userdata( $cid ) ) {
+			if ( $empty ) {
+				delete_user_meta( $cid, '_rasadkhaneh_crm' );
+			} else {
+				update_user_meta( $cid, '_rasadkhaneh_crm', $crm );
+			}
+		}
+
+		wp_send_json_success( $crm );
+	}
+
+	public function rasadkhaneh_export_customers_csv() {
+		$this->verify();
+		$p    = $this->customer_query_params();
+		$rows = $this->filter_customers( $this->get_customers_dataset()['rows'], $p );
+
+		$fp    = fopen( 'php://temp', 'w+' );
+		$write = function ( $row ) use ( $fp ) {
+			fputcsv( $fp, array_map( array( $this, 'escape_csv_cell' ), $row ), ',', '"', '' );
+		};
+		fwrite( $fp, "\xEF\xBB\xBF" );
+		$write( array( 'Name', 'Type', 'Email', 'Phone', 'City', 'Orders', 'Cancelled', 'Total', 'AOV', 'LastOrder', 'Segment', 'Tags' ) );
+		foreach ( $rows as $c ) {
+			$write(
+				array(
+					$c['name'],
+					$c['customerId'] > 0 ? 'Registered' : 'Guest',
+					$c['email'],
+					$c['phone'],
+					$c['city'],
+					$c['orders'],
+					$c['cancelledOrders'],
+					$c['total'],
+					$c['aov'],
+					$c['lastOrder'],
+					$c['segmentBadge'],
+					implode( ', ', $c['crmTags'] ),
+				)
+			);
+		}
+		rewind( $fp );
+		$csv = stream_get_contents( $fp );
+		fclose( $fp );
+
+		wp_send_json_success(
+			array(
+				'csv'      => base64_encode( $csv ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+				'filename' => 'rasadkhaneh-customers-' . gmdate( 'Ymd-His' ) . '.csv',
+				'count'    => count( $rows ),
 			)
 		);
 	}
@@ -2391,51 +3010,152 @@ class Rasadkhaneh_API {
 		return method_exists( $variation, 'get_name' ) ? (string) $variation->get_name() : '';
 	}
 
+	private function get_low_stock_product_ids( $low_threshold ) {
+		global $wpdb;
+		$lookup = $wpdb->prefix . 'wc_product_meta_lookup';
+		$sql = "SELECT p.ID
+			FROM {$wpdb->posts} p
+			LEFT JOIN $lookup l ON l.product_id = p.ID
+			LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_manage_stock'
+			WHERE p.post_type = 'product' AND p.post_status NOT IN ('trash', 'auto-draft')
+			AND ((pm.meta_value = 'yes' AND l.stock_quantity BETWEEN 1 AND %d) OR EXISTS (
+				SELECT 1 FROM {$wpdb->posts} v
+				JOIN $lookup vl ON vl.product_id = v.ID
+				JOIN {$wpdb->postmeta} vm ON vm.post_id = v.ID AND vm.meta_key = '_manage_stock' AND vm.meta_value = 'yes'
+				WHERE v.post_parent = p.ID AND v.post_type = 'product_variation' AND v.post_status NOT IN ('trash', 'auto-draft')
+				AND vl.stock_quantity BETWEEN 1 AND %d
+			)) GROUP BY p.ID";
+		return array_map( 'absint', (array) $wpdb->get_col( $wpdb->prepare( $sql, $low_threshold, $low_threshold ) ) );
+	}
+
+	private function get_products_overview( $low_threshold ) {
+		global $wpdb;
+		$lookup = $wpdb->prefix . 'wc_product_meta_lookup';
+		$manage = "(SELECT post_id, MAX(meta_value) AS manage_stock FROM {$wpdb->postmeta} WHERE meta_key = '_manage_stock' GROUP BY post_id)";
+		$sql    = "SELECT COUNT(DISTINCT p.ID) AS total_products,
+			COUNT(DISTINCT CASE WHEN p.post_status = 'publish' THEN p.ID END) AS published_count,
+			COUNT(DISTINCT CASE WHEN p.post_status = 'draft' THEN p.ID END) AS draft_count,
+			COUNT(DISTINCT CASE WHEN l.stock_status = 'outofstock' THEN p.ID END) AS outofstock_count,
+			COUNT(DISTINCT CASE WHEN (pm.manage_stock = 'yes' AND l.stock_quantity BETWEEN 1 AND %d) OR EXISTS (
+				SELECT 1 FROM {$wpdb->posts} v
+				JOIN $lookup vl ON vl.product_id = v.ID
+				JOIN {$wpdb->postmeta} vm ON vm.post_id = v.ID AND vm.meta_key = '_manage_stock' AND vm.meta_value = 'yes'
+				WHERE v.post_parent = p.ID AND v.post_type = 'product_variation' AND vl.stock_quantity BETWEEN 1 AND %d
+			) THEN p.ID END) AS lowstock_count,
+			COUNT(DISTINCT CASE WHEN l.onsale = 1 THEN p.ID END) AS onsale_count,
+			COUNT(DISTINCT CASE WHEN t.slug = 'variable' THEN p.ID END) AS variable_count
+			FROM {$wpdb->posts} p
+			LEFT JOIN $lookup l ON l.product_id = p.ID
+			LEFT JOIN $manage pm ON pm.post_id = p.ID
+			LEFT JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+			LEFT JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = 'product_type'
+			LEFT JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+			WHERE p.post_type = 'product' AND p.post_status NOT IN ('trash', 'auto-draft')";
+		$row = $wpdb->get_row( $wpdb->prepare( $sql, $low_threshold, $low_threshold ), ARRAY_A );
+		$inventory = $wpdb->get_var(
+			"SELECT COALESCE(SUM(GREATEST(COALESCE(l.stock_quantity, 0), 0) * GREATEST(COALESCE(l.min_price, 0), 0)), 0)
+			 FROM {$wpdb->posts} p
+			 JOIN $lookup l ON l.product_id = p.ID
+			 JOIN $manage pm ON pm.post_id = p.ID AND pm.manage_stock = 'yes'
+			 WHERE p.post_type IN ('product', 'product_variation') AND p.post_status NOT IN ('trash', 'auto-draft')"
+		);
+		$row = is_array( $row ) ? $row : array();
+		return array(
+			'summary'       => array(
+				'totalProducts'   => (int) ( $row['total_products'] ?? 0 ),
+				'publishedCount'  => (int) ( $row['published_count'] ?? 0 ),
+				'draftCount'      => (int) ( $row['draft_count'] ?? 0 ),
+				'outOfStockCount' => (int) ( $row['outofstock_count'] ?? 0 ),
+				'lowStockCount'   => (int) ( $row['lowstock_count'] ?? 0 ),
+				'onSaleCount'     => (int) ( $row['onsale_count'] ?? 0 ),
+				'inventoryValue'  => round( (float) $inventory, wc_get_price_decimals() ),
+			),
+			'segmentCounts' => array(
+				'all'        => (int) ( $row['total_products'] ?? 0 ),
+				'outofstock' => (int) ( $row['outofstock_count'] ?? 0 ),
+				'low_stock'  => (int) ( $row['lowstock_count'] ?? 0 ),
+				'on_sale'    => (int) ( $row['onsale_count'] ?? 0 ),
+				'variable'   => (int) ( $row['variable_count'] ?? 0 ),
+				'draft'      => (int) ( $row['draft_count'] ?? 0 ),
+			),
+		);
+	}
+
 	public function rasadkhaneh_get_products() {
 		$this->verify();
-
-		$search   = sanitize_text_field( wp_unslash( $_POST['search'] ?? '' ) );
-		$search   = trim( $this->normalize_digits( $search ) );
-		$page     = max( 1, absint( $_POST['page'] ?? 1 ) );
-		$per_page = absint( $_POST['per_page'] ?? 20 );
-		if ( ! in_array( $per_page, array( 8, 12, 20, 50, 100 ), true ) ) {
-			$per_page = 20;
+		$raw = wp_unslash( $_POST );
+		$str = static function ( $key, $default = '' ) use ( $raw ) {
+			return isset( $raw[ $key ] ) && is_scalar( $raw[ $key ] ) ? trim( sanitize_text_field( (string) $raw[ $key ] ) ) : $default;
+		};
+		$search         = $this->normalize_digits( $str( 'search' ) );
+		$segment        = $str( 'segment', 'all' );
+		$sort_by        = $str( 'sort_by', 'date:desc' );
+		$category       = sanitize_title( $str( 'category' ) );
+		$page           = max( 1, absint( $str( 'page', '1' ) ) );
+		$per_page       = absint( $str( 'per_page', '20' ) );
+		$per_page       = in_array( $per_page, array( 8, 12, 20, 50, 100 ), true ) ? $per_page : 20;
+		$only_published = in_array( strtolower( $str( 'only_published' ) ), array( '1', 'true', 'yes' ), true );
+		$include_vars   = in_array( strtolower( $str( 'include_variations' ) ), array( '1', 'true', 'yes' ), true );
+		$force          = '1' === $str( 'force' );
+		$low_threshold  = isset( $raw['low_threshold'] ) && is_scalar( $raw['low_threshold'] ) ? absint( $str( 'low_threshold' ) ) : 5;
+		$low_threshold  = min( 100000, max( 1, $low_threshold ) );
+		$segment = in_array( $segment, array( 'all', 'outofstock', 'low_stock', 'on_sale', 'variable', 'draft' ), true ) ? $segment : 'all';
+		$sort_by = in_array( $sort_by, array( 'date:desc', 'sales:desc', 'stock:asc', 'price:desc', 'price:asc' ), true ) ? $sort_by : 'date:desc';
+		$cache_key = 'rasadkhaneh_prod_v' . (int) get_option( 'rasadkhaneh_products_cache_ver', 1 ) . '_' . md5( wp_json_encode( array( $search, $segment, $category, $sort_by, $page, $per_page, $only_published, $include_vars, $low_threshold ) ) );
+		$cached = $force ? false : get_transient( $cache_key );
+		if ( is_array( $cached ) && isset( $cached['rows'] ) ) {
+			wp_send_json_success( $cached );
 		}
 
-		$only_published = ! empty( $_POST['only_published'] );
-
+		$statuses = $only_published ? array( 'publish' ) : array( 'publish', 'draft', 'private', 'pending' );
 		$args = array(
-			'limit'    => $per_page,
-			'page'     => $page,
-			'paginate' => true,
-			'type'     => array( 'simple', 'variable', 'grouped', 'external' ),
-			'status'   => $only_published ? array( 'publish' ) : array( 'publish', 'draft', 'private', 'pending' ),
-			'orderby'  => 'date',
-			'order'    => 'DESC',
+			'limit' => $per_page, 'page' => $page, 'paginate' => true,
+			'type' => array( 'simple', 'variable', 'grouped', 'external' ),
+			'status' => $statuses, 'orderby' => 'date', 'order' => 'DESC',
 		);
-
 		if ( '' !== $search ) {
 			$args['s'] = $search;
 		}
-
-		$result   = wc_get_products( $args );
-		$total    = is_object( $result ) && isset( $result->total ) ? (int) $result->total : 0;
+		if ( '' !== $category ) {
+			$args['category'] = array( $category );
+		}
+		if ( 'draft' === $segment ) {
+			$args['status'] = $only_published ? array( 'publish' ) : array( 'draft' );
+		} elseif ( 'outofstock' === $segment ) {
+			$args['stock_status'] = 'outofstock';
+		} elseif ( 'low_stock' === $segment ) {
+			$args['include'] = $this->get_low_stock_product_ids( $low_threshold );
+			if ( ! $args['include'] ) {
+				$args['include'] = array( 0 );
+			}
+		} elseif ( 'on_sale' === $segment ) {
+			$args['on_sale'] = true;
+		} elseif ( 'variable' === $segment ) {
+			$args['type'] = array( 'variable' );
+		}
+		if ( 'sales:desc' === $sort_by ) {
+			$args['orderby'] = 'popularity';
+		} elseif ( 'stock:asc' === $sort_by ) {
+			$args['orderby'] = 'meta_value_num';
+			$args['meta_key'] = '_stock';
+		} elseif ( 0 === strpos( $sort_by, 'price:' ) ) {
+			$args['orderby'] = 'price';
+			$args['order'] = 'asc' === substr( $sort_by, 6 ) ? 'ASC' : 'DESC';
+		}
+		$result = wc_get_products( $args );
+		$total = is_object( $result ) && isset( $result->total ) ? (int) $result->total : 0;
 		$products = is_object( $result ) && isset( $result->products ) ? $result->products : array();
-
-		if ( '' !== $search && 1 === $page && function_exists( 'wc_get_product_id_by_sku' ) ) {
+		if ( '' !== $search && 1 === $page && 'all' === $segment && '' === $category && function_exists( 'wc_get_product_id_by_sku' ) ) {
 			$sku_id = wc_get_product_id_by_sku( $search );
 			if ( $sku_id ) {
 				$sku_prod = wc_get_product( $sku_id );
-				if ( $sku_prod && method_exists( $sku_prod, 'get_parent_id' ) && $sku_prod->get_parent_id() > 0 ) {
-					$parent_cand = wc_get_product( $sku_prod->get_parent_id() );
-					if ( $parent_cand ) {
-						$sku_prod = $parent_cand;
-					}
+				if ( $sku_prod && $sku_prod->get_parent_id() > 0 ) {
+					$sku_prod = wc_get_product( $sku_prod->get_parent_id() );
 				}
-				if ( $sku_prod ) {
+				if ( $sku_prod && in_array( $sku_prod->get_status(), $statuses, true ) ) {
 					$exists = false;
-					foreach ( $products as $ep ) {
-						if ( $ep->get_id() === (int) $sku_prod->get_id() ) {
+					foreach ( $products as $existing ) {
+						if ( (int) $existing->get_id() === (int) $sku_prod->get_id() ) {
 							$exists = true;
 							break;
 						}
@@ -2454,38 +3174,36 @@ class Rasadkhaneh_API {
 				continue;
 			}
 			$img_id = $product->get_image_id();
-			$img    = '';
+			$img = '';
 			if ( $img_id ) {
 				$src = wp_get_attachment_image_src( $img_id, 'thumbnail' );
 				$img = $src ? $src[0] : '';
 			}
-
-			$prod_type   = method_exists( $product, 'get_type' ) ? (string) $product->get_type() : 'simple';
-			$is_variable = ( 'variable' === $prod_type ) || ( method_exists( $product, 'is_type' ) && $product->is_type( 'variable' ) );
-
-			$price         = (float) $product->get_price();
+			$prod_type = method_exists( $product, 'get_type' ) ? (string) $product->get_type() : 'simple';
+			$is_variable = 'variable' === $prod_type || ( method_exists( $product, 'is_type' ) && $product->is_type( 'variable' ) );
+			$compact_vars = $only_published && ! $include_vars;
+			$price = (float) $product->get_price();
 			$regular_price = (float) $product->get_regular_price();
-			$sale_price    = '' !== (string) $product->get_sale_price() ? (float) $product->get_sale_price() : null;
-			$min_price     = $price;
-			$max_price     = $price;
-			$stock         = $product->managing_stock() ? (int) $product->get_stock_quantity() : null;
-			$stock_status  = $product->get_stock_status();
-			$variations    = array();
+			$sale_price = '' !== (string) $product->get_sale_price() ? (float) $product->get_sale_price() : null;
+			$min_price = $max_price = $price;
+			$stock = $product->managing_stock() ? (int) $product->get_stock_quantity() : null;
+			$stock_status = $product->get_stock_status();
+			$variations = array();
 			$in_stock_vars = 0;
-
+			$child_ids = array();
 			if ( $is_variable ) {
 				$prod_type = 'variable';
-				if ( method_exists( $product, 'get_variation_price' ) ) {
+				if ( ! $compact_vars && method_exists( $product, 'get_variation_price' ) ) {
 					$min_price = (float) $product->get_variation_price( 'min', false );
 					$max_price = (float) $product->get_variation_price( 'max', false );
 				}
-
-				$child_ids        = method_exists( $product, 'get_children' ) ? array_slice( (array) $product->get_children(), 0, 60 ) : array();
-				$var_stock_sum    = 0;
-				$any_var_managed  = false;
-				$computed_min     = null;
-				$computed_max     = null;
-
+				$child_ids = method_exists( $product, 'get_children' ) ? array_slice( (array) $product->get_children(), 0, 60 ) : array();
+				$var_stock_sum = 0;
+				$any_var_managed = false;
+				$computed_min = $computed_max = null;
+				if ( $child_ids && function_exists( '_prime_post_caches' ) ) {
+					_prime_post_caches( $child_ids );
+				}
 				foreach ( $child_ids as $vid ) {
 					$v_prod = wc_get_product( $vid );
 					if ( ! is_object( $v_prod ) ) {
@@ -2493,96 +3211,429 @@ class Rasadkhaneh_API {
 					}
 					$v_price = (float) $v_prod->get_price();
 					if ( $v_price > 0 ) {
-						$computed_min = ( null === $computed_min ) ? $v_price : min( $computed_min, $v_price );
-						$computed_max = ( null === $computed_max ) ? $v_price : max( $computed_max, $v_price );
+						$computed_min = null === $computed_min ? $v_price : min( $computed_min, $v_price );
+						$computed_max = null === $computed_max ? $v_price : max( $computed_max, $v_price );
 					}
-
 					$v_managed = $v_prod->managing_stock();
-					$v_stock   = $v_managed ? (int) $v_prod->get_stock_quantity() : null;
-					$v_status  = $v_prod->get_stock_status();
-
+					$v_stock = $v_managed ? (int) $v_prod->get_stock_quantity() : null;
+					$v_status = $v_prod->get_stock_status();
 					if ( $v_managed ) {
 						$any_var_managed = true;
-						$var_stock_sum  += max( 0, (int) $v_stock );
+						$var_stock_sum += max( 0, (int) $v_stock );
 					}
 					if ( 'outofstock' !== $v_status ) {
 						$in_stock_vars++;
 					}
-
-					$v_img = $img;
-					$v_iid = $v_prod->get_image_id();
-					if ( $v_iid ) {
-						$v_src = wp_get_attachment_image_src( $v_iid, 'thumbnail' );
-						if ( $v_src && ! empty( $v_src[0] ) ) {
-							$v_img = $v_src[0];
+					$variation = array( 'id' => $v_prod->get_id(), 'label' => $this->format_variation_label( $v_prod, $product ), 'price' => $v_price, 'stock' => $v_stock, 'stockStatus' => $v_status );
+					if ( ! $compact_vars ) {
+						$v_img = $img;
+						$v_iid = $v_prod->get_image_id();
+						if ( $v_iid ) {
+							$v_src = wp_get_attachment_image_src( $v_iid, 'thumbnail' );
+							if ( $v_src && ! empty( $v_src[0] ) ) {
+								$v_img = $v_src[0];
+							}
 						}
+						$variation['sku'] = $v_prod->get_sku();
+						$variation['regularPrice'] = (float) $v_prod->get_regular_price();
+						$variation['salePrice'] = '' !== (string) $v_prod->get_sale_price() ? (float) $v_prod->get_sale_price() : null;
+						$variation['img'] = $v_img;
 					}
-
-					$variations[] = array(
-						'id'           => $v_prod->get_id(),
-						'label'        => $this->format_variation_label( $v_prod, $product ),
-						'sku'          => $v_prod->get_sku(),
-						'price'        => $v_price,
-						'regularPrice' => (float) $v_prod->get_regular_price(),
-						'salePrice'    => '' !== (string) $v_prod->get_sale_price() ? (float) $v_prod->get_sale_price() : null,
-						'stock'        => $v_stock,
-						'stockStatus'  => $v_status,
-						'img'          => $v_img,
-					);
+					$variations[] = $variation;
 				}
-
-				if ( $min_price <= 0 && null !== $computed_min ) {
-					$min_price = $computed_min;
-				}
-				if ( $max_price <= 0 && null !== $computed_max ) {
-					$max_price = $computed_max;
-				}
-				if ( $max_price < $min_price ) {
-					$max_price = $min_price;
-				}
+				$min_price = $min_price <= 0 && null !== $computed_min ? $computed_min : $min_price;
+				$max_price = $max_price <= 0 && null !== $computed_max ? $computed_max : $max_price;
+				$max_price = max( $max_price, $min_price );
 				if ( $min_price > 0 ) {
 					$price = $min_price;
 				}
-
 				if ( $any_var_managed ) {
 					$stock = $var_stock_sum;
 				}
-				if ( ! empty( $variations ) ) {
-					$stock_status = ( $in_stock_vars > 0 ) ? 'instock' : 'outofstock';
+				if ( $child_ids ) {
+					$stock_status = $in_stock_vars > 0 ? 'instock' : 'outofstock';
 				}
 			}
-
+			$categories = array();
+			$terms = get_the_terms( $product->get_id(), 'product_cat' );
+			if ( is_array( $terms ) ) {
+				foreach ( $terms as $term ) {
+					$categories[] = array( 'slug' => $term->slug, 'name' => $term->name );
+				}
+			}
 			$rows[] = array(
-				'id'                => $product->get_id(),
-				'type'              => $prod_type,
-				'name'              => $product->get_name(),
-				'sku'               => $product->get_sku(),
-				'price'             => $price,
-				'minPrice'          => $min_price,
-				'maxPrice'          => $max_price,
-				'regularPrice'      => $regular_price,
-				'salePrice'         => $sale_price,
-				'stock'             => $stock,
-				'stockStatus'       => $stock_status,
-				'status'            => $product->get_status(),
-				'total_sales'       => (int) $product->get_total_sales(),
-				'img'               => $img,
-				'variationsCount'   => count( $variations ),
-				'inStockVariations' => $in_stock_vars,
-				'variations'        => $variations,
-				'editUrl'           => get_edit_post_link( $product->get_id(), 'raw' ),
-				'viewUrl'           => get_permalink( $product->get_id() ),
+				'id' => $product->get_id(), 'type' => $prod_type, 'name' => $product->get_name(), 'sku' => $product->get_sku(),
+				'price' => $price, 'minPrice' => $min_price, 'maxPrice' => $max_price, 'regularPrice' => $regular_price, 'salePrice' => $sale_price,
+				'stock' => $stock, 'stockStatus' => $stock_status, 'manageStock' => (bool) $product->managing_stock(),
+				'isLowStock' => 'outofstock' !== $stock_status && null !== $stock && $stock > 0 && $stock <= $low_threshold,
+				'categories' => $categories, 'discountPct' => $regular_price > $price ? (int) round( ( $regular_price - $price ) / $regular_price * 100 ) : 0,
+				'status' => $product->get_status(), 'total_sales' => (int) $product->get_total_sales(), 'img' => $img,
+				'variationsCount' => $is_variable ? count( $child_ids ) : 0, 'inStockVariations' => $in_stock_vars, 'variations' => $variations,
+				'editUrl' => get_edit_post_link( $product->get_id(), 'raw' ), 'viewUrl' => get_permalink( $product->get_id() ),
 			);
 		}
-
-		wp_send_json_success(
-			array(
-				'rows'    => $rows,
-				'total'   => $total,
-				'page'    => $page,
-				'perPage' => $per_page,
-			)
+		$overview = $this->get_products_overview( $low_threshold );
+		$terms = get_terms( array( 'taxonomy' => 'product_cat', 'hide_empty' => true ) );
+		$categories = array();
+		if ( ! is_wp_error( $terms ) ) {
+			foreach ( $terms as $term ) {
+				$categories[] = array( 'slug' => $term->slug, 'name' => $term->name, 'count' => (int) $term->count );
+			}
+		}
+		$data = array(
+			'rows' => $rows, 'total' => $total, 'page' => $page, 'perPage' => $per_page,
+			'summary' => $overview['summary'], 'segmentCounts' => $overview['segmentCounts'], 'categories' => $categories,
 		);
+		set_transient( $cache_key, $data, 3 * MINUTE_IN_SECONDS );
+		wp_send_json_success( $data );
+	}
+
+	public function rasadkhaneh_quick_update_product() {
+		$this->verify();
+		$raw = wp_unslash( $_POST );
+		foreach ( array( 'product_id', 'variation_id', 'name', 'sku', 'regular_price', 'sale_price', 'manage_stock', 'stock_qty', 'stock_status', 'status' ) as $key ) {
+			if ( array_key_exists( $key, $raw ) && ! is_scalar( $raw[ $key ] ) ) {
+				wp_send_json_error( array( 'message' => __( 'ورودی محصول معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+			}
+		}
+		$product_id = isset( $raw['product_id'] ) ? absint( $raw['product_id'] ) : 0;
+		$variation_id = isset( $raw['variation_id'] ) ? absint( $raw['variation_id'] ) : 0;
+		$target_id = $variation_id ?: $product_id;
+		$product = wc_get_product( $target_id );
+		if ( ! $product || ( $variation_id && ( ! $product->is_type( 'variation' ) || (int) $product->get_parent_id() !== $product_id ) ) ) {
+			wp_send_json_error( array( 'message' => __( 'محصول معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		if ( array_key_exists( 'name', $raw ) ) {
+			$product->set_name( sanitize_text_field( (string) $raw['name'] ) );
+		}
+		if ( array_key_exists( 'sku', $raw ) ) {
+			$product->set_sku( sanitize_text_field( (string) $raw['sku'] ) );
+		}
+		foreach ( array( 'regular_price' => 'set_regular_price', 'sale_price' => 'set_sale_price' ) as $key => $setter ) {
+			if ( array_key_exists( $key, $raw ) ) {
+				$value = trim( $this->normalize_digits( sanitize_text_field( (string) $raw[ $key ] ) ) );
+				if ( '' === $value && 'sale_price' === $key ) {
+					$product->$setter( '' );
+				} elseif ( is_numeric( $value ) && (float) $value >= 0 ) {
+					$product->$setter( wc_format_decimal( $value ) );
+				} else {
+					wp_send_json_error( array( 'message' => __( 'قیمت معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+				}
+			}
+		}
+		if ( array_key_exists( 'manage_stock', $raw ) ) {
+			$manage_stock = strtolower( (string) $raw['manage_stock'] );
+			if ( ! in_array( $manage_stock, array( '0', '1', 'false', 'true', 'no', 'yes', 'off', 'on' ), true ) ) {
+				wp_send_json_error( array( 'message' => __( 'تنظیم مدیریت موجودی معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+			}
+			$product->set_manage_stock( in_array( $manage_stock, array( '1', 'true', 'yes', 'on' ), true ) );
+		}
+		if ( array_key_exists( 'stock_qty', $raw ) ) {
+			$value = trim( $this->normalize_digits( sanitize_text_field( (string) $raw['stock_qty'] ) ) );
+			if ( ! is_numeric( $value ) || (float) $value < 0 ) {
+				wp_send_json_error( array( 'message' => __( 'موجودی معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+			}
+			$product->set_stock_quantity( wc_stock_amount( $value ) );
+		}
+		if ( array_key_exists( 'stock_status', $raw ) ) {
+			$status = sanitize_key( (string) $raw['stock_status'] );
+			if ( ! in_array( $status, array( 'instock', 'outofstock', 'onbackorder' ), true ) ) {
+				wp_send_json_error( array( 'message' => __( 'وضعیت موجودی معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+			}
+			$product->set_stock_status( $status );
+		}
+		if ( array_key_exists( 'status', $raw ) ) {
+			$status = sanitize_key( (string) $raw['status'] );
+			if ( ! in_array( $status, array_keys( wc_get_product_statuses() ), true ) ) {
+				wp_send_json_error( array( 'message' => __( 'وضعیت محصول معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+			}
+			$product->set_status( $status );
+		}
+		try {
+			$product->save();
+		} catch ( Throwable $error ) {
+			wp_send_json_error( array( 'message' => __( 'ذخیره تغییرات محصول انجام نشد.', 'rasadkhaneh' ) ), 400 );
+		}
+		wc_delete_product_transients( $target_id );
+		if ( $product_id && $target_id !== $product_id ) {
+			wc_delete_product_transients( $product_id );
+		}
+		$this->invalidate_products_cache();
+		wp_send_json_success( array(
+			'id' => $product->get_id(), 'price' => (float) $product->get_price(),
+			'regularPrice' => (float) $product->get_regular_price(),
+			'salePrice' => '' !== (string) $product->get_sale_price() ? (float) $product->get_sale_price() : null,
+			'stock' => $product->get_stock_quantity(), 'manageStock' => (bool) $product->managing_stock(),
+			'stockStatus' => $product->get_stock_status(), 'status' => $product->get_status(),
+		) );
+	}
+
+	public function rasadkhaneh_bulk_products() {
+		$this->verify();
+		$raw = wp_unslash( $_POST );
+		$ids = isset( $raw['ids'] ) && is_array( $raw['ids'] ) ? array_values( array_unique( array_filter( array_map( static function ( $id ) { return is_scalar( $id ) ? absint( $id ) : 0; }, $raw['ids'] ) ) ) ) : array();
+		$op = isset( $raw['bulk_op'] ) && is_scalar( $raw['bulk_op'] ) ? sanitize_key( $raw['bulk_op'] ) : '';
+		$allowed = array( 'price_pct', 'price_fixed', 'sale_pct_off', 'clear_sale', 'stock_set', 'status_publish', 'status_draft', 'stock_instock', 'stock_outofstock' );
+		if ( ! in_array( $op, $allowed, true ) ) {
+			wp_send_json_error( array( 'message' => __( 'عملیات گروهی معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		$value = null;
+		if ( array_key_exists( 'value', $raw ) ) {
+			if ( ! is_scalar( $raw['value'] ) ) {
+				wp_send_json_error( array( 'message' => __( 'مقدار عملیات معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+			}
+			$value_raw = trim( $this->normalize_digits( sanitize_text_field( (string) $raw['value'] ) ) );
+			if ( ! is_numeric( $value_raw ) ) {
+				wp_send_json_error( array( 'message' => __( 'مقدار عملیات معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+			}
+			$value = (float) $value_raw;
+		}
+		if ( in_array( $op, array( 'price_fixed', 'sale_pct_off', 'stock_set' ), true ) && ( null === $value || $value < 0 ) ) {
+			wp_send_json_error( array( 'message' => __( 'مقدار عملیات معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		if ( 'price_pct' === $op && ( null === $value || $value < -100 ) ) {
+			wp_send_json_error( array( 'message' => __( 'درصد قیمت معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		if ( 'sale_pct_off' === $op && $value > 100 ) {
+			wp_send_json_error( array( 'message' => __( 'درصد تخفیف معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		$updated = 0;
+		$price_ops = array( 'price_pct', 'price_fixed', 'sale_pct_off', 'clear_sale', 'stock_set', 'stock_instock', 'stock_outofstock' );
+		foreach ( $ids as $id ) {
+			$product = wc_get_product( $id );
+			if ( ! $product ) {
+				continue;
+			}
+			$targets = array( $product );
+			if ( in_array( $op, $price_ops, true ) && $product->is_type( 'variable' ) ) {
+				$child_ids = (array) $product->get_children();
+				if ( $child_ids && function_exists( '_prime_post_caches' ) ) {
+					_prime_post_caches( $child_ids );
+				}
+				foreach ( $child_ids as $child_id ) {
+					$child = wc_get_product( $child_id );
+					if ( $child ) {
+						$targets[] = $child;
+					}
+				}
+			}
+			$product_updated = false;
+			foreach ( $targets as $target ) {
+				try {
+					$regular = (float) $target->get_regular_price();
+					$sale = (float) $target->get_sale_price();
+					if ( 'price_pct' === $op ) {
+						$factor = 1 + $value / 100;
+						$target->set_regular_price( wc_format_decimal( round( $regular * $factor, wc_get_price_decimals() ) ) );
+						if ( '' !== (string) $target->get_sale_price() ) {
+							$target->set_sale_price( wc_format_decimal( round( $sale * $factor, wc_get_price_decimals() ) ) );
+						}
+					} elseif ( 'price_fixed' === $op ) {
+						$target->set_regular_price( wc_format_decimal( $value ) );
+						if ( '' !== (string) $target->get_sale_price() && $sale > $value ) {
+							$target->set_sale_price( '' );
+						}
+					} elseif ( 'sale_pct_off' === $op ) {
+						$target->set_sale_price( wc_format_decimal( round( $regular * ( 1 - $value / 100 ), wc_get_price_decimals() ) ) );
+					} elseif ( 'clear_sale' === $op ) {
+						$target->set_sale_price( '' );
+					} elseif ( 'stock_set' === $op ) {
+						$target->set_manage_stock( true );
+						$target->set_stock_quantity( wc_stock_amount( $value ) );
+					} elseif ( 'stock_instock' === $op ) {
+						$target->set_stock_status( 'instock' );
+					} elseif ( 'stock_outofstock' === $op ) {
+						$target->set_stock_status( 'outofstock' );
+					} elseif ( 'status_publish' === $op ) {
+						$target->set_status( 'publish' );
+					} elseif ( 'status_draft' === $op ) {
+						$target->set_status( 'draft' );
+					}
+					$target->save();
+					wc_delete_product_transients( $target->get_id() );
+					$product_updated = true;
+				} catch ( Throwable $error ) {
+					continue;
+				}
+			}
+			if ( $product_updated ) {
+				wc_delete_product_transients( $id );
+				$updated++;
+			}
+		}
+		if ( $updated ) {
+			$this->invalidate_products_cache();
+		}
+		wp_send_json_success( array( 'updated' => $updated ) );
+	}
+
+	public function rasadkhaneh_get_product_detail() {
+		$this->verify();
+		global $wpdb;
+		$product_id = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
+		if ( ! $product_id || ! wc_get_product( $product_id ) ) {
+			wp_send_json_error( array( 'message' => __( 'محصول معتبر نیست.', 'rasadkhaneh' ) ), 404 );
+		}
+		$start_ts = time() - 30 * DAY_IN_SECONDS;
+		$since = gmdate( 'Y-m-d H:i:s', $start_ts );
+		if ( $this->is_hpos_enabled() ) {
+			$from = "FROM {$wpdb->prefix}wc_order_product_lookup i JOIN {$wpdb->prefix}wc_orders o ON o.id = i.order_id";
+			$date_expr = 'o.date_created_gmt';
+			$qty_expr = 'i.product_qty';
+			$revenue_expr = 'i.product_net_revenue';
+			$order_expr = 'o.id';
+			$where = $wpdb->prepare( "$date_expr >= %s AND o.status NOT IN ('wc-cancelled', 'wc-failed', 'wc-refunded') AND (i.product_id = %d OR i.variation_id = %d)", $since, $product_id, $product_id );
+		} else {
+			$items = "(SELECT order_item_id,
+				MAX(CASE WHEN meta_key = '_product_id' THEN meta_value END) AS product_id,
+				MAX(CASE WHEN meta_key = '_variation_id' THEN meta_value END) AS variation_id,
+				MAX(CASE WHEN meta_key = '_qty' THEN meta_value END) AS qty,
+				MAX(CASE WHEN meta_key = '_line_total' THEN meta_value END) AS line_total
+				FROM {$wpdb->prefix}woocommerce_order_itemmeta
+				WHERE meta_key IN ('_product_id', '_variation_id', '_qty', '_line_total') GROUP BY order_item_id) x";
+			$from = "FROM {$wpdb->prefix}woocommerce_order_items i JOIN $items ON x.order_item_id = i.order_item_id JOIN {$wpdb->posts} o ON o.ID = i.order_id";
+			$date_expr = 'o.post_date_gmt';
+			$qty_expr = 'CAST(COALESCE(x.qty, 0) AS DECIMAL(26,8))';
+			$revenue_expr = 'CAST(COALESCE(x.line_total, 0) AS DECIMAL(26,8))';
+			$order_expr = 'o.ID';
+			$where = $wpdb->prepare( "i.order_item_type = 'line_item' AND o.post_type = 'shop_order' AND o.post_status NOT IN ('wc-cancelled', 'wc-failed', 'wc-refunded', 'trash') AND $date_expr >= %s AND (CAST(x.product_id AS UNSIGNED) = %d OR CAST(x.variation_id AS UNSIGNED) = %d)", $since, $product_id, $product_id );
+		}
+		$totals = $wpdb->get_row( "SELECT COALESCE(SUM($qty_expr), 0) AS units, COALESCE(SUM($revenue_expr), 0) AS revenue $from WHERE $where", ARRAY_A );
+		$daily = $wpdb->get_results( "SELECT DATE($date_expr) AS day, SUM($qty_expr) AS units, SUM($revenue_expr) AS revenue $from WHERE $where GROUP BY DATE($date_expr) ORDER BY day ASC", ARRAY_A );
+		$bucket_span = 30 * DAY_IN_SECONDS / 7;
+		$series = array();
+		for ( $i = 0; $i < 7; $i++ ) {
+			$bucket_ts = (int) ( $start_ts + $i * $bucket_span );
+			$series[] = array( 'label' => wp_date( 'M j', $bucket_ts ), 'units' => 0, 'revenue' => 0.0 );
+		}
+		foreach ( (array) $daily as $point ) {
+			$ts = strtotime( $point['day'] . ' UTC' );
+			$index = min( 6, max( 0, (int) floor( ( $ts - $start_ts ) / $bucket_span ) ) );
+			$series[ $index ]['units'] += (int) $point['units'];
+			$series[ $index ]['revenue'] += (float) $point['revenue'];
+		}
+		foreach ( $series as &$point ) {
+			$point['revenue'] = round( $point['revenue'], 2 );
+		}
+		unset( $point );
+		$recent_rows = $wpdb->get_results( "SELECT $order_expr AS order_id, MAX($date_expr) AS created, SUM($qty_expr) AS qty $from WHERE $where GROUP BY $order_expr ORDER BY created DESC LIMIT 6", ARRAY_A );
+		$recent = array();
+		foreach ( (array) $recent_rows as $row ) {
+			$order = wc_get_order( (int) $row['order_id'] );
+			if ( ! $this->is_real_order( $order ) ) {
+				continue;
+			}
+			$status = $this->normalize_status( $order->get_status() );
+			$name = trim( $order->get_formatted_billing_full_name() );
+			$recent[] = array(
+				'id' => $order->get_id(), 'number' => $order->get_order_number(),
+				'customerName' => '' !== $name ? $name : __( 'مهمان', 'rasadkhaneh' ),
+				'date' => $this->format_date_parts( $order )['date'], 'qty' => (int) $row['qty'],
+				'total' => (float) $order->get_total(), 'status' => $status, 'statusLabel' => $this->status_label( $status ),
+			);
+		}
+		wp_send_json_success( array(
+			'revenue30d' => round( (float) ( $totals['revenue'] ?? 0 ), 2 ),
+			'units30d' => (int) ( $totals['units'] ?? 0 ), 'series' => $series, 'recentOrders' => $recent,
+		) );
+	}
+
+	public function rasadkhaneh_duplicate_product() {
+		$this->verify();
+		$product_id = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
+		$product = $product_id ? wc_get_product( $product_id ) : false;
+		if ( ! $product ) {
+			wp_send_json_error( array( 'message' => __( 'محصول معتبر نیست.', 'rasadkhaneh' ) ), 404 );
+		}
+		if ( ! class_exists( 'WC_Admin_Duplicate_Product' ) && defined( 'WC_ABSPATH' ) ) {
+			$duplicate_class = WC_ABSPATH . 'includes/admin/class-wc-admin-duplicate-product.php';
+			if ( file_exists( $duplicate_class ) ) {
+				include_once $duplicate_class;
+			}
+		}
+		try {
+			if ( class_exists( 'WC_Admin_Duplicate_Product' ) ) {
+				$duplicator = new WC_Admin_Duplicate_Product();
+				$duplicate = $duplicator->product_duplicate( $product );
+			} else {
+				$duplicate = clone $product;
+				$duplicate->set_id( 0 );
+				$duplicate->set_sku( '' );
+				$duplicate->set_name( $product->get_name() . ' (copy)' );
+				$duplicate->set_status( 'draft' );
+				$duplicate->save();
+			}
+			if ( ! $duplicate || ! is_a( $duplicate, 'WC_Product' ) ) {
+				throw new RuntimeException( 'Product duplication failed.' );
+			}
+			$duplicate->set_status( 'draft' );
+			$duplicate->save();
+		} catch ( Throwable $error ) {
+			wp_send_json_error( array( 'message' => __( 'کپی محصول انجام نشد.', 'rasadkhaneh' ) ), 500 );
+		}
+		wc_delete_product_transients( $product_id );
+		$this->invalidate_products_cache();
+		wp_send_json_success( array( 'id' => $duplicate->get_id(), 'editUrl' => get_edit_post_link( $duplicate->get_id(), 'raw' ) ) );
+	}
+
+	public function rasadkhaneh_export_products_csv() {
+		$this->verify();
+		$raw = wp_unslash( $_POST );
+		$search = isset( $raw['search'] ) && is_scalar( $raw['search'] ) ? trim( $this->normalize_digits( sanitize_text_field( (string) $raw['search'] ) ) ) : '';
+		$category = isset( $raw['category'] ) && is_scalar( $raw['category'] ) ? sanitize_title( $raw['category'] ) : '';
+		$segment = isset( $raw['segment'] ) && is_scalar( $raw['segment'] ) ? sanitize_key( $raw['segment'] ) : 'all';
+		$segment = in_array( $segment, array( 'all', 'outofstock', 'low_stock', 'on_sale', 'variable', 'draft' ), true ) ? $segment : 'all';
+		$args = array( 'limit' => 500, 'page' => 1, 'paginate' => true, 'type' => array( 'simple', 'variable', 'grouped', 'external' ), 'status' => array( 'publish', 'draft', 'private', 'pending' ), 'orderby' => 'date', 'order' => 'DESC' );
+		if ( '' !== $search ) {
+			$args['s'] = $search;
+		}
+		if ( '' !== $category ) {
+			$args['category'] = array( $category );
+		}
+		if ( 'draft' === $segment ) {
+			$args['status'] = array( 'draft' );
+		} elseif ( 'outofstock' === $segment ) {
+			$args['stock_status'] = 'outofstock';
+		} elseif ( 'low_stock' === $segment ) {
+			$threshold = isset( $raw['low_threshold'] ) && is_scalar( $raw['low_threshold'] ) ? max( 1, absint( $raw['low_threshold'] ) ) : 5;
+			$args['include'] = $this->get_low_stock_product_ids( $threshold );
+			if ( ! $args['include'] ) {
+				$args['include'] = array( 0 );
+			}
+		} elseif ( 'on_sale' === $segment ) {
+			$args['on_sale'] = true;
+		} elseif ( 'variable' === $segment ) {
+			$args['type'] = array( 'variable' );
+		}
+		$stream = fopen( 'php://temp', 'w+' );
+		$headers = array( 'ID', 'Name', 'Type', 'SKU', 'Categories', 'RegularPrice', 'SalePrice', 'Stock', 'StockStatus', 'PublishStatus', 'TotalSales' );
+		fputcsv( $stream, array_map( array( $this, 'escape_csv_cell' ), $headers ) );
+		$page_count = 1;
+		do {
+			$args['page'] = $page_count;
+			$result = wc_get_products( $args );
+			$products = is_object( $result ) && isset( $result->products ) ? $result->products : array();
+			foreach ( (array) $products as $product ) {
+				$terms = get_the_terms( $product->get_id(), 'product_cat' );
+				$category_names = array();
+				if ( is_array( $terms ) ) {
+					foreach ( $terms as $term ) {
+						$category_names[] = $term->name;
+					}
+				}
+				$row = array(
+					$product->get_id(), $product->get_name(), $product->get_type(), $product->get_sku(), implode( ' | ', $category_names ),
+					$product->get_regular_price(), $product->get_sale_price(), $product->get_stock_quantity(),
+					$product->get_stock_status(), $product->get_status(), $product->get_total_sales(),
+				);
+				fputcsv( $stream, array_map( array( $this, 'escape_csv_cell' ), $row ) );
+			}
+			$page_count++;
+		} while ( is_object( $result ) && $page_count <= (int) ceil( (int) $result->total / 500 ) );
+		rewind( $stream );
+		$csv = "\xEF\xBB\xBF" . stream_get_contents( $stream );
+		fclose( $stream );
+		wp_send_json_success( array( 'csv' => base64_encode( $csv ), 'filename' => 'products-' . gmdate( 'Y-m-d' ) . '.csv' ) );
 	}
 
 	public function rasadkhaneh_get_settings() {
@@ -2648,7 +3699,7 @@ class Rasadkhaneh_API {
 			$quick_notes = $current['quick_notes'];
 		}
 
-		// Telegram Hub & Group Automation Settings
+		// Telegram, Bale, Eitaa & Rubika Hub Settings
 		$tg_enabled        = isset( $_POST['tg_enabled'] ) ? ( ! empty( $_POST['tg_enabled'] ) && '0' !== (string) $_POST['tg_enabled'] ? 1 : 0 ) : (int) $current['tg_enabled'];
 		$tg_group_token    = isset( $_POST['tg_group_token'] ) ? sanitize_text_field( wp_unslash( $_POST['tg_group_token'] ) ) : $current['tg_group_token'];
 		$tg_hub_url_raw    = isset( $_POST['tg_hub_url'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['tg_hub_url'] ) ) ) : $current['tg_hub_url'];
@@ -2656,6 +3707,16 @@ class Rasadkhaneh_API {
 		$tg_topic_orders   = isset( $_POST['tg_topic_orders'] ) ? ( absint( $_POST['tg_topic_orders'] ) ? (string) absint( $_POST['tg_topic_orders'] ) : '' ) : $current['tg_topic_orders'];
 		$tg_topic_stock    = isset( $_POST['tg_topic_stock'] ) ? ( absint( $_POST['tg_topic_stock'] ) ? (string) absint( $_POST['tg_topic_stock'] ) : '' ) : $current['tg_topic_stock'];
 		$tg_topic_reports  = isset( $_POST['tg_topic_reports'] ) ? ( absint( $_POST['tg_topic_reports'] ) ? (string) absint( $_POST['tg_topic_reports'] ) : '' ) : $current['tg_topic_reports'];
+
+		$bale_enabled     = isset( $_POST['bale_enabled'] ) ? ( ! empty( $_POST['bale_enabled'] ) && '0' !== (string) $_POST['bale_enabled'] ? 1 : 0 ) : (int) ( $current['bale_enabled'] ?? 0 );
+		$bale_group_token = isset( $_POST['bale_group_token'] ) ? sanitize_text_field( wp_unslash( $_POST['bale_group_token'] ) ) : (string) ( $current['bale_group_token'] ?? '' );
+		$eitaa_enabled    = isset( $_POST['eitaa_enabled'] ) ? ( ! empty( $_POST['eitaa_enabled'] ) && '0' !== (string) $_POST['eitaa_enabled'] ? 1 : 0 ) : (int) ( $current['eitaa_enabled'] ?? 0 );
+		$eitaa_token      = isset( $_POST['eitaa_token'] ) ? sanitize_text_field( wp_unslash( $_POST['eitaa_token'] ) ) : (string) ( $current['eitaa_token'] ?? '' );
+		$eitaa_chat_id    = isset( $_POST['eitaa_chat_id'] ) ? ltrim( sanitize_text_field( wp_unslash( $_POST['eitaa_chat_id'] ) ), '@' ) : (string) ( $current['eitaa_chat_id'] ?? '' );
+		$rubika_enabled   = isset( $_POST['rubika_enabled'] ) ? ( ! empty( $_POST['rubika_enabled'] ) && '0' !== (string) $_POST['rubika_enabled'] ? 1 : 0 ) : (int) ( $current['rubika_enabled'] ?? 0 );
+		$rubika_token     = isset( $_POST['rubika_token'] ) ? sanitize_text_field( wp_unslash( $_POST['rubika_token'] ) ) : (string) ( $current['rubika_token'] ?? '' );
+		$rubika_chat_id   = isset( $_POST['rubika_chat_id'] ) ? sanitize_text_field( wp_unslash( $_POST['rubika_chat_id'] ) ) : (string) ( $current['rubika_chat_id'] ?? '' );
+
 		$tg_notify_orders  = isset( $_POST['tg_notify_orders'] ) ? ( ! empty( $_POST['tg_notify_orders'] ) && '0' !== (string) $_POST['tg_notify_orders'] ? 1 : 0 ) : (int) $current['tg_notify_orders'];
 
 		if ( isset( $_POST['tg_order_statuses'] ) ) {
@@ -2690,6 +3751,21 @@ class Rasadkhaneh_API {
 			}
 		}
 
+		$bale_group_title  = (string) ( $current['bale_group_title'] ?? '' );
+		$bale_connected_at = (string) ( $current['bale_connected_at'] ?? '' );
+		if ( '' === $bale_group_token ) {
+			$bale_group_title  = '';
+			$bale_connected_at = '';
+		} elseif ( $bale_group_token !== (string) ( $current['bale_group_token'] ?? '' ) && class_exists( 'Rasadkhaneh_Telegram' ) ) {
+			$insp_b = Rasadkhaneh_Telegram::inspect_group_token( $bale_group_token );
+			if ( ! empty( $insp_b['g'] ) ) {
+				$bale_group_title = sanitize_text_field( (string) $insp_b['g'] );
+			}
+		}
+
+		$eitaa_connected_at  = ( '' === $eitaa_token || '' === $eitaa_chat_id ) ? '' : (string) ( $current['eitaa_connected_at'] ?? '' );
+		$rubika_connected_at = ( '' === $rubika_token || '' === $rubika_chat_id ) ? '' : (string) ( $current['rubika_connected_at'] ?? '' );
+
 		$opts = array(
 			'per_page'               => $per_page,
 			'order_click_mode'       => $order_click_mode,
@@ -2718,6 +3794,18 @@ class Rasadkhaneh_API {
 			'tg_topic_orders'        => $tg_topic_orders,
 			'tg_topic_stock'         => $tg_topic_stock,
 			'tg_topic_reports'       => $tg_topic_reports,
+			'bale_enabled'           => $bale_enabled,
+			'bale_group_token'       => $bale_group_token,
+			'bale_group_title'       => $bale_group_title,
+			'bale_connected_at'      => $bale_connected_at,
+			'eitaa_enabled'          => $eitaa_enabled,
+			'eitaa_token'            => $eitaa_token,
+			'eitaa_chat_id'          => $eitaa_chat_id,
+			'eitaa_connected_at'     => $eitaa_connected_at,
+			'rubika_enabled'         => $rubika_enabled,
+			'rubika_token'           => $rubika_token,
+			'rubika_chat_id'         => $rubika_chat_id,
+			'rubika_connected_at'    => $rubika_connected_at,
 			'tg_notify_orders'       => $tg_notify_orders,
 			'tg_order_statuses'      => $tg_order_statuses,
 			'tg_order_show_items'    => $tg_order_show_items,

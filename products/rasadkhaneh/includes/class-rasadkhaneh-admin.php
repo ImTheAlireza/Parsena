@@ -143,7 +143,7 @@ class Rasadkhaneh_Admin {
 		}
 		$opts['quick_notes'] = $clean_notes;
 
-		// Telegram Hub Settings Sanitization
+		// Messenger Hub Settings Sanitization (Telegram, Bale, Eitaa, Rubika)
 		$opts['tg_enabled']             = ! empty( $opts['tg_enabled'] ) ? 1 : 0;
 		$opts['tg_group_token']         = sanitize_text_field( (string) ( $opts['tg_group_token'] ?? '' ) );
 		$opts['tg_hub_url']             = function_exists( 'esc_url_raw' ) ? esc_url_raw( trim( (string) ( $opts['tg_hub_url'] ?? '' ) ) ) : sanitize_text_field( (string) ( $opts['tg_hub_url'] ?? '' ) );
@@ -152,6 +152,18 @@ class Rasadkhaneh_Admin {
 		$opts['tg_topic_orders']        = absint( $opts['tg_topic_orders'] ?? 0 ) ? (string) absint( $opts['tg_topic_orders'] ) : '';
 		$opts['tg_topic_stock']         = absint( $opts['tg_topic_stock'] ?? 0 ) ? (string) absint( $opts['tg_topic_stock'] ) : '';
 		$opts['tg_topic_reports']       = absint( $opts['tg_topic_reports'] ?? 0 ) ? (string) absint( $opts['tg_topic_reports'] ) : '';
+		$opts['bale_enabled']           = ! empty( $opts['bale_enabled'] ) ? 1 : 0;
+		$opts['bale_group_token']       = sanitize_text_field( (string) ( $opts['bale_group_token'] ?? '' ) );
+		$opts['bale_group_title']       = sanitize_text_field( (string) ( $opts['bale_group_title'] ?? '' ) );
+		$opts['bale_connected_at']      = sanitize_text_field( (string) ( $opts['bale_connected_at'] ?? '' ) );
+		$opts['eitaa_enabled']          = ! empty( $opts['eitaa_enabled'] ) ? 1 : 0;
+		$opts['eitaa_token']            = sanitize_text_field( (string) ( $opts['eitaa_token'] ?? '' ) );
+		$opts['eitaa_chat_id']          = ltrim( sanitize_text_field( (string) ( $opts['eitaa_chat_id'] ?? '' ) ), '@' );
+		$opts['eitaa_connected_at']     = sanitize_text_field( (string) ( $opts['eitaa_connected_at'] ?? '' ) );
+		$opts['rubika_enabled']         = ! empty( $opts['rubika_enabled'] ) ? 1 : 0;
+		$opts['rubika_token']           = sanitize_text_field( (string) ( $opts['rubika_token'] ?? '' ) );
+		$opts['rubika_chat_id']         = sanitize_text_field( (string) ( $opts['rubika_chat_id'] ?? '' ) );
+		$opts['rubika_connected_at']    = sanitize_text_field( (string) ( $opts['rubika_connected_at'] ?? '' ) );
 		$opts['tg_notify_orders']       = isset( $opts['tg_notify_orders'] ) ? ( ! empty( $opts['tg_notify_orders'] ) ? 1 : 0 ) : 1;
 		$raw_tg_st                      = isset( $opts['tg_order_statuses'] ) && is_array( $opts['tg_order_statuses'] ) ? $opts['tg_order_statuses'] : array( 'processing', 'onhold' );
 		$opts['tg_order_statuses']      = array_values( array_unique( array_filter( array_map( 'sanitize_key', $raw_tg_st ) ) ) );
@@ -235,6 +247,10 @@ class Rasadkhaneh_Admin {
 			return;
 		}
 
+		// Prevent WordPress core Twemoji script from rewriting Unicode emojis into external s.w.org <img> tags (which break offline/in Iran)
+		remove_action( 'admin_print_scripts', 'print_emoji_detection_script' );
+		remove_action( 'admin_print_styles', 'print_emoji_styles' );
+
 		wp_enqueue_style(
 			'rasadkhaneh-admin',
 			RASADKHANEH_URL . 'assets/css/admin.css',
@@ -284,6 +300,7 @@ class Rasadkhaneh_Admin {
 				'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
 				'nonce'           => wp_create_nonce( 'rasadkhaneh_admin' ),
 				'adminUrl'        => admin_url(),
+				'siteUrl'         => home_url( '/' ),
 				'pluginUrl'       => RASADKHANEH_URL,
 				'fontUrl'         => RASADKHANEH_URL . 'assets/fonts/Vazirmatn-Variable.woff2',
 				'pageUrl'         => admin_url( 'admin.php?page=rasadkhaneh-orders' ),
@@ -294,6 +311,7 @@ class Rasadkhaneh_Admin {
 				'siteName'        => get_bloginfo( 'name' ),
 				'store'           => $this->get_store_info( $settings ),
 				'currency'        => $currency,
+				'themeAccent'     => $this->detect_site_theme_accent(),
 				'initialSettings' => $settings,
 				'user'            => array(
 					'name'    => $current_user ? $current_user->display_name : '',
@@ -554,5 +572,76 @@ class Rasadkhaneh_Admin {
 			$classes .= ' rasadkhaneh-admin-page ';
 		}
 		return $classes;
+	}
+
+	/**
+	 * Best-effort server-side detection of the active site theme primary accent color
+	 * so the live tracking preview reflects the storefront immediately before iframe probing finishes.
+	 */
+	public function detect_site_theme_accent() {
+		$pick_hex = static function ( $val ) {
+			$val = trim( (string) $val );
+			return preg_match( '/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/', $val ) ? strtolower( $val ) : '';
+		};
+
+		// 1. WoodMart theme primary color
+		$wm = get_option( 'woodmart_options', array() );
+		if ( is_array( $wm ) && ! empty( $wm['primary-color'] ) ) {
+			$c = is_array( $wm['primary-color'] ) ? ( $wm['primary-color']['idle'] ?? '' ) : $wm['primary-color'];
+			if ( $hex = $pick_hex( $c ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition
+				return $hex;
+			}
+		}
+
+		// 2. Block theme palette (theme.json / FSE global settings)
+		if ( function_exists( 'wp_get_global_settings' ) ) {
+			$palette = wp_get_global_settings( array( 'color', 'palette', 'theme' ) );
+			if ( is_array( $palette ) ) {
+				foreach ( $palette as $item ) {
+					$slug = strtolower( (string) ( $item['slug'] ?? '' ) );
+					if ( in_array( $slug, array( 'primary', 'accent', 'brand' ), true ) ) {
+						if ( $hex = $pick_hex( $item['color'] ?? '' ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition
+							return $hex;
+						}
+					}
+				}
+			}
+		}
+
+		// 3. Elementor Active Kit primary global color
+		$kit_id = absint( get_option( 'elementor_active_kit', 0 ) );
+		if ( $kit_id > 0 && function_exists( 'get_post_meta' ) ) {
+			$kit_settings = get_post_meta( $kit_id, '_elementor_page_settings', true );
+			if ( is_array( $kit_settings ) && ! empty( $kit_settings['system_colors'] ) && is_array( $kit_settings['system_colors'] ) ) {
+				foreach ( $kit_settings['system_colors'] as $sc ) {
+					if ( 'primary' === ( $sc['_id'] ?? '' ) || 'accent' === ( $sc['_id'] ?? '' ) ) {
+						if ( $hex = $pick_hex( $sc['color'] ?? '' ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition
+							return $hex;
+						}
+					}
+				}
+			}
+		}
+
+		// 4. Astra theme color
+		$astra = get_option( 'astra-settings', array() );
+		if ( is_array( $astra ) ) {
+			foreach ( array( 'theme-color', 'link-color' ) as $k ) {
+				if ( $hex = $pick_hex( $astra[ $k ] ?? '' ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition
+					return $hex;
+				}
+			}
+		}
+
+		// 5. Generic WordPress Theme Mods (Flatsome, Storefront, Hello, Customizer)
+		if ( function_exists( 'get_theme_mod' ) ) {
+			foreach ( array( 'color_primary', 'primary_color', 'accent_color', 'theme_color', 'storefront_accent_color' ) as $mod ) {
+				if ( $hex = $pick_hex( get_theme_mod( $mod, '' ) ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition
+					return $hex;
+				}
+			}
+		}
+
+		return '#2563eb';
 	}
 }

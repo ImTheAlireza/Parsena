@@ -19,7 +19,7 @@ if ( '' === $currency_sym ) {
 }
 ?>
 <div class="rasadkhaneh-wrap">
-<div class="rasadkhaneh-root" data-theme="light" data-density="comfortable" id="rasadkhanehRoot" dir="rtl" lang="fa">
+<div class="rasadkhaneh-root wp-exclude-emoji" data-theme="light" data-density="comfortable" id="rasadkhanehRoot" dir="rtl" lang="fa">
 <div class="app">
   <!-- ===== sidebar ===== -->
   <aside class="sidebar">
@@ -56,7 +56,7 @@ if ( '' === $currency_sym ) {
       </a>
       <a href="#telegram" data-section="telegram">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
-        <span>ربات تلگرام</span>
+        <span>پیام‌رسان‌ها</span>
       </a>
 
       <div class="nav-label">پیکربندی</div>
@@ -420,15 +420,64 @@ if ( '' === $currency_sym ) {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></svg>
               به‌روزرسانی
             </button>
+            <button type="button" class="btn" id="exportCustomersCsvBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4M4 20h16"/></svg>
+              خروجی CSV
+            </button>
           </div>
         </div>
+
+        <div class="kpis" style="margin-bottom:14px" id="customersKpis">
+          <article class="kpi" data-tone="indigo">
+            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 013.5 6"/></svg></span>کل مشتریان</div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="custKpiTotal">—</div><div class="kpi-foot"><span id="custKpiRegGuestSub">عضو: — · مهمان: —</span></div></div></div>
+          </article>
+          <article class="kpi" data-tone="emerald">
+            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></svg></span>نرخ بازگشت مشتری</div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="custKpiRepeatRate">—</div><div class="kpi-foot"><span id="custKpiRepeatSub">مشتریان تکراری: —</span></div></div></div>
+          </article>
+          <article class="kpi" data-tone="amber">
+            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"/></svg></span>میانگین ارزش طول عمر (LTV)</div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="custKpiLtv">—</div><div class="kpi-foot"><span id="custKpiVipSub">مشتریان VIP: —</span></div></div></div>
+          </article>
+          <article class="kpi" data-tone="rose">
+            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0113 0"/><path d="M19 8v6M16 11h6"/></svg></span>مشتریان جدید ۳۰ روزه</div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="custKpiNew">—</div><div class="kpi-foot"><span id="custKpiAtRiskSub">در معرض ریزش: —</span></div></div></div>
+          </article>
+        </div>
+
+        <div class="chips" id="customerSegmentTabs" role="tablist" aria-label="بخش‌بندی مشتریان">
+          <button type="button" class="chip" data-cust-seg="all" aria-selected="true">همه <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-cust-seg="vip" aria-selected="false">VIP <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-cust-seg="repeat" aria-selected="false">مشتریان وفادار <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-cust-seg="new" aria-selected="false">جدید <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-cust-seg="at_risk" aria-selected="false">در معرض ریزش <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-cust-seg="registered" aria-selected="false">عضو <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-cust-seg="guest" aria-selected="false">مهمان <span class="count num">۰</span></button>
+        </div>
+
         <div class="sec-head" style="margin-bottom:10px">
           <div class="muted num" id="customersTotalInfo"></div>
-          <div class="sec-tools" role="search" aria-label="جست‌وجوی مشتریان">
+          <div class="sec-tools cust-tools-bar" role="search" aria-label="جست‌وجو و فیلتر مشتریان">
             <label class="search" for="customerSearch">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
               <input id="customerSearch" type="search" placeholder="جست‌وجوی نام، موبایل، ایمیل یا شهر…" autocomplete="off">
             </label>
+            <div class="select cust-select">
+              <select id="customerCityFilter" aria-label="فیلتر شهر">
+                <option value="">همه شهرها</option>
+              </select>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="select cust-select">
+              <select id="customerSortBy" aria-label="مرتب‌سازی">
+                <option value="total:desc">بیشترین خرید</option>
+                <option value="orders:desc">بیشترین سفارش</option>
+                <option value="recent:desc">جدیدترین خرید</option>
+                <option value="total:asc">کمترین خرید</option>
+              </select>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
           </div>
         </div>
         <section class="card rh-loadable" id="customersCard">
@@ -437,7 +486,7 @@ if ( '' === $currency_sym ) {
           <div class="table-scroll">
             <table>
               <thead><tr>
-                <th>مشتری</th><th>ایمیل</th><th>تلفن</th><th>شهر</th><th>آخرین سفارش</th><th>تعداد سفارش</th><th>جمع خرید</th><th class="col-actions"><span class="sr">مشاهده</span></th>
+                <th>مشتری</th><th>راه‌های ارتباطی</th><th>شهر</th><th>وضعیت / برچسب‌ها</th><th>آخرین فعالیت</th><th>سفارش‌ها</th><th>جمع خرید (LTV)</th><th class="col-actions"><span class="sr">عملیات</span></th>
               </tr></thead>
               <tbody id="customersBody"><tr><td colspan="8" class="muted" style="padding:24px;text-align:center">در حال بارگذاری…</td></tr></tbody>
             </table>
@@ -461,20 +510,88 @@ if ( '' === $currency_sym ) {
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></svg>
               به‌روزرسانی
             </button>
+            <button type="button" class="btn" id="exportProductsCsvBtn">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+              خروجی CSV
+            </button>
             <button type="button" class="btn primary" id="newProductBtn">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
               محصول جدید
             </button>
           </div>
         </div>
+        <div class="kpis" style="margin-bottom:14px" id="productsKpis">
+          <article class="kpi" data-tone="indigo">
+            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg></span>کل محصولات</div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="prodKpiTotal">—</div><div class="kpi-foot"><span id="prodKpiPubDraftSub">منتشرشده: — · پیش‌نویس: —</span></div></div></div>
+          </article>
+          <article class="kpi" data-tone="rose" data-prod-kpi-seg="outofstock" role="button" tabindex="0" style="cursor:pointer">
+            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span>ناموجود</div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="prodKpiOutStock">—</div><div class="kpi-foot"><span id="prodKpiOutSub">—</span></div></div></div>
+          </article>
+          <article class="kpi" data-tone="amber" data-prod-kpi-seg="low_stock" role="button" tabindex="0" style="cursor:pointer">
+            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/></svg></span>رو به اتمام (≤ ۵)</div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="prodKpiLowStock">—</div><div class="kpi-foot"><span id="prodKpiLowSub">—</span></div></div></div>
+          </article>
+          <article class="kpi" data-tone="emerald">
+            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>تخفیف‌دار / ارزش انبار</div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="prodKpiOnSale">—</div><div class="kpi-foot"><span id="prodKpiInvValueSub">ارزش انبار: —</span></div></div></div>
+          </article>
+        </div>
+
+        <div class="chips" id="productSegmentTabs" role="tablist" aria-label="بخش‌بندی محصولات">
+          <button type="button" class="chip" data-prod-seg="all" aria-selected="true">همه <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-prod-seg="outofstock" aria-selected="false">ناموجود <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-prod-seg="low_stock" aria-selected="false">رو به اتمام <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-prod-seg="on_sale" aria-selected="false">تخفیف‌دار <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-prod-seg="variable" aria-selected="false">متغیر <span class="count num">۰</span></button>
+          <button type="button" class="chip" data-prod-seg="draft" aria-selected="false">پیش‌نویس <span class="count num">۰</span></button>
+        </div>
+
         <div class="sec-head" style="margin-bottom:10px">
           <div class="muted num" id="productsTotalInfo"></div>
-          <div class="sec-tools" role="search" aria-label="جست‌وجوی محصولات">
+          <div class="sec-tools prod-tools-bar" role="search" aria-label="جست‌وجو و فیلتر محصولات">
             <label class="search" for="productSearch">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
               <input id="productSearch" type="search" placeholder="جست‌وجوی نام محصول یا SKU…" autocomplete="off">
             </label>
+            <div class="select prod-select">
+              <select id="productCatFilter" aria-label="فیلتر دسته‌بندی">
+                <option value="">همه دسته‌ها</option>
+              </select>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
+            <div class="select prod-select">
+              <select id="productSortBy" aria-label="مرتب‌سازی">
+                <option value="date:desc">جدیدترین</option>
+                <option value="sales:desc">پرفروش‌ترین</option>
+                <option value="stock:asc">کمترین موجودی</option>
+                <option value="price:desc">گران‌ترین</option>
+                <option value="price:asc">ارزان‌ترین</option>
+              </select>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </div>
           </div>
+        </div>
+
+        <div class="bulkbar" id="prodBulkBar" hidden>
+          <span class="num" id="prodBulkCount">۰ مورد انتخاب شده</span>
+          <div class="select prod-select">
+            <select id="prodBulkOpSelect" aria-label="عملیات گروهی">
+              <option value="price_pct">تغییر قیمت (٪)</option>
+              <option value="sale_pct_off">تخفیف (٪)</option>
+              <option value="clear_sale">حذف تخفیف</option>
+              <option value="stock_set">تنظیم موجودی</option>
+              <option value="stock_instock">موجود</option>
+              <option value="stock_outofstock">ناموجود</option>
+              <option value="status_publish">انتشار</option>
+              <option value="status_draft">پیش‌نویس</option>
+            </select>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+          <input type="number" id="prodBulkValInput" class="rh-ctl-input" placeholder="مقدار / ٪">
+          <button type="button" class="btn primary" id="prodBulkApplyBtn">اعمال</button>
+          <button type="button" class="btn" id="prodBulkClearBtn">لغو انتخاب</button>
         </div>
         <section class="card rh-loadable" id="productsCard">
           <div class="rh-loader-bar" aria-hidden="true"></div>
@@ -482,9 +599,9 @@ if ( '' === $currency_sym ) {
           <div class="table-scroll">
             <table>
               <thead><tr>
-                <th>محصول</th><th>قیمت</th><th>موجودی</th><th>وضعیت</th><th>تعداد فروش</th><th class="col-actions"><span class="sr">عملیات</span></th>
+                <th class="col-check"><input type="checkbox" id="prodCheckAll" aria-label="انتخاب همه"></th><th>محصول</th><th>دسته‌بندی</th><th>قیمت</th><th>موجودی</th><th>وضعیت</th><th>فروش</th><th class="col-actions"><span class="sr">عملیات</span></th>
               </tr></thead>
-              <tbody id="productsBody"><tr><td colspan="6" class="muted" style="padding:24px;text-align:center">در حال بارگذاری…</td></tr></tbody>
+              <tbody id="productsBody"><tr><td colspan="8" class="muted" style="padding:24px;text-align:center">در حال بارگذاری…</td></tr></tbody>
             </table>
           </div>
           <div class="pager" id="productsPagerWrap">
@@ -508,25 +625,40 @@ if ( '' === $currency_sym ) {
               <button type="button" class="chip" data-rep-days="90" aria-selected="false">۹۰ روز اخیر</button>
               <button type="button" class="chip" data-rep-days="365" aria-selected="false">یک سال اخیر</button>
             </div>
+            <div class="rep-custom-range">
+              <input type="text" id="repDateFromDisplay" class="jalali-input" placeholder="از تاریخ…" aria-label="از تاریخ (شمسی)" readonly autocomplete="off">
+              <input type="hidden" id="repDateFrom">
+              <input type="text" id="repDateToDisplay" class="jalali-input" placeholder="تا تاریخ…" aria-label="تا تاریخ (شمسی)" readonly autocomplete="off">
+              <input type="hidden" id="repDateTo">
+              <button type="button" class="btn" id="repApplyCustomRangeBtn">اعمال</button>
+            </div>
+            <button type="button" class="btn" id="repRefreshBtn" title="به‌روزرسانی">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></svg>
+              به‌روزرسانی
+            </button>
+            <button type="button" class="btn" id="repExportCsvBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4M4 20h16"/></svg>
+              خروجی CSV
+            </button>
           </div>
         </div>
 
         <div class="kpis" style="margin-bottom:14px" id="reportsKpis">
           <article class="kpi" data-tone="emerald">
             <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>فروش ناخالص</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repGrossSales">—</div><div class="kpi-foot"><span id="repNetSalesSub">خالص: —</span></div></div></div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repGrossSales">—</div><div class="kpi-foot"><span id="repNetSalesSub">خالص: —</span><span class="delta" id="repGrossDelta"></span></div></div></div>
           </article>
           <article class="kpi" data-tone="rose">
             <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg></span>سفارش‌های موفق</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repPaidOrders">—</div><div class="kpi-foot"><span id="repAllOrdersSub">کل ثبت‌شده: —</span></div></div></div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repPaidOrders">—</div><div class="kpi-foot"><span id="repAllOrdersSub">کل ثبت‌شده: —</span><span class="delta" id="repPaidDelta"></span><span id="repSuccessRateSub"></span></div></div></div>
           </article>
           <article class="kpi" data-tone="indigo">
             <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg></span>میانگین ارزش سفارش</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repAov">—</div><div class="kpi-foot"><span id="repItemsSoldSub">اقلام فروخته‌شده: —</span></div></div></div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repAov">—</div><div class="kpi-foot"><span id="repItemsSoldSub">اقلام فروخته‌شده: —</span><span class="delta" id="repAovDelta"></span></div></div></div>
           </article>
           <article class="kpi" data-tone="amber">
             <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M21 10H3M21 6H3M21 14H3M21 18H3"/></svg></span>ارسال و تخفیف‌ها</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repShippingTotal">—</div><div class="kpi-foot"><span id="repDiscountSub">تخفیف داده‌شده: —</span></div></div></div>
+            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repShippingTotal">—</div><div class="kpi-foot"><span id="repDiscountSub">تخفیف داده‌شده: —</span><span id="repRefundSub"></span></div></div></div>
           </article>
         </div>
 
@@ -539,13 +671,21 @@ if ( '' === $currency_sym ) {
                 <h3>روند فروش و درآمد</h3>
                 <p id="repChartSubtitle">نمودار فروش بازه انتخاب‌شده</p>
               </div>
+              <div class="rep-card-tools">
+                <span class="rep-avg-pill num" id="repChartAvgPill"></span>
+                <div class="chips" id="repChartMetricTabs" role="tablist" style="margin-bottom:0">
+                  <button type="button" class="chip" role="tab" data-rep-metric="sales" aria-selected="true">مبلغ فروش</button>
+                  <button type="button" class="chip" role="tab" data-rep-metric="count" aria-selected="false">تعداد سفارش</button>
+                </div>
+              </div>
             </div>
             <div class="rep-chart-box" id="repMainChart">
               <div class="viz-tip num" aria-hidden="true"></div>
             </div>
           </section>
 
-          <section class="card rep-card">
+          <section class="card rep-card rh-loadable">
+            <div class="rh-loader-bar" aria-hidden="true"></div>
             <div class="rep-card-head">
               <div>
                 <h3>تفکیک وضعیت سفارش‌ها</h3>
@@ -557,19 +697,24 @@ if ( '' === $currency_sym ) {
             </div>
           </section>
 
-          <section class="card rep-card">
+          <section class="card rep-card rh-loadable">
+            <div class="rh-loader-bar" aria-hidden="true"></div>
             <div class="rep-card-head">
               <div>
                 <h3>روش‌های پرداخت</h3>
                 <p>میزان تراکنش به تفکیک درگاه پرداخت</p>
               </div>
             </div>
-            <div class="rep-list" id="repGatewayList">
-              <div class="muted" style="padding:16px 0">در حال بارگذاری…</div>
+            <div class="rep-donut-grid">
+              <div class="rep-donut-wrap" id="repGatewayDonut"></div>
+              <div class="rep-list" id="repGatewayList">
+                <div class="muted" style="padding:16px 0">در حال بارگذاری…</div>
+              </div>
             </div>
           </section>
 
-          <section class="card rep-card">
+          <section class="card rep-card rh-loadable">
+            <div class="rh-loader-bar" aria-hidden="true"></div>
             <div class="rep-card-head">
               <div>
                 <h3>پرفروش‌ترین محصولات</h3>
@@ -581,7 +726,8 @@ if ( '' === $currency_sym ) {
             </div>
           </section>
 
-          <section class="card rep-card full-if-odd">
+          <section class="card rep-card full-if-odd rh-loadable">
+            <div class="rh-loader-bar" aria-hidden="true"></div>
             <div class="rep-card-head">
               <div>
                 <h3>شهرهای برتر</h3>
@@ -595,91 +741,83 @@ if ( '' === $currency_sym ) {
         </div>
       </section>
 
-      <!-- ==================== CUSTOMER TRACKING DESIGN & TECH SECTION ==================== -->
+      <!-- ==================== CUSTOMER TRACKING DESIGN & TECH SECTION (COMPACT) ==================== -->
       <section id="section-tracking" class="app-section">
         <div class="pagehead">
           <div>
-            <h1>پیگیری سفارش مشتری</h1>
-            <p>تنظیمات فنی، یکپارچه‌سازی با ووکامرس و شخصی‌سازی ظاهری فرم پیگیری که مشتری در سایت می‌بیند</p>
+            <h1>پیگیری سفارش</h1>
+            <p>اتصال برگه و تنظیم ظاهر فرم پیگیری مشتری در سایت</p>
           </div>
           <div class="acts">
-            <button type="button" class="btn" id="copyTrackingShortcodeBtn" title="کپی شورت‌کد برای قرار دادن در المنتور یا هر برگه دلخواه">
-              کپی شورت‌کد [rasadkhaneh_tracking]
+            <button type="button" class="btn" id="copyTrackingShortcodeBtn" title="کپی شورت‌کد [rasadkhaneh_tracking]">
+              کپی شورت‌کد
             </button>
             <a id="viewTrackingPageHeadBtn" href="#" target="_blank" rel="noopener" class="btn" hidden>
-              مشاهده برگه در سایت ↗
+              مشاهده برگه ↗
             </a>
             <button type="submit" form="rhTrackingSettingsForm" class="btn primary">
-              ذخیره تنظیمات پیگیری
+              ذخیره تنظیمات
             </button>
           </div>
         </div>
 
-        <form id="rhTrackingSettingsForm" class="trk-admin-layout">
-          <!-- Right Column: Technical & Visual Cards -->
+        <form id="rhTrackingSettingsForm" class="trk-admin-layout trk-compact">
+          <!-- Right Column: Compact Integration & Visual Settings -->
           <div class="stg-col">
-            <!-- Card 1: Technical & Integration -->
+            <!-- Card 1: Connection & Display Toggles -->
             <section class="card stg-card">
               <div class="stg-card-head">
                 <div class="stg-ic" data-tone="indigo">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
                 </div>
-                <div>
-                  <h3>تنظیمات فنی و یکپارچه‌سازی</h3>
-                  <p>اتصال برگه پیگیری، لینک مستقیم اختصاصی و تعامل با حساب کاربری ووکامرس</p>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <h3>اتصال برگه و امکانات</h3>
+                  <span class="rh-tip" tabindex="0" data-tip="فرم پیگیری دقیقاً با فونت و استایل پوسته خود سایت رندر می‌شود.">؟</span>
                 </div>
               </div>
 
               <div class="stg-body">
                 <div class="stg-block">
-                  <label class="stg-lbl" for="setTrackingPageId">برگه پیگیری سفارش در وردپرس</label>
+                  <label class="stg-lbl" for="setTrackingPageId">برگه پیگیری در وردپرس</label>
                   <div class="stg-inline-bar">
                     <select id="setTrackingPageId" class="rh-ctl-input">
-                      <option value="0">— انتخاب برگه (یا ساخت خودکار با دکمه روبه‌رو) —</option>
+                      <option value="0">— انتخاب برگه (یا ساخت خودکار) —</option>
                     </select>
-                    <button type="button" class="btn primary" id="createTrackingPageBtn">ساخت خودکار برگه</button>
+                    <button type="button" class="btn primary" id="createTrackingPageBtn">ساخت خودکار</button>
                   </div>
-                  <span class="stg-hint">فرم پیگیری به‌صورت ۱۰۰٪ سازگار با فونت و استایل قالب سایت شما در این برگه رندر می‌شود.</span>
 
                   <div id="trackingPageStatusBox" class="trk-url-banner" hidden>
                     <div>
                       <span class="trk-dot"></span>
                       <span id="trackingPageUrlTxt" dir="ltr"></span>
                     </div>
-                    <a id="viewTrackingPageLink" href="#" target="_blank" rel="noopener" class="btn">باز کردن در سایت ↗</a>
+                    <a id="viewTrackingPageLink" href="#" target="_blank" rel="noopener" class="btn">باز کردن ↗</a>
                   </div>
                 </div>
 
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>نمایش در «حساب کاربری من &gt; سفارش‌ها» ووکامرس</b>
-                    <span>افزودن خودکار نوار مراحل سفارش، باکس کد رهگیری و دکمه رهگیری مرسوله در پنل کاربری مشتریان</span>
-                  </div>
-                  <label class="rh-switch"><input type="checkbox" id="setTrackingInMyAccount" checked><span></span></label>
-                </div>
+                <div class="trk-toggles-grid">
+                  <label class="trk-toggle-tile">
+                    <span>حساب کاربری &gt; سفارش‌ها</span>
+                    <label class="rh-switch"><input type="checkbox" id="setTrackingInMyAccount" checked><span></span></label>
+                  </label>
 
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>امکان دانلود و چاپ فاکتور رسمی توسط مشتری</b>
-                    <span>نمایش دکمه «دانلود / چاپ فاکتور» در بالای نتیجه پیگیری و صفحه سفارش در حساب کاربری</span>
-                  </div>
-                  <label class="rh-switch"><input type="checkbox" id="setTrackingAllowInvoice" checked><span></span></label>
-                </div>
+                  <label class="trk-toggle-tile">
+                    <span>دانلود / چاپ فاکتور مشتری</span>
+                    <label class="rh-switch"><input type="checkbox" id="setTrackingAllowInvoice" checked><span></span></label>
+                  </label>
 
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>نمایش لیست اقلام سفارش در نتیجه پیگیری</b>
-                    <span>نمایش جدول محصولات خریداری‌شده همراه با تصویر و قیمت در صفحه پیگیری</span>
-                  </div>
-                  <label class="rh-switch"><input type="checkbox" id="setTrackingShowItems" checked><span></span></label>
-                </div>
+                  <label class="trk-toggle-tile">
+                    <span>نمایش لیست اقلام سفارش</span>
+                    <label class="rh-switch"><input type="checkbox" id="setTrackingShowItems" checked><span></span></label>
+                  </label>
 
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>نمایش پیام‌ها و یادداشت‌های مشتری</b>
-                    <span>نمایش یادداشت‌هایی که با تیک «ارسال به مشتری» ثبت شده‌اند در تایم‌لاین پیگیری (یادداشت‌های خصوصی ادمین هرگز نمایش داده نمی‌شوند)</span>
+                  <div class="trk-toggle-tile">
+                    <span style="display:inline-flex;align-items:center;gap:6px">
+                      <span>یادداشت‌های عمومی مشتری</span>
+                      <span class="rh-tip" tabindex="0" data-tip="فقط یادداشت‌هایی که با تیک «ارسال به مشتری» ثبت شده باشند نمایش داده می‌شوند؛ یادداشت‌های خصوصی ادمین مخفی می‌مانند.">؟</span>
+                    </span>
+                    <label class="rh-switch"><input type="checkbox" id="setTrackingShowNotes" checked><span></span></label>
                   </div>
-                  <label class="rh-switch"><input type="checkbox" id="setTrackingShowNotes" checked><span></span></label>
                 </div>
               </div>
             </section>
@@ -690,44 +828,41 @@ if ( '' === $currency_sym ) {
                 <div class="stg-ic" data-tone="rose">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.43-.18-.83-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 011.67-1.67h1.99c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/></svg>
                 </div>
-                <div>
-                  <h3>ظاهر، رنگ‌بندی و متن‌های فرم پیگیری</h3>
-                  <p>عنوان‌ها، رنگ اصلی نوار مراحل و فرم گوشه‌های باکس پیگیری</p>
-                </div>
+                <h3>ظاهر و متن‌های فرم</h3>
               </div>
 
               <div class="stg-body">
                 <div class="stg-grid-2">
                   <div class="stg-field">
-                    <label class="stg-lbl" for="setTrackingTitle">عنوان اصلی فرم پیگیری</label>
+                    <label class="stg-lbl" for="setTrackingTitle">عنوان فرم</label>
                     <input type="text" id="setTrackingTitle" class="rh-ctl-input" placeholder="پیگیری وضعیت سفارش">
                   </div>
                   <div class="stg-field">
-                    <label class="stg-lbl" for="setTrackingBtnText">متن دکمه جست‌وجو</label>
+                    <label class="stg-lbl" for="setTrackingBtnText">متن دکمه</label>
                     <input type="text" id="setTrackingBtnText" class="rh-ctl-input" placeholder="بررسی وضعیت سفارش">
                   </div>
                 </div>
 
                 <div class="stg-block">
-                  <label class="stg-lbl" for="setTrackingSubtitle">متن راهنمای زیر عنوان فرم</label>
+                  <label class="stg-lbl" for="setTrackingSubtitle">متن راهنمای زیر عنوان</label>
                   <textarea id="setTrackingSubtitle" class="rh-ctl-input stg-textarea" rows="2" placeholder="برای مشاهده آخرین وضعیت پردازش و کد رهگیری پستی، شماره سفارش و شماره موبایل ثبت‌شده هنگام خرید را وارد نمایید."></textarea>
                 </div>
 
                 <div class="stg-grid-2">
                   <div class="stg-field">
-                    <label class="stg-lbl" for="setTrackingColorMode">رنگ اصلی نوار مراحل و آیکون‌ها</label>
+                    <label class="stg-lbl" for="setTrackingColorMode">رنگ اصلی نوار مراحل</label>
                     <select id="setTrackingColorMode" class="rh-ctl-input">
-                      <option value="auto">تشخیص خودکار از رنگ قالب سایت</option>
-                      <option value="custom">انتخاب رنگ اختصاصی</option>
+                      <option value="auto">خودکار (از رنگ قالب)</option>
+                      <option value="custom">رنگ اختصاصی</option>
                     </select>
                   </div>
                   <div class="stg-field">
-                    <label class="stg-lbl" for="setTrackingRadius">گردی گوشه‌های کادر و کارت‌ها</label>
+                    <label class="stg-lbl" for="setTrackingRadius">گردی گوشه‌ها</label>
                     <select id="setTrackingRadius" class="rh-ctl-input">
-                      <option value="6">کلاسیک و رسمی (۶ پیکسل)</option>
-                      <option value="12">نرم و استاندارد (۱۲ پیکسل)</option>
-                      <option value="16" selected>مدرن پیش‌فرض (۱۶ پیکسل)</option>
-                      <option value="22">کاملاً گرد (۲۲ پیکسل)</option>
+                      <option value="6">کلاسیک (۶ پیکسل)</option>
+                      <option value="12">نرم (۱۲ پیکسل)</option>
+                      <option value="16" selected>مدرن (۱۶ پیکسل)</option>
+                      <option value="22">گرد (۲۲ پیکسل)</option>
                     </select>
                   </div>
                 </div>
@@ -748,7 +883,7 @@ if ( '' === $currency_sym ) {
 
               <div class="stg-foot">
                 <span id="rhTrackingSettingsMsg" class="muted"></span>
-                <button type="submit" class="btn primary">ذخیره تنظیمات پیگیری</button>
+                <button type="submit" class="btn primary">ذخیره تنظیمات</button>
               </div>
             </section>
           </div>
@@ -757,10 +892,7 @@ if ( '' === $currency_sym ) {
           <aside class="trk-preview-pane">
             <section class="card stg-card trk-preview-card" id="trkLivePreviewCard">
               <div class="stg-card-head" style="justify-content:space-between">
-                <div>
-                  <h3>پیش‌نمایش زنده نمای مشتری</h3>
-                  <p>تغییرات ظاهری شما به‌صورت آنی نمایش داده می‌شود</p>
-                </div>
+                <h3>پیش‌نمایش زنده مشتری</h3>
                 <div class="trk-prev-tabs" role="tablist">
                   <button type="button" class="active" data-trk-prev-tab="form">فرم جست‌وجو</button>
                   <button type="button" data-trk-prev-tab="result">نتیجه و مراحل</button>
@@ -772,227 +904,323 @@ if ( '' === $currency_sym ) {
         </form>
       </section>
 
-      <!-- ==================== TELEGRAM BOT & GROUP HUB SECTION ==================== -->
+      <!-- ==================== UNIFIED MESSENGERS HUB SECTION (COMPACT BENTO) ==================== -->
       <section id="section-telegram" class="app-section">
         <div class="pagehead">
           <div>
-            <h1>بازوی هوشمند تلگرام</h1>
-            <p>اتصال گروه به ربات مرکزی رصدخانه، اعلان آنی سفارش‌ها، دکمه‌های شیشه‌ای، رادار موجودی و گزارش‌های زمان‌بندی‌شده</p>
+            <h1>پیام‌رسان‌ها</h1>
+            <p>اتصال تلگرام، بله، ایتا و روبیکا برای دریافت سفارش‌ها، هشدار موجودی و گزارش‌های فروش</p>
           </div>
           <div class="acts">
             <span id="rhTelegramSettingsMsg" class="muted"></span>
-            <button type="submit" form="rhTelegramSettingsForm" class="btn primary">ذخیره تنظیمات تلگرام</button>
+            <button type="submit" form="rhTelegramSettingsForm" class="btn primary">ذخیره تنظیمات</button>
           </div>
         </div>
 
-        <form id="rhTelegramSettingsForm" class="stg-layout">
-          <div class="stg-col">
-            <!-- Card 1: Group Token Connection & Forum Topics -->
-            <section class="card stg-card">
-              <div class="stg-card-head" style="justify-content:space-between">
-                <div style="display:flex;align-items:center;gap:12px">
-                  <div class="stg-ic" style="background:rgba(2,132,199,.12);color:#0284c7">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
-                  </div>
-                  <div>
-                    <h3>اتصال گروه تلگرام با توکن اختصاصی</h3>
-                    <p>ربات رسمی رصدخانه را به گروه خود اضافه کنید و توکن دریافتی را اینجا وارد نمایید</p>
-                  </div>
-                </div>
-                <label class="rh-switch" title="فعال / غیرفعال‌سازی کلی بازوی تلگرام">
-                  <input type="checkbox" id="setTgEnabled"><span></span>
-                </label>
+        <form id="rhTelegramSettingsForm" class="stg-bento">
+          <!-- Full-Width Card: 4-Channel Connection Hub -->
+          <section class="card stg-card stg-bento-full">
+
+              <!-- Platform Switcher Tabs with Live Status Dots & Official Offline Brand Logos -->
+              <div class="msg-tabs" role="tablist" aria-label="انتخاب پیام‌رسان">
+                <button type="button" class="msg-tab is-active" data-msg-tab="telegram" role="tab" aria-selected="true">
+                  <span class="msg-dot" id="msgPillDotTg"></span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#fff"/><path fill="#26A5E4" d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+                  <span>تلگرام</span>
+                  <small>توکن گروه</small>
+                </button>
+                <button type="button" class="msg-tab" data-msg-tab="bale" role="tab" aria-selected="false">
+                  <span class="msg-dot" id="msgPillDotBale"></span>
+                  <svg width="20" height="20" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M27.6 38.4905C34.88 35.5016 40 28.3441 40 19.997C40 19.937 40 19.877 40 19.8171C40 19.6971 40 19.5871 40 19.4672C39.96 18.0877 39.79 16.7182 39.47 15.3686C38.11 9.49069 33.97 4.39247 28.47 1.85336C26.24 0.823722 23.91 0.143957 21.44 0.0539883C21.31 0.0539883 21.17 0.0439875 21.04 0.033991C20.84 0.0239946 20.64 0.014009 20.44 0.014009C19.72 -0.00598396 19 -0.00599189 18.28 0.0839766C16.35 0.243921 14.5 0.683771 12.77 1.35354C12.7 1.38353 12.62 1.40352 12.55 1.43351C12 1.63344 11.47 1.89335 10.94 2.15326C10.08 2.58311 9.25 3.04294 8.48 3.60275C8.26 3.76269 8.31 3.77269 8.07 3.60275C7.11 2.883 6.14 2.17325 5.16 1.49349C4.51 1.04364 3.86 0.593792 3.14 0.233918C2.24 -0.205928 1.21 -0.015989 0.55 0.723752C0.16 1.1636 0 1.67343 0 2.26322C0 5.38213 0 8.50104 0 11.6199C0 14.379 0 17.138 0 19.897C0 19.927 0 19.957 0 19.997C0 20.027 0 20.057 0 20.087C0 20.2069 0 20.3169 0 20.4368C0 20.4668 0 20.4868 0 20.5168C0.03 21.9063 0.2 23.2759 0.52 24.6254C2.23 31.8229 7.72 37.4809 14.88 39.3802C16.27 39.7501 17.68 39.99 19.12 40C20.24 40 21.35 40 22.46 39.8601C23.33 39.7501 24.19 39.5901 25.03 39.3702C25.82 39.1703 26.58 38.9104 27.33 38.6105C27.4 38.5805 27.48 38.5505 27.55 38.5205C27.57 38.5205 27.58 38.5105 27.6 38.5005V38.4905Z" fill="#00B894"/><path d="M32.5483 14.342C32.5483 15.012 32.1383 15.942 31.3583 16.722C29.7483 18.322 28.1483 19.922 26.5483 21.522C24.3083 23.762 22.0583 25.992 19.8183 28.232C19.0183 29.032 18.0583 29.422 16.9283 29.372C15.9283 29.332 15.0383 28.962 14.3283 28.252C12.2483 26.182 10.1783 24.102 8.12832 22.002C6.20832 20.032 6.82832 16.812 9.30832 15.702C10.7683 15.052 12.4883 15.362 13.6283 16.492C14.7083 17.562 15.7883 18.642 16.8583 19.722C16.9083 19.772 16.9583 19.822 17.0083 19.872C17.0683 19.932 17.1183 19.952 17.1883 19.872C17.2483 19.812 17.3083 19.762 17.3583 19.702C20.1983 16.862 23.0283 14.022 25.8683 11.182C26.6183 10.432 27.5083 10.032 28.5583 10.002C30.7783 9.93201 32.5583 11.692 32.5483 14.332V14.342Z" fill="#fff"/></svg>
+                  <span>بله (Bale)</span>
+                  <small>توکن گروه · بدون فیلتر</small>
+                </button>
+                <button type="button" class="msg-tab" data-msg-tab="eitaa" role="tab" aria-selected="false">
+                  <span class="msg-dot" id="msgPillDotEitaa"></span>
+                  <svg width="20" height="20" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="9" fill="#fff"/><path d="M9.71945 39.9069C8.31945 39.6968 6.96945 39.2268 5.74944 38.5266C2.98944 36.9764 0.929445 34.2059 0.269445 31.1454C0.00944513 29.9552 -0.0205549 28.4449 0.00944512 19.1333C0.0394451 9.12159 0.00944513 9.63168 0.509445 7.9814C0.749445 7.16126 1.41945 5.75101 1.90945 5.04089C3.70944 2.42044 6.34945 0.740155 9.62945 0.130051C10.2794 0.0100302 11.2294 0 19.9494 0C30.5994 0 30.2494 -0.01 31.9894 0.520118C35.4094 1.6003 38.1294 4.18075 39.3394 7.49131C39.8994 9.05158 39.9294 9.30162 39.9694 13.4123L39.9994 17.133L39.3294 17.583C38.3794 18.2132 37.1294 19.3533 35.3794 21.1637C33.3694 23.254 31.3294 25.1943 30.2994 26.0045C28.0694 27.7548 26.0294 28.755 23.9494 29.115C22.8694 29.2951 21.0794 29.225 20.0294 28.955C19.0894 28.715 19.1494 28.6749 18.7894 29.7251C18.4994 30.5553 18.3194 31.4254 18.2494 32.3056L18.1994 32.9857L17.9494 32.9357C15.8794 32.5356 13.8294 30.7953 13.0394 28.765C12.7694 28.1149 12.6194 27.4347 12.5994 26.7346L12.5694 26.1645L12.0394 25.6944C10.9394 24.7143 10.2294 23.5041 9.99945 22.2638C9.63945 20.2735 10.5794 18.0231 12.6194 16.0028C14.7694 13.8624 17.9494 12.1821 21.0594 11.532C22.1794 11.302 24.1594 11.242 25.1494 11.412C27.0894 11.742 28.6694 12.7022 29.6594 14.1425C29.9694 14.5925 29.9894 14.6625 29.9594 15.0626C29.9594 15.3627 29.8394 15.6527 29.6494 15.8828C28.8594 16.9629 26.4994 18.1331 23.9694 18.6832C19.4994 19.6534 16.6494 18.4432 17.0994 15.7527C17.1394 15.4827 17.1694 15.2426 17.1494 15.2326C17.0994 15.1826 16.6494 15.4027 16.1694 15.7327C15.3494 16.2928 14.6294 17.373 14.3794 18.4132C14.3194 18.6732 14.2894 19.0933 14.3194 19.4934C14.3494 20.0435 14.4094 20.2535 14.6494 20.7236C14.8094 21.0336 15.1194 21.4737 15.3494 21.7038L15.7594 22.1238L15.5994 22.3239C15.1194 22.944 14.7294 23.6241 14.4494 24.3542C14.1294 25.3344 14.0694 26.3746 14.2694 27.3747C14.4494 28.1449 14.9894 29.195 15.5294 29.8251C15.9394 30.2952 16.8894 31.0954 17.0394 31.0954C17.0794 31.0954 17.1094 31.0153 17.1094 30.9153C17.1094 30.5353 17.4194 29.2951 17.6694 28.705C18.3894 26.9447 19.9694 25.4344 22.4694 24.1342C22.8894 23.9141 24.0894 23.354 25.1494 22.874C27.4694 21.8238 28.7294 21.1837 29.4294 20.7036C31.4294 19.3133 32.6694 17.263 33.0794 14.6625C33.2294 13.7124 33.2294 11.9421 33.0794 10.9819C32.4494 6.92122 29.3394 4.15074 24.8694 3.70066C19.8894 3.19058 13.5394 6.95122 9.62945 12.7422C7.72944 15.5627 6.43945 18.6832 5.89945 21.8138C5.68945 23.024 5.60945 25.2844 5.73945 26.3946C6.06945 29.235 7.13945 31.5254 8.97945 33.3257C9.89945 34.2359 10.9794 34.976 12.1694 35.5161C16.1994 37.3964 20.6694 37.4364 24.5994 35.6361C26.2994 34.856 27.9594 33.6458 29.7494 31.8855C31.4894 30.1752 32.6594 28.755 35.8694 24.4542C37.6394 22.0838 39.0494 20.5035 39.7394 20.1135L39.9994 19.9735L39.9694 25.1243C39.9394 30.1152 39.9294 30.3052 39.7594 31.0554C38.7394 35.5161 35.4294 38.7867 30.9094 39.7969L30.1094 39.9769L20.2694 39.9969C12.1994 40.0069 10.2994 39.9969 9.71945 39.9069Z" fill="#E37600"/></svg>
+                  <span>ایتا (ایتایار)</span>
+                  <small>داخلی</small>
+                </button>
+                <button type="button" class="msg-tab" data-msg-tab="rubika" role="tab" aria-selected="false">
+                  <span class="msg-dot" id="msgPillDotRubika"></span>
+                  <svg width="20" height="20" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M38.0001 20V28.03C38.0001 28.73 37.8101 29.41 37.4701 30C34.6801 28.4 31.9001 26.81 29.1101 25.22C32.0701 23.48 35.0401 21.74 38.0001 20Z" fill="#E64B50"/><path d="M38.0001 20C35.0401 21.74 32.0701 23.48 29.1101 25.22V14.79C32.0701 16.53 35.0401 18.27 38.0001 20.01V20Z" fill="#4C3682"/><path d="M38.0001 11.97V20C35.0401 18.26 32.0701 16.52 29.1101 14.78C31.9001 13.19 34.6801 11.59 37.4701 10C37.8101 10.59 38.0001 11.27 38.0001 11.97Z" fill="#784387"/><path d="M37.47 10C34.68 11.6 31.9 13.19 29.11 14.78C29.07 11.37 29.04 7.95001 29 4.54001L36.01 8.55001C36.62 8.90001 37.12 9.40001 37.46 9.99001L37.47 10Z" fill="#59D5BC"/><path d="M29 4.55C26 6.23 23 7.89999 20 9.57999V0.00999451C20.69 0.00999451 21.37 0.189997 21.99 0.539997L29 4.55Z" fill="#7DB326"/><path d="M20 0V9.57C17 7.9 14 6.22 11 4.54L18.01 0.529999C18.62 0.179999 19.31 0 20 0Z" fill="#B8CD02"/><path d="M11 4.55C10.96 7.96 10.93 11.38 10.89 14.79C8.10003 13.2 5.32003 11.6 2.53003 10.01C2.87003 9.42 3.37003 8.92 3.98003 8.57L10.99 4.56001L11 4.55Z" fill="#EE7415"/><path d="M10.89 14.79C7.93 16.53 4.96 18.27 2 20.01V11.98C2 11.28 2.19 10.6 2.53 10.01C5.32 11.61 8.1 13.2 10.89 14.79Z" fill="#E64B50"/><path d="M10.89 25.22C8.1 26.81 5.32 28.41 2.53 30C2.19 29.41 2 28.73 2 28.03V20C4.96 21.74 7.93 23.48 10.89 25.22Z" fill="#4C3683"/><path d="M11 35.46L3.99004 31.45C3.38004 31.1 2.88004 30.6 2.54004 30.01C5.33004 28.41 8.11004 26.82 10.9 25.23L11.01 35.47L11 35.46Z" fill="#1068A0"/><path d="M20 30.43V40C19.33 40 18.65 39.83 18.04 39.49L11.01 35.48C14.01 33.81 17.01 32.13 20.01 30.45L20 30.43Z" fill="#7DB326"/><path d="M29 35.46L21.99 39.47C21.36 39.83 20.68 40 20 40V30.43C23 32.1 26 33.78 29 35.46Z" fill="#B8CD02"/><path d="M37.47 30C37.13 30.59 36.63 31.09 36.02 31.44L29.01 35.45C29.05 32.04 29.08 28.62 29.12 25.21C31.91 26.8 34.69 28.4 37.48 29.99L37.47 30Z" fill="#EE7415"/><path d="M29.1099 14.79C26.0699 16.53 23.0399 18.27 19.9999 20.01C16.9599 18.27 13.9299 16.53 10.8899 14.8L15.4399 12.19L19.9899 9.57999L24.5399 12.19L29.0899 14.8L29.1099 14.79Z" fill="#FEFEFE"/><path d="M29.11 14.79V25.22L24.56 27.83L20.01 30.44V20.01C23.05 18.27 26.08 16.53 29.12 14.8L29.11 14.79Z" fill="#F0F0F0"/><path d="M19.9999 20V30.43L15.4499 27.82L10.8999 25.21V14.78C13.9399 16.52 16.9699 18.26 20.0099 19.99L19.9999 20Z" fill="#E3E2E3"/><path d="M10.89 14.79V25.22C7.93 23.48 4.96 21.74 2 20C4.96 18.26 7.93 16.52 10.89 14.79Z" fill="#794386"/><path d="M29.11 14.79L24.56 12.18L20.01 9.57001C23.01 7.90001 26.01 6.22001 29.01 4.54001C29.05 7.95001 29.08 11.37 29.12 14.78L29.11 14.79Z" fill="#35AC9D"/><path d="M10.9999 35.46L10.8899 25.22L15.4399 27.83L19.9899 30.44C16.9899 32.12 13.9899 33.79 10.9899 35.47L10.9999 35.46Z" fill="#49BCC9"/><path d="M19.9999 9.57L15.4499 12.18L10.8999 14.79C10.9399 11.38 10.9699 7.96 11.0099 4.55C14.0099 6.23 17.0099 7.9 20.0099 9.58L19.9999 9.57Z" fill="#F5A825"/><path d="M29.11 25.22C29.07 28.63 29.04 32.05 29 35.46C26 33.78 23 32.11 20 30.43L24.55 27.82L29.1 25.21L29.11 25.22Z" fill="#F5A825"/></svg>
+                  <span>روبیکا</span>
+                  <small>داخلی</small>
+                </button>
               </div>
 
               <div class="stg-body">
-                <div class="stg-block">
-                  <div id="tgConnStatusBanner" class="trk-url-banner" style="margin-top:0;margin-bottom:12px">
-                    <div>
-                      <span class="trk-dot" id="tgConnDot" style="background:var(--ink-3);box-shadow:none"></span>
-                      <b id="tgConnStatusTxt" style="font-size:12.5px">گروهی متصل نشده است</b>
+                <!-- Panel 1: Telegram (Central Worker) -->
+                <div class="msg-panel" data-msg-panel="telegram">
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>اتصال گروه تلگرام</b>
+                      <span class="rh-tip" tabindex="0" data-tip="ربات رصدخانه را در گروه ادمین کنید، دستور /token را بفرستید و کد SBT1 را اینجا وارد کنید.">؟</span>
                     </div>
-                    <span class="muted num" id="tgConnTimeTxt" style="font-size:11.5px"></span>
+                    <label class="rh-switch"><input type="checkbox" id="setTgEnabled"><span></span></label>
                   </div>
 
-                  <label class="stg-lbl" for="setTgGroupToken">توکن اختصاصی گروه (دریافتی از ربات در گروه)</label>
-                  <div class="stg-inline-bar">
-                    <input type="text" id="setTgGroupToken" class="rh-ctl-input num" dir="ltr" style="flex:1;min-width:220px;text-align:left;font-family:monospace" placeholder="SBT1.eyJjIjotMTAwMTIzNDU2Nzg5MC..." autocomplete="off">
-                    <button type="button" class="btn primary" id="tgSyncTestBtn">سینک و ارسال پیام تست</button>
-                  </div>
-                  <span class="stg-hint">در گروه تلگرام خود دستور <code dir="ltr">/token</code> را ارسال کنید تا ربات توکن اختصاصی گروه را تحویل دهد.</span>
-
-                  <div style="margin-top:10px">
-                    <button type="button" class="link-btn" id="toggleTgHubAdvBtn" style="font-size:11.5px">تنظیمات پیشرفته سرور ربات و تاپیک‌های سوپرگروه ▾</button>
-                    <div id="tgHubAdvBox" hidden style="margin-top:10px;padding:12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border-soft);display:flex;flex-direction:column;gap:10px">
+                  <div class="stg-block">
+                    <div id="tgConnStatusBanner" class="trk-url-banner" style="margin-top:0;margin-bottom:10px">
                       <div>
-                        <label class="stg-lbl" for="setTgHubUrl">آدرس وب‌سرویس ربات مرکزی (اختیاری — ویژه توسعه‌دهنده)</label>
-                        <input type="url" id="setTgHubUrl" class="rh-ctl-input" dir="ltr" style="text-align:left" placeholder="<?php echo esc_attr( RASADKHANEH_TG_HUB_URL ); ?>">
-                        <span class="stg-hint">در صورت خالی بودن از آدرس پیش‌فرض ربات مرکزی افزونه استفاده می‌شود.</span>
+                        <span class="trk-dot" id="tgConnDot" style="background:var(--ink-3);box-shadow:none"></span>
+                        <b id="tgConnStatusTxt" style="font-size:12px">گروهی متصل نشده است</b>
                       </div>
-                      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(150px, 1fr));gap:10px">
+                      <span class="muted num" id="tgConnTimeTxt" style="font-size:11px"></span>
+                    </div>
+
+                    <div class="stg-inline-bar">
+                      <input type="text" id="setTgGroupToken" class="rh-ctl-input num" dir="ltr" style="flex:1;min-width:220px;text-align:left;font-family:monospace" placeholder="SBT1.... (دریافتی با دستور /token در گروه)" autocomplete="off">
+                      <button type="button" class="btn primary" id="tgSyncTestBtn">سینک و تست</button>
+                    </div>
+
+                    <div style="margin-top:8px">
+                      <button type="button" class="link-btn" id="toggleTgHubAdvBtn" style="font-size:11.5px">تنظیمات پیشرفته Worker و تاپیک‌ها ▾</button>
+                      <div id="tgHubAdvBox" hidden style="margin-top:8px;padding:12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border-soft);display:flex;flex-direction:column;gap:10px">
                         <div>
-                          <label class="stg-lbl" for="setTgTopicOrders">شناسه تاپیک سفارش‌ها</label>
-                          <input type="number" id="setTgTopicOrders" class="rh-ctl-input num" dir="ltr" min="0" placeholder="مثلاً 2 (اختیاری)">
+                          <label class="stg-lbl-tip" for="setTgHubUrl">
+                            <span>آدرس Worker مرکزی</span>
+                            <span class="rh-tip" tabindex="0" data-tip="فقط در صورت استفاده از Worker اختصاصی خودتان پر کنید؛ خالی = سرور پیش‌فرض رصدخانه.">؟</span>
+                          </label>
+                          <input type="url" id="setTgHubUrl" class="rh-ctl-input" dir="ltr" style="text-align:left" placeholder="<?php echo esc_attr( RASADKHANEH_TG_HUB_URL ); ?>">
                         </div>
-                        <div>
-                          <label class="stg-lbl" for="setTgTopicStock">شناسه تاپیک انبار</label>
-                          <input type="number" id="setTgTopicStock" class="rh-ctl-input num" dir="ltr" min="0" placeholder="مثلاً 5 (اختیاری)">
-                        </div>
-                        <div>
-                          <label class="stg-lbl" for="setTgTopicReports">شناسه تاپیک گزارش‌ها</label>
-                          <input type="number" id="setTgTopicReports" class="rh-ctl-input num" dir="ltr" min="0" placeholder="مثلاً 8 (اختیاری)">
+                        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+                          <div>
+                            <label class="stg-lbl" for="setTgTopicOrders">تاپیک سفارش‌ها</label>
+                            <input type="number" id="setTgTopicOrders" class="rh-ctl-input num" dir="ltr" min="0" placeholder="مثلاً 2">
+                          </div>
+                          <div>
+                            <label class="stg-lbl" for="setTgTopicStock">تاپیک انبار</label>
+                            <input type="number" id="setTgTopicStock" class="rh-ctl-input num" dir="ltr" min="0" placeholder="مثلاً 5">
+                          </div>
+                          <div>
+                            <label class="stg-lbl" for="setTgTopicReports">تاپیک گزارش‌ها</label>
+                            <input type="number" id="setTgTopicReports" class="rh-ctl-input num" dir="ltr" min="0" placeholder="مثلاً 8">
+                          </div>
                         </div>
                       </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Panel 2: Bale (Central Worker) -->
+                <div class="msg-panel" data-msg-panel="bale" hidden>
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>اتصال گروه بله (Bale)</b>
+                      <span class="rh-tip" tabindex="0" data-tip="ربات رصدخانه در بله را به گروه اضافه و ادمین کنید، سپس دستور /token را بزنید تا توکن SBB1 دریافت شود.">؟</span>
+                    </div>
+                    <label class="rh-switch"><input type="checkbox" id="setBaleEnabled"><span></span></label>
+                  </div>
+
+                  <div class="stg-block">
+                    <div id="baleConnStatusBanner" class="trk-url-banner" style="margin-top:0;margin-bottom:10px">
+                      <div>
+                        <span class="trk-dot" id="baleConnDot" style="background:var(--ink-3);box-shadow:none"></span>
+                        <b id="baleConnStatusTxt" style="font-size:12px">گروه بله متصل نشده است</b>
+                      </div>
+                      <span class="muted num" id="baleConnTimeTxt" style="font-size:11px"></span>
+                    </div>
+
+                    <div class="stg-inline-bar">
+                      <input type="text" id="setBaleGroupToken" class="rh-ctl-input num" dir="ltr" style="flex:1;min-width:220px;text-align:left;font-family:monospace" placeholder="SBB1.... (دریافتی با دستور /token در گروه بله)" autocomplete="off">
+                      <button type="button" class="btn primary" id="baleSyncTestBtn">سینک و تست بله</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Panel 3: Eitaa (Eitaayar API) -->
+                <div class="msg-panel" data-msg-panel="eitaa" hidden>
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>اتصال پیام‌رسان ایتا</b>
+                      <span class="rh-tip" tabindex="0" data-tip="در سایت eitaayar.ir توکن بسازید و ربات ایتایار را در کانال یا گروه مقصد ادمین کنید.">؟</span>
+                    </div>
+                    <label class="rh-switch"><input type="checkbox" id="setEitaaEnabled"><span></span></label>
+                  </div>
+
+                  <div class="stg-block">
+                    <div id="eitaaConnStatusBanner" class="trk-url-banner" style="margin-top:0;margin-bottom:10px">
+                      <div>
+                        <span class="trk-dot" id="eitaaConnDot" style="background:var(--ink-3);box-shadow:none"></span>
+                        <b id="eitaaConnStatusTxt" style="font-size:12px">ایتا پیکربندی نشده است</b>
+                      </div>
+                      <span class="muted num" id="eitaaConnTimeTxt" style="font-size:11px"></span>
+                    </div>
+
+                    <div class="stg-inline-bar">
+                      <input type="text" id="setEitaaToken" class="rh-ctl-input num" dir="ltr" style="flex:1.2;min-width:190px;text-align:left;font-family:monospace" placeholder="توکن ایتایار (bot...)" autocomplete="off">
+                      <input type="text" id="setEitaaChatId" class="rh-ctl-input num" dir="ltr" style="flex:1;min-width:160px;text-align:left" placeholder="آیدی کانال بدون @ یا chat_id">
+                      <button type="button" class="btn primary" id="eitaaTestBtn">تست ایتا</button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Panel 4: Rubika (Bot API v3) -->
+                <div class="msg-panel" data-msg-panel="rubika" hidden>
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>اتصال پیام‌رسان روبیکا</b>
+                      <span class="rh-tip" tabindex="0" data-tip="توکن را از @BotFather روبیکا بگیرید، ربات را در گروه اضافه کنید و برای یافتن chat_id دکمه «دریافت خودکار» را بزنید.">؟</span>
+                    </div>
+                    <label class="rh-switch"><input type="checkbox" id="setRubikaEnabled"><span></span></label>
+                  </div>
+
+                  <div class="stg-block">
+                    <div id="rubikaConnStatusBanner" class="trk-url-banner" style="margin-top:0;margin-bottom:10px">
+                      <div>
+                        <span class="trk-dot" id="rubikaConnDot" style="background:var(--ink-3);box-shadow:none"></span>
+                        <b id="rubikaConnStatusTxt" style="font-size:12px">روبیکا پیکربندی نشده است</b>
+                      </div>
+                      <span class="muted num" id="rubikaConnTimeTxt" style="font-size:11px"></span>
+                    </div>
+
+                    <div class="stg-inline-bar">
+                      <input type="text" id="setRubikaToken" class="rh-ctl-input num" dir="ltr" style="flex:1.2;min-width:190px;text-align:left;font-family:monospace" placeholder="توکن ربات روبیکا" autocomplete="off">
+                      <input type="text" id="setRubikaChatId" class="rh-ctl-input num" dir="ltr" style="flex:1;min-width:150px;text-align:left" placeholder="شناسه چت (b0...)">
+                      <button type="button" class="btn" id="rubikaDetectChatBtn">دریافت خودکار</button>
+                      <button type="button" class="btn primary" id="rubikaTestBtn">تست روبیکا</button>
                     </div>
                   </div>
                 </div>
               </div>
             </section>
 
-            <!-- Card 2: Instant Order Alerts + Inline Keyboard (Items 1 & 2) -->
+          <!-- Column 1: Order Notifications & Manual Test -->
+          <div class="stg-bento-col">
             <section class="card stg-card">
-              <div class="stg-card-head">
-                <div class="stg-ic" data-tone="emerald">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg>
+              <div class="stg-card-head" style="justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="stg-ic" data-tone="emerald">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg>
+                  </div>
+                  <h3>ارسال آنی سفارش‌ها</h3>
                 </div>
-                <div>
-                  <h3>۱ و ۲. ارسال آنی سفارش‌ها و دکمه‌های شیشه‌ای تلگرام</h3>
-                  <p>ارسال خودکار جزئیات سفارش به گروه بر اساس وضعیت و تغییر وضعیت مستقیم از داخل تلگرام</p>
-                </div>
+                <label class="rh-switch"><input type="checkbox" id="setTgNotifyOrders" checked><span></span></label>
               </div>
 
               <div class="stg-body">
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>ارسال خودکار سفارش‌ها به گروه تلگرام</b>
-                    <span>به‌محض ورود سفارش به وضعیت‌های انتخاب‌شده در زیر، اطلاعات کامل سفارش در گروه منتشر می‌شود</span>
-                  </div>
-                  <label class="rh-switch"><input type="checkbox" id="setTgNotifyOrders" checked><span></span></label>
-                </div>
-
                 <div class="stg-block">
-                  <span class="stg-lbl">ارسال پیام هنگام ورود سفارش به کدام وضعیت‌ها انجام شود؟</span>
-                  <div class="exp-cols-grid" id="tgOrderStatusesGrid" style="margin-top:8px"></div>
+                  <span class="stg-lbl" style="margin-bottom:8px">ارسال خودکار در وضعیت‌های:</span>
+                  <div class="exp-cols-grid" id="tgOrderStatusesGrid"></div>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>دکمه‌های شیشه‌ای عملیاتی زیر پیام سفارش (Inline Keyboard)</b>
-                    <span>نمایش دکمه‌های «در حال انجام»، «تکمیل و ارسال شد» و «باز کردن در رصدخانه» زیر پیام تلگرام برای مدیریت سریع از موبایل</span>
+                  <div class="stg-info-inline">
+                    <b>دکمه‌های شیشه‌ای تغییر وضعیت</b>
+                    <span class="rh-tip" tabindex="0" data-tip="زیر پیام‌های تلگرام و بله دکمه‌های تغییر فوری وضعیت و لینک سفارش نمایش داده می‌شود.">؟</span>
                   </div>
                   <label class="rh-switch"><input type="checkbox" id="setTgInlineButtons" checked><span></span></label>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>نمایش ریز اقلام و ویژگی متغیرها در پیام</b>
-                    <span>شامل نام کالا، ویژگی‌ها (رنگ، سایز و...) و تعداد هر ردیف</span>
-                  </div>
+                  <div class="stg-info-inline"><b>ارسال ریز اقلام و متغیرها</b></div>
                   <label class="rh-switch"><input type="checkbox" id="setTgOrderShowItems" checked><span></span></label>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>نمایش نشانی کامل و کد پستی گیرنده در پیام</b>
-                    <span>مناسب گروه‌های واحد بسته‌بندی و ارسال مرسولات</span>
-                  </div>
+                  <div class="stg-info-inline"><b>ارسال نشانی کامل و کد پستی</b></div>
                   <label class="rh-switch"><input type="checkbox" id="setTgOrderShowAddress" checked><span></span></label>
                 </div>
               </div>
             </section>
 
-            <!-- Card 3: Low-Stock & Out-of-Stock Radar (Item 3) -->
+            <!-- Compact Manual Dispatch & Test Card -->
             <section class="card stg-card">
               <div class="stg-card-head">
-                <div class="stg-ic" data-tone="amber">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <div class="stg-ic" data-tone="rose">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
                 </div>
-                <div>
-                  <h3>۳. رادار هوشمند کمبود و اتمام موجودی انبار</h3>
-                  <p>پایش خودکار موجودی محصولات ساده و تک‌تک متغیرها پس از هر سفارش</p>
+                <h3>تست و ارسال دستی فوری</h3>
+              </div>
+              <div class="stg-body">
+                <div class="stg-block" style="display:flex;flex-direction:column;gap:10px">
+                  <div class="stg-inline-bar">
+                    <select id="tgManualChannel" class="rh-ctl-input" style="flex:1;min-width:150px">
+                      <option value="all">همه پیام‌رسان‌های فعال</option>
+                      <option value="telegram">فقط تلگرام</option>
+                      <option value="bale">فقط بله</option>
+                      <option value="eitaa">فقط ایتا</option>
+                      <option value="rubika">فقط روبیکا</option>
+                    </select>
+                    <button type="button" class="btn primary" id="tgSendSampleOrderBtn">ارسال آخرین سفارش</button>
+                  </div>
+                  <div class="stg-inline-bar">
+                    <select id="tgManualReportPeriod" class="rh-ctl-input" style="flex:1;min-width:150px">
+                      <option value="daily">گزارش امروز (روزانه)</option>
+                      <option value="weekly">گزارش ۷ روز اخیر</option>
+                      <option value="monthly">گزارش ۳۰ روز اخیر</option>
+                    </select>
+                    <button type="button" class="btn" id="tgSendReportNowBtn">ارسال فوری گزارش ↗</button>
+                  </div>
                 </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Column 2: Stock Radar & Scheduled Reports -->
+          <div class="stg-bento-col">
+            <section class="card stg-card">
+              <div class="stg-card-head" style="justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="stg-ic" data-tone="amber">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  </div>
+                  <h3>رادار موجودی انبار</h3>
+                </div>
+                <label class="rh-switch"><input type="checkbox" id="setTgStockAlerts" checked><span></span></label>
               </div>
 
               <div class="stg-body">
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>فعال‌سازی رادار هشدار موجودی در تلگرام</b>
-                    <span>بررسی لحظه‌ای موجودی محصولات و متغیرها در زمان ثبت سفارش و تغییرات انبار</span>
+                  <div class="stg-info-inline">
+                    <b>آستانه کمبود موجودی</b>
+                    <span class="rh-tip" tabindex="0" data-tip="وقتی موجودی محصول ساده یا متغیر به کمتر از این تعداد برسد، هشدار کمبود ارسال می‌شود.">؟</span>
                   </div>
-                  <label class="rh-switch"><input type="checkbox" id="setTgStockAlerts" checked><span></span></label>
-                </div>
-
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>آستانه هشدار کمبود موجودی (تعداد)</b>
-                    <span>اگر موجودی محصول یا متغیر به کمتر از این عدد برسد هشدار «رو به اتمام» ارسال می‌شود (مثلاً ۵ عدد)</span>
-                  </div>
-                  <div class="stg-ctl" style="min-width:120px">
+                  <div class="stg-ctl" style="min-width:95px">
                     <input type="number" id="setTgLowStockThreshold" class="rh-ctl-input num" min="1" max="999" value="5" style="text-align:center;font-weight:700">
                   </div>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>ارسال پیام «⚠️ هشدار کمبود موجودی» (زیر حد آستانه)</b>
-                    <span>اعلان زودهنگام پیش از تمام شدن کامل کالا یا سایز/رنگ پرفروش</span>
-                  </div>
+                  <div class="stg-info-inline"><b>هشدار کمبود موجودی</b></div>
                   <label class="rh-switch"><input type="checkbox" id="setTgAlertLowStock" checked><span></span></label>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>ارسال پیام «🚨 هشدار اتمام موجودی» (رسیدن به صفر)</b>
-                    <span>اعلان فوری ناموجود شدن محصول یا متغیر همراه با لینک ویرایش مستقیم موجودی</span>
-                  </div>
+                  <div class="stg-info-inline"><b>هشدار اتمام موجودی (صفر)</b></div>
                   <label class="rh-switch"><input type="checkbox" id="setTgAlertOutOfStock" checked><span></span></label>
                 </div>
               </div>
             </section>
 
-            <!-- Card 4: Scheduled Daily / Weekly / Monthly Reports (Item 4) -->
-            <section class="card stg-card">
+            <section class="card stg-card" style="flex:1">
               <div class="stg-card-head">
                 <div class="stg-ic" data-tone="indigo">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>
                 </div>
-                <div>
-                  <h3>۴. گزارش‌های خودکار فروش در تلگرام (روزانه / هفتگی / ماهانه)</h3>
-                  <p>می‌توانید هر یک از بازه‌ها را به‌تنهایی، دوتایی یا هر سه را هم‌زمان فعال کنید</p>
-                </div>
+                <h3>گزارش‌های دوره‌ای فروش</h3>
               </div>
 
               <div class="stg-body">
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>📊 گزارش روزانه فروش</b>
-                    <span>ارسال خلاصه عملکرد هر روز در ساعت مشخص‌شده</span>
-                  </div>
+                  <div class="stg-info-inline"><b>گزارش روزانه</b></div>
                   <label class="rh-switch"><input type="checkbox" id="setTgRepDaily"><span></span></label>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>📈 گزارش هفتگی فروش (جمعه‌ها)</b>
-                    <span>ارسال جمع‌بندی ۷ روز گذشته در پایان هر هفته شمسی</span>
-                  </div>
+                  <div class="stg-info-inline"><b>گزارش هفتگی (جمعه‌ها)</b></div>
                   <label class="rh-switch"><input type="checkbox" id="setTgRepWeekly"><span></span></label>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>🗓 گزارش ماهانه فروش (پایان هر ماه شمسی)</b>
-                    <span>ارسال کارنامه کامل فروش، میانگین سبد و پرفروش‌ترین کالاهای ماه</span>
-                  </div>
+                  <div class="stg-info-inline"><b>گزارش ماهانه (پایان ماه شمسی)</b></div>
                   <label class="rh-switch"><input type="checkbox" id="setTgRepMonthly"><span></span></label>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
-                    <b>ساعت ارسال خودکار گزارش‌ها</b>
-                    <span>بر اساس ساعت محلی تنظیم‌شده در وردپرس (تهران)</span>
-                  </div>
-                  <div class="stg-ctl" style="min-width:150px">
+                  <div class="stg-info-inline"><b>ساعت ارسال گزارش</b></div>
+                  <div class="stg-ctl" style="min-width:130px">
                     <select id="setTgRepHour" class="rh-ctl-input num">
                       <?php for ( $h = 0; $h <= 23; $h++ ) : ?>
                         <option value="<?php echo (int) $h; ?>" <?php echo 22 === $h ? 'selected' : ''; ?>>ساعت <?php echo esc_html( sprintf( '%02d:00', $h ) ); ?></option>
@@ -1001,85 +1229,30 @@ if ( '' === $currency_sym ) {
                   </div>
                 </div>
               </div>
-
-              <div class="stg-foot">
-                <span class="muted">تمام بخش‌های ربات تلگرام با یک کلیک ذخیره می‌شوند.</span>
-                <button type="submit" class="btn primary">ذخیره تنظیمات تلگرام</button>
-              </div>
             </section>
           </div>
 
-          <!-- Side Column: Quick Guide, Instant Senders & Group Commands -->
-          <aside class="stg-side">
-            <section class="card stg-card">
-              <div class="stg-card-head">
-                <div>
-                  <h3>ارسال دستی و تست فوری</h3>
-                  <p>تست فرمت پیام سفارش یا ارسال فوری گزارش به گروه</p>
-                </div>
-              </div>
-              <div class="stg-body">
-                <div class="stg-block" style="display:flex;flex-direction:column;gap:8px">
-                  <span class="stg-lbl" style="margin:0">تست فرمت پیام سفارش جدید:</span>
-                  <button type="button" class="btn primary" id="tgSendSampleOrderBtn" style="width:100%;justify-content:center">
-                    ارسال آخرین سفارش به تلگرام ✈️
-                  </button>
-                </div>
-                <div class="stg-block" style="display:flex;flex-direction:column;gap:8px">
-                  <span class="stg-lbl" style="margin:0">ارسال کارنامه فروش:</span>
-                  <select id="tgManualReportPeriod" class="rh-ctl-input">
-                    <option value="daily">گزارش امروز (روزانه)</option>
-                    <option value="weekly">گزارش ۷ روز اخیر (هفتگی)</option>
-                    <option value="monthly">گزارش ۳۰ روز اخیر (ماهانه)</option>
-                  </select>
-                  <button type="button" class="btn" id="tgSendReportNowBtn" style="width:100%;justify-content:center">
-                    ارسال فوری گزارش به تلگرام ↗
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            <section class="card stg-card">
-              <div class="stg-card-head">
-                <div>
-                  <h3>دستورات تعاملی ربات در گروه</h3>
-                  <p>اعضای گروه می‌توانند مستقیماً این دستورات را بفرستند</p>
-                </div>
-              </div>
-              <div class="stg-body stg-shortcuts">
-                <div><span>آمار و فروش امروز</span><kbd dir="ltr">/today</kbd></div>
-                <div><span>سفارش‌های منتظر اقدام</span><kbd dir="ltr">/pending</kbd></div>
-                <div><span>کالاهای کم‌موجود / ناموجود</span><kbd dir="ltr">/lowstock</kbd></div>
-                <div><span>مشاهده سفارش با کد</span><kbd dir="ltr">/order 123</kbd></div>
-                <div><span>راهنمای دستورات ربات</span><kbd dir="ltr">/help</kbd></div>
-              </div>
-            </section>
-
-            <section class="card stg-card">
-              <div class="stg-card-head">
-                <div>
-                  <h3>راهنمای اتصال در ۳ گام</h3>
-                  <p>بدون نیاز به ساخت ربات برای هر سایت</p>
-                </div>
-              </div>
-              <div class="stg-body">
-                <div class="stg-block muted" style="display:flex;flex-direction:column;gap:8px;line-height:1.7">
-                  <div><b style="color:var(--ink)">۱.</b> ربات رسمی رصدخانه را به گروه تلگرام تیم خود اضافه کنید و دسترسی ادمین بدهید.</div>
-                  <div><b style="color:var(--ink)">۲.</b> داخل گروه دستور <code dir="ltr" style="color:var(--accent-ink);font-weight:700">/token</code> را بفرستید تا ربات توکن اختصاصی گروه را بسازد.</div>
-                  <div><b style="color:var(--ink)">۳.</b> توکن را در کادر بالا قرار داده و دکمه <b>«سینک و ارسال پیام تست»</b> را بزنید.</div>
-                </div>
-              </div>
-            </section>
-          </aside>
+          <!-- Unified Compact Footer: Interactive Group Commands + Save CTA -->
+          <div class="stg-bento-bar card">
+            <div class="stg-meta-pills">
+              <span class="stg-pill">دستورات گروه (تلگرام/بله):</span>
+              <span class="stg-pill"><kbd dir="ltr">/today</kbd></span>
+              <span class="stg-pill"><kbd dir="ltr">/pending</kbd></span>
+              <span class="stg-pill"><kbd dir="ltr">/lowstock</kbd></span>
+              <span class="stg-pill"><kbd dir="ltr">/order 123</kbd></span>
+              <span class="stg-pill"><kbd dir="ltr">/token</kbd></span>
+            </div>
+            <button type="submit" class="btn primary">ذخیره تنظیمات پیام‌رسان‌ها</button>
+          </div>
         </form>
       </section>
 
-      <!-- ==================== SETTINGS SECTION ==================== -->
+      <!-- ==================== SETTINGS SECTION (CLEAN BENTO REDESIGN) ==================== -->
       <section id="section-settings" class="app-section">
         <div class="pagehead">
           <div>
             <h1>تنظیمات</h1>
-            <p>پیکربندی میز کار رصدخانه، اعلان‌ها، برچسب پستی و الگوهای یادداشت</p>
+            <p>پیکربندی عمومی میز کار، پایش زنده، چاپ برچسب و یادداشت‌های سریع</p>
           </div>
           <div class="acts">
             <span id="rhSettingsMsg" class="muted"></span>
@@ -1087,10 +1260,9 @@ if ( '' === $currency_sym ) {
           </div>
         </div>
 
-        <form id="rhSettingsForm" class="stg-layout">
-          <!-- Main Settings Column -->
-          <div class="stg-col">
-            <!-- Group 1: Workspace & Table Behavior -->
+        <form id="rhSettingsForm" class="stg-bento">
+          <!-- Column 1: Workspace & Sender Info -->
+          <div class="stg-bento-col">
             <section class="card stg-card">
               <div class="stg-card-head">
                 <div class="stg-ic" data-tone="rose">
@@ -1098,17 +1270,15 @@ if ( '' === $currency_sym ) {
                 </div>
                 <div>
                   <h3>میز کار و جدول سفارش‌ها</h3>
-                  <p>نحوه نمایش لیست سفارش‌ها، رفتار کلیک و یکپارچگی با منوی پیشخوان</p>
                 </div>
               </div>
 
               <div class="stg-body">
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>تعداد پیش‌فرض سفارش در هر صفحه</b>
-                    <span>مشخص می‌کند در هر صفحه از جدول خلاصه سفارش‌ها چند ردیف بارگذاری شود</span>
-                  </div>
-                  <div class="stg-ctl">
+                <div class="stg-grid-2">
+                  <div class="stg-field">
+                    <label class="stg-lbl-tip" for="setPerPage">
+                      <span>تعداد سفارش در هر صفحه</span>
+                    </label>
                     <select id="setPerPage" class="rh-ctl-input">
                       <option value="8">۸ سفارش</option>
                       <option value="12">۱۲ سفارش</option>
@@ -1116,172 +1286,128 @@ if ( '' === $currency_sym ) {
                       <option value="50">۵۰ سفارش</option>
                     </select>
                   </div>
-                </div>
-
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>رفتار کلیک روی ردیف سفارش</b>
-                    <span>انتخاب کنید با کلیک روی هر سفارش ابتدا کشوی خلاصه سریع باز شود یا صفحه کامل سفارش</span>
-                  </div>
-                  <div class="stg-ctl">
+                  <div class="stg-field">
+                    <label class="stg-lbl-tip" for="setOrderClickMode">
+                      <span>رفتار کلیک روی هر سفارش</span>
+                    </label>
                     <select id="setOrderClickMode" class="rh-ctl-input">
-                      <option value="drawer">باز شدن منوی کناری (خلاصه سریع)</option>
-                      <option value="page">باز شدن صفحه اختصاصی سفارش</option>
+                      <option value="drawer">منوی کناری (خلاصه سریع)</option>
+                      <option value="page">صفحه اختصاصی سفارش</option>
                     </select>
                   </div>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
+                  <div class="stg-info-inline">
                     <b>تراکم فشرده جدول به‌صورت پیش‌فرض</b>
-                    <span>فاصله عمودی ردیف‌ها را کمتر می‌کند تا سفارش‌های بیشتری بدون اسکرول در صفحه جا شوند</span>
                   </div>
                   <label class="rh-switch"><input type="checkbox" id="setCompact"><span></span></label>
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info">
+                  <div class="stg-info-inline">
                     <b>جایگزینی خودکار صفحه سفارشات ووکامرس</b>
-                    <span>هدایت خودکار لینک‌های سفارشات پیش‌فرض ووکامرس به محیط مدرن رصدخانه</span>
+                    <span class="rh-tip" tabindex="0" data-tip="لینک‌های صفحه سفارش‌های پیش‌فرض ووکامرس را به‌صورت خودکار به محیط رصدخانه هدایت می‌کند.">؟</span>
                   </div>
                   <label class="rh-switch"><input type="checkbox" id="setReplaceWcMenu" checked><span></span></label>
                 </div>
               </div>
             </section>
 
-            <!-- Group 2: Live Sync & Notifications -->
-            <section class="card stg-card">
-              <div class="stg-card-head">
-                <div class="stg-ic" data-tone="amber">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
-                </div>
-                <div>
-                  <h3>پایش زنده و اعلان سفارش جدید</h3>
-                  <p>به‌روزرسانی خودکار فهرست سفارش‌ها و هشدار صوتی هنگام ثبت خرید جدید</p>
-                </div>
-              </div>
-
-              <div class="stg-body">
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>به‌روزرسانی خودکار در پس‌زمینه (هر ۶۰ ثانیه)</b>
-                    <span>زمانی که پنل رصدخانه باز است، سفارش‌ها و آمار جدید را بدون نیاز به رفرش صفحه دریافت می‌کند</span>
-                  </div>
-                  <label class="rh-switch"><input type="checkbox" id="setAutoRefresh"><span></span></label>
-                </div>
-
-                <div class="stg-row">
-                  <div class="stg-info">
-                    <b>اعلان صوتی و چشمک عنوان تب مرورگر</b>
-                    <span>پخش زنگ ملایم هنگام ثبت سفارش تازه (در حالت رفرش خودکار)</span>
-                  </div>
-                  <div class="stg-ctl-inline">
-                    <button type="button" class="btn" id="testSoundBtn" style="height:30px;padding:0 11px;font-size:11.5px">تست صدا ♪</button>
-                    <label class="rh-switch"><input type="checkbox" id="setSoundAlert" checked><span></span></label>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- Group 3: Shipping Label & Sender Info -->
             <section class="card stg-card">
               <div class="stg-card-head">
                 <div class="stg-ic" data-tone="emerald">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
                 </div>
                 <div>
-                  <h3>مشخصات فرستنده در چاپ فاکتور و برچسب پستی</h3>
-                  <p>اطلاعات فروشگاه شما که در بخش «فرستنده» روی برچسب مرسوله و فاکتور چاپ می‌شود</p>
+                  <h3>مشخصات فرستنده در چاپ</h3>
                 </div>
               </div>
 
               <div class="stg-body">
                 <div class="stg-grid-2">
                   <div class="stg-field">
-                    <label class="stg-lbl" for="setSenderPhone">شماره تماس فرستنده (فروشگاه)</label>
+                    <label class="stg-lbl-tip" for="setSenderPhone">
+                      <span>شماره تماس فروشگاه</span>
+                    </label>
                     <input type="text" id="setSenderPhone" class="rh-ctl-input num" dir="ltr" style="text-align:right" placeholder="مثلاً ۰۲۱۸۸۰۰۰۰۰۰">
                   </div>
                   <div class="stg-field">
-                    <label class="stg-lbl" for="setSenderAddress">نشانی فرستنده</label>
-                    <input type="text" id="setSenderAddress" class="rh-ctl-input" placeholder="خالی بگذارید تا از آدرس ووکامرس خوانده شود…">
+                    <label class="stg-lbl-tip" for="setSenderAddress">
+                      <span>نشانی فرستنده</span>
+                    </label>
+                    <input type="text" id="setSenderAddress" class="rh-ctl-input" placeholder="خالی = خواندن از ووکامرس">
                   </div>
                 </div>
-              </div>
-            </section>
-
-            <!-- Group 4: Quick Note Templates -->
-            <section class="card stg-card">
-              <div class="stg-card-head" style="justify-content:space-between">
-                <div style="display:flex;align-items:center;gap:12px">
-                  <div class="stg-ic" data-tone="indigo">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                  </div>
-                  <div>
-                    <h3>الگوهای آماده یادداشت سریع</h3>
-                    <p>جملات پرتکرار برای درج یک‌کلیکی در بخش یادداشت‌های صفحه سفارش (هر سطر یک الگو)</p>
-                  </div>
-                </div>
-                <button type="button" class="btn" id="resetQuickNotesBtn" style="height:30px;font-size:11.5px">بازگردانی پیش‌فرض</button>
-              </div>
-
-              <div class="stg-body">
-                <div class="stg-block">
-                  <textarea id="setQuickNotes" class="rh-ctl-input stg-textarea" rows="5" placeholder="هر الگوی آماده را در یک خط جداگانه بنویسید…"></textarea>
-                </div>
-              </div>
-
-              <div class="stg-foot">
-                <span class="muted">تغییرات بلافاصله در کل پنل اعمال می‌شوند.</span>
-                <button type="submit" class="btn primary">ذخیره تمام تنظیمات</button>
               </div>
             </section>
           </div>
 
-          <!-- Side Info & Shortcuts Column -->
-          <aside class="stg-side">
+          <!-- Column 2: Live Sync & Quick Notes -->
+          <div class="stg-bento-col">
             <section class="card stg-card">
               <div class="stg-card-head">
+                <div class="stg-ic" data-tone="amber">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+                </div>
                 <div>
-                  <h3>فرم پیگیری مشتری</h3>
-                  <p>تنظیمات ظاهری و فنی پیگیری سفارش به تب اختصاصی منتقل شده است</p>
+                  <h3>پایش زنده و اعلان صوتی</h3>
                 </div>
               </div>
+
               <div class="stg-body">
-                <div class="stg-block">
-                  <button type="button" class="btn" data-go-section="tracking" style="width:100%;justify-content:center">
-                    باز کردن تنظیمات پیگیری سفارش ←
-                  </button>
+                <div class="stg-row">
+                  <div class="stg-info-inline">
+                    <b>به‌روزرسانی خودکار لیست (هر ۶۰ ثانیه)</b>
+                  </div>
+                  <label class="rh-switch"><input type="checkbox" id="setAutoRefresh"><span></span></label>
+                </div>
+
+                <div class="stg-row">
+                  <div class="stg-info-inline">
+                    <b>زنگ اعلان سفارش تازه و چشمک تب مرورگر</b>
+                    <span class="rh-tip" tabindex="0" data-tip="هنگام دریافت سفارش جدید در حالت به‌روزرسانی خودکار، صدای ملایم پخش می‌شود.">؟</span>
+                  </div>
+                  <div class="stg-ctl-inline">
+                    <button type="button" class="btn" id="testSoundBtn" style="height:28px;padding:0 10px;font-size:11.5px">تست صدا ♪</button>
+                    <label class="rh-switch"><input type="checkbox" id="setSoundAlert" checked><span></span></label>
+                  </div>
                 </div>
               </div>
             </section>
 
-            <section class="card stg-card">
-              <div class="stg-card-head">
-                <div>
-                  <h3>میانبرهای صفحه‌کلید</h3>
-                  <p>افزایش سرعت کار روزمره اپراتور</p>
+            <section class="card stg-card" style="flex:1;display:flex;flex-direction:column">
+              <div class="stg-card-head" style="justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="stg-ic" data-tone="indigo">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px">
+                    <h3>الگوهای یادداشت سریع</h3>
+                    <span class="rh-tip" tabindex="0" data-tip="جملات پرتکرار برای درج یک‌کلیکی در یادداشت سفارش (هر سطر یک الگو).">؟</span>
+                  </div>
                 </div>
+                <button type="button" class="btn" id="resetQuickNotesBtn" style="height:28px;padding:0 10px;font-size:11.5px">بازگردانی پیش‌فرض</button>
               </div>
-              <div class="stg-body stg-shortcuts">
-                <div><span>جست‌وجوی سریع در صفحه فعال</span><kbd>/</kbd></div>
-                <div><span>بستن کشو، مودال یا تقویم باز</span><kbd>Esc</kbd></div>
-              </div>
-            </section>
 
-            <section class="card stg-card">
-              <div class="stg-card-head">
-                <div>
-                  <h3>درباره رصدخانه</h3>
-                  <p>نسخه <?php echo esc_html( RASADKHANEH_VERSION ); ?></p>
-                </div>
-              </div>
-              <div class="stg-body">
-                <div class="stg-block muted" style="line-height:1.75">
-                  سازگار با جداول پرسرعت سفارشات ووکامرس (HPOS)، حالت سنتی وردپرس، فونت وزیرمتن آفلاین و موتور تاریخ شمسی داخلی بدون وابستگی خارجی.
+              <div class="stg-body" style="flex:1">
+                <div class="stg-block" style="border-bottom:0">
+                  <textarea id="setQuickNotes" class="rh-ctl-input stg-textarea" rows="4" placeholder="هر الگوی آماده را در یک خط جداگانه بنویسید…"></textarea>
                 </div>
               </div>
             </section>
-          </aside>
+          </div>
+
+          <!-- Unified Compact Footer & Meta Strip -->
+          <div class="stg-bento-bar card">
+            <div class="stg-meta-pills">
+              <span class="stg-pill">نسخه <?php echo esc_html( RASADKHANEH_VERSION ); ?> · سازگار با HPOS</span>
+              <span class="stg-pill"><kbd>/</kbd> جست‌وجو · <kbd>Esc</kbd> بستن</span>
+              <button type="button" class="stg-jump-btn" data-go-section="tracking">تنظیمات پیگیری سفارش ↗</button>
+              <button type="button" class="stg-jump-btn" data-go-section="telegram">پیام‌رسان‌ها ↗</button>
+            </div>
+            <button type="submit" class="btn primary">ذخیره تمام تنظیمات</button>
+          </div>
         </form>
       </section>
 
@@ -1533,6 +1659,8 @@ if ( '' === $currency_sym ) {
 <!-- Product Detail Drawer -->
 <div class="scrim" id="productScrim"></div>
 <aside class="drawer" id="productDrawer" role="dialog" aria-modal="true" aria-labelledby="productDrawerTitle"></aside>
+<div class="scrim" id="customerScrim"></div>
+<aside class="drawer drawer-wide" id="customerDrawer" role="dialog" aria-modal="true" aria-labelledby="custDrawerTitle"></aside>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>

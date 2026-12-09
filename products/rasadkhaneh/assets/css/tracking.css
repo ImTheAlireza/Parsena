@@ -159,6 +159,12 @@
   pointer-events: none;
 }
 
+.rh-track-wrap[style*="--rh-custom-accent"] .rh-track-btn {
+  background: var(--rh-custom-accent) !important;
+  border-color: var(--rh-custom-accent) !important;
+  color: #fff !important;
+}
+
 @keyframes sbtSpin {
   to { transform: rotate(360deg); }
 }
