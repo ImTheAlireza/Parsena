@@ -1856,9 +1856,7 @@ class Rasadkhaneh_Telegram {
 	 * Secured with HMAC-SHA256 using the per-site secret exchanged during sync.
 	 */
 	public function ajax_handle_bot_callback() {
-		$raw_body = isset( $GLOBALS['rasadkhaneh_mock_raw_body'] )
-			? (string) $GLOBALS['rasadkhaneh_mock_raw_body']
-			: (string) file_get_contents( 'php://input' );
+		$raw_body = (string) file_get_contents( 'php://input' );
 
 		$sig_header = isset( $_SERVER['HTTP_X_RASADKHANEH_SIGNATURE'] )
 			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_RASADKHANEH_SIGNATURE'] ) )
