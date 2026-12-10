@@ -2138,19 +2138,28 @@ class Rasadkhaneh_Telegram {
 		$text = Rasadkhaneh_Tracking::normalize_digits( (string) $replied_text );
 		if ( preg_match( '/سفارش\s+(?:جدید\s+)?با\s+کد\s+([^\s\n]+)/u', $text, $m ) || preg_match( '/#(\d+)/', $text, $m ) ) {
 			$num = trim( $m[1], "#:،. \t" );
-			if ( ctype_digit( $num ) && $valid( $o = wc_get_order( absint( $num ) ) ) ) {
-				return $o;
+			// The number in the message is the displayed order number, which is not always the post ID
+			// (sequential-numbering plugins). Accept a match only when the displayed number is the same.
+			$shown_is = static function ( $o, $n ) {
+				return $o instanceof WC_Order && (string) $o->get_order_number() === (string) $n;
+			};
+			if ( ctype_digit( $num ) ) {
+				$by_id = wc_get_order( absint( $num ) );
+				if ( $valid( $by_id ) && $shown_is( $by_id, $num ) ) {
+					return $by_id;
+				}
 			}
-			$found = wc_get_orders(
+			$hits = wc_get_orders(
 				array(
-					'type'       => 'shop_order',
-					'limit'      => 1,
-					'meta_key'   => '_order_number', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-					'meta_value' => $num, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'type'  => 'shop_order',
+					'limit' => 10,
+					's'     => $num,
 				)
 			);
-			if ( ! empty( $found ) && $valid( $found[0] ) ) {
-				return $found[0];
+			foreach ( (array) $hits as $hit ) {
+				if ( $valid( $hit ) && $shown_is( $hit, $num ) ) {
+					return $hit;
+				}
 			}
 		}
 		return false;
