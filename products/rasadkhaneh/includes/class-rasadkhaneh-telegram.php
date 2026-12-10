@@ -1338,16 +1338,6 @@ class Rasadkhaneh_Telegram {
 			$start = $start->modify( '-' . ( $days - 1 ) . ' days' );
 		}
 
-		$orders = wc_get_orders(
-			array(
-				'type'         => 'shop_order',
-				'limit'        => 2500,
-				'return'       => 'objects',
-				'date_created' => $start->getTimestamp() . '...' . $end->getTimestamp(),
-				'status'       => array_keys( wc_get_order_statuses() ),
-			)
-		);
-
 		$paid_statuses = wc_get_is_paid_statuses();
 		$gross         = 0.0;
 		$net           = 0.0;
@@ -1357,37 +1347,59 @@ class Rasadkhaneh_Telegram {
 		$items_sold    = 0;
 		$top_prods     = array();
 
-		foreach ( $orders as $o ) {
-			if ( ! ( $o instanceof WC_Order ) || ( $o instanceof WC_Order_Refund ) ) {
-				continue;
-			}
-			$all_cnt++;
-			$st      = $o->get_status();
-			$amt     = (float) $o->get_total();
-			$refund  = (float) $o->get_total_refunded();
-			$is_paid = in_array( $st, $paid_statuses, true ) || $o->is_paid();
+		// Page through every order in the range. The old single query stopped at 2500 orders without any warning.
+		$batch = 500;
+		$paged = 1;
+		do {
+			$orders = wc_get_orders(
+				array(
+					'type'         => 'shop_order',
+					'limit'        => $batch,
+					'paged'        => $paged,
+					'orderby'      => 'ID',
+					'order'        => 'ASC',
+					'return'       => 'objects',
+					'date_created' => $start->getTimestamp() . '...' . $end->getTimestamp(),
+					'status'       => array_keys( wc_get_order_statuses() ),
+				)
+			);
+			foreach ( (array) $orders as $o ) {
+				if ( ! ( $o instanceof WC_Order ) || ( $o instanceof WC_Order_Refund ) ) {
+					continue;
+				}
+				$all_cnt++;
+				$st      = $o->get_status();
+				$amt     = (float) $o->get_total();
+				$refund  = (float) $o->get_total_refunded();
+				$is_paid = in_array( $st, $paid_statuses, true ) || $o->is_paid();
 
-			if ( in_array( $st, array( 'pending', 'on-hold', 'processing' ), true ) ) {
-				$pending_cnt++;
-			}
+				if ( in_array( $st, array( 'pending', 'on-hold', 'processing' ), true ) ) {
+					$pending_cnt++;
+				}
 
-			if ( $is_paid ) {
-				$paid_cnt++;
-				$gross += $amt;
-				$net   += max( 0, $amt - (float) $o->get_shipping_total() - (float) $o->get_total_tax() - $refund );
+				if ( $is_paid ) {
+					$paid_cnt++;
+					$gross += $amt;
+					$net   += max( 0, $amt - (float) $o->get_shipping_total() - (float) $o->get_total_tax() - $refund );
 
-				foreach ( $o->get_items() as $it ) {
-					$q           = (int) $it->get_quantity();
-					$items_sold += $q;
-					$nm          = (string) $it->get_name();
-					$k           = md5( $nm );
-					if ( ! isset( $top_prods[ $k ] ) ) {
-						$top_prods[ $k ] = array( 'name' => $nm, 'qty' => 0 );
+					foreach ( $o->get_items() as $it ) {
+						// Refunded units are not sold units.
+						$q = max( 0, (int) $it->get_quantity() + (int) $o->get_qty_refunded_for_item( $it->get_id() ) );
+						if ( 0 === $q ) {
+							continue;
+						}
+						$items_sold += $q;
+						// Group by product ID, so two products that share a name are counted separately.
+						$k = (int) $it->get_product_id();
+						if ( ! isset( $top_prods[ $k ] ) ) {
+							$top_prods[ $k ] = array( 'name' => (string) $it->get_name(), 'qty' => 0 );
+						}
+						$top_prods[ $k ]['qty'] += $q;
 					}
-					$top_prods[ $k ]['qty'] += $q;
 				}
 			}
-		}
+			$paged++;
+		} while ( is_array( $orders ) && count( $orders ) === $batch && $paged <= 1000 );
 
 		$aov = $paid_cnt > 0 ? ( $gross / $paid_cnt ) : 0;
 		$prod_list = array_values( $top_prods );
