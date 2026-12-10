@@ -53,9 +53,10 @@ function rasadkhaneh_legacy_meta_pairs() {
 }
 
 /**
- * One-shot, idempotent data migration.
+ * One-shot, idempotent data migration. Runs in batches on admin requests until every order and product is covered.
  *
- * Copies (never deletes) legacy data, so downgrading to 1.x stays safe.
+ * Copies (never deletes) legacy data, so downgrading to 1.x stays safe. Older versions handled only the 300 newest
+ * orders and then marked the migration complete, so older orders never received their tracking codes.
  */
 function rasadkhaneh_migrate_legacy_data() {
 	if ( get_option( 'rasadkhaneh_legacy_migrated' ) ) {
@@ -72,63 +73,101 @@ function rasadkhaneh_migrate_legacy_data() {
 		}
 	}
 
-	// Order meta (WC data store handles both HPOS and legacy post meta).
-	if ( function_exists( 'wc_get_orders' ) ) {
-		$pairs    = rasadkhaneh_legacy_meta_pairs();
-		$statuses = function_exists( 'wc_get_order_statuses' ) ? array_keys( wc_get_order_statuses() ) : array( 'any' );
+	$orders_done   = rasadkhaneh_migrate_legacy_orders_batch();
+	$products_done = rasadkhaneh_migrate_legacy_products_batch();
+	if ( $orders_done && $products_done ) {
+		delete_option( 'rasadkhaneh_legacy_order_page' );
+		delete_option( 'rasadkhaneh_legacy_product_page' );
+		update_option( 'rasadkhaneh_legacy_migrated', 1, false );
+	}
+}
+add_action( 'admin_init', 'rasadkhaneh_migrate_legacy_data' );
 
-		$order_ids = wc_get_orders(
-			array(
-				'limit'   => 300,
-				'return'  => 'ids',
-				'orderby' => 'date',
-				'order'   => 'DESC',
-				'status'  => $statuses,
-			)
-		);
-		foreach ( (array) $order_ids as $order_id ) {
-			$order = wc_get_order( $order_id );
-			if ( ! $order ) {
+/**
+ * Migrates one page of orders (oldest first). Returns true when no more pages exist.
+ */
+function rasadkhaneh_migrate_legacy_orders_batch() {
+	if ( ! function_exists( 'wc_get_orders' ) ) {
+		return true;
+	}
+	$batch = 100;
+	$page  = max( 1, (int) get_option( 'rasadkhaneh_legacy_order_page', 1 ) );
+	$pairs = rasadkhaneh_legacy_meta_pairs();
+
+	$order_ids = wc_get_orders(
+		array(
+			'limit'   => $batch,
+			'paged'   => $page,
+			'return'  => 'ids',
+			'orderby' => 'ID',
+			'order'   => 'ASC',
+			'status'  => array_keys( wc_get_order_statuses() ),
+			'type'    => 'shop_order',
+		)
+	);
+	foreach ( (array) $order_ids as $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			continue;
+		}
+		$dirty = false;
+		foreach ( $pairs as $old => $new ) {
+			$value = $order->get_meta( $old, true );
+			if ( '' === $value || null === $value ) {
 				continue;
 			}
-			$dirty = false;
-			foreach ( $pairs as $old => $new ) {
-				$value = $order->get_meta( $old, true );
-				if ( '' === $value || null === $value ) {
-					continue;
-				}
-				if ( '' === (string) $order->get_meta( $new, true ) ) {
-					$order->update_meta_data( $new, $value );
-					$dirty = true;
-				}
+			if ( '' === (string) $order->get_meta( $new, true ) ) {
+				$order->update_meta_data( $new, $value );
+				$dirty = true;
 			}
-			if ( $dirty ) {
-				$order->save();
-			}
+		}
+		if ( $dirty ) {
+			$order->save();
 		}
 	}
 
-	// Product stock-radar state.
-	if ( function_exists( 'get_posts' ) ) {
-		$product_ids = get_posts(
-			array(
-				'post_type'        => array( 'product', 'product_variation' ),
-				'post_status'      => 'any',
-				'posts_per_page'   => 300,
-				'fields'           => 'ids',
-				'meta_key'         => '_sefareshban_tg_stock_state', // phpcs:ignore WordPress.DB.SlowDBQuery
-				'suppress_filters' => true,
-			)
-		);
-		foreach ( (array) $product_ids as $pid ) {
-			$value = (string) get_post_meta( $pid, '_sefareshban_tg_stock_state', true );
-			if ( '' !== $value && '' === (string) get_post_meta( $pid, '_rasadkhaneh_tg_stock_state', true ) ) {
-				update_post_meta( $pid, '_rasadkhaneh_tg_stock_state', $value );
-			}
+	if ( count( (array) $order_ids ) < $batch ) {
+		return true;
+	}
+	update_option( 'rasadkhaneh_legacy_order_page', $page + 1, false );
+	return false;
+}
+
+/**
+ * Migrates one page of product stock-radar state. Returns true when no more pages exist.
+ */
+function rasadkhaneh_migrate_legacy_products_batch() {
+	if ( ! function_exists( 'get_posts' ) ) {
+		return true;
+	}
+	$batch = 100;
+	$page  = max( 1, (int) get_option( 'rasadkhaneh_legacy_product_page', 1 ) );
+
+	$product_ids = get_posts(
+		array(
+			'post_type'        => array( 'product', 'product_variation' ),
+			'post_status'      => 'any',
+			'posts_per_page'   => $batch,
+			'paged'            => $page,
+			'orderby'          => 'ID',
+			'order'            => 'ASC',
+			'fields'           => 'ids',
+			'meta_key'         => '_sefareshban_tg_stock_state', // phpcs:ignore WordPress.DB.SlowDBQuery
+			'suppress_filters' => true,
+		)
+	);
+	foreach ( (array) $product_ids as $pid ) {
+		$value = (string) get_post_meta( $pid, '_sefareshban_tg_stock_state', true );
+		if ( '' !== $value && '' === (string) get_post_meta( $pid, '_rasadkhaneh_tg_stock_state', true ) ) {
+			update_post_meta( $pid, '_rasadkhaneh_tg_stock_state', $value );
 		}
 	}
 
-	update_option( 'rasadkhaneh_legacy_migrated', 1, false );
+	if ( count( (array) $product_ids ) < $batch ) {
+		return true;
+	}
+	update_option( 'rasadkhaneh_legacy_product_page', $page + 1, false );
+	return false;
 }
 add_action( 'admin_init', 'rasadkhaneh_migrate_legacy_data' );
 
