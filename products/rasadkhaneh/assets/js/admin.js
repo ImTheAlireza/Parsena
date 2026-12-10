@@ -6575,6 +6575,8 @@
     if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
     if (s.auto_refresh) {
       autoRefreshTimer = setInterval(() => {
+        // Skip background tabs: each refresh hydrates orders and stats on the server.
+        if (document.visibilityState !== 'visible') return;
         if (state.openId === null && state.section === 'orders') {
           fetchOrders();
           fetchStats();
