@@ -138,8 +138,18 @@ class Rasadkhaneh_Telegram {
 		return $sec;
 	}
 
+	/**
+	 * Stable site identifier. It is derived from the URL once and then stored, so changing the domain
+	 * (or http to https) does not change it and does not break the group connections and callbacks.
+	 */
 	public function get_site_id() {
-		return substr( hash( 'sha256', strtolower( rtrim( (string) home_url( '/' ), '/' ) ) ), 0, 12 );
+		$stored = (string) get_option( 'rasadkhaneh_site_id', '' );
+		if ( 1 === preg_match( '/^[a-f0-9]{12}$/', $stored ) ) {
+			return $stored;
+		}
+		$id = substr( hash( 'sha256', strtolower( rtrim( (string) home_url( '/' ), '/' ) ) ), 0, 12 );
+		update_option( 'rasadkhaneh_site_id', $id, false );
+		return $id;
 	}
 
 	public function get_effective_hub_url( $settings = null ) {
