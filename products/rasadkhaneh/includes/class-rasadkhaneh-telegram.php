@@ -2022,6 +2022,9 @@ class Rasadkhaneh_Telegram {
 
 	/* ==================== Reply-to-message tracking ==================== */
 
+	const BOT_MSG_MAP_OPTION = 'rasadkhaneh_bot_msg_map';
+	const BOT_MSG_MAP_LIMIT  = 1000;
+
 	private function save_bot_message_id( $order_id, $platform, $msg_id ) {
 		$platform = sanitize_key( $platform );
 		$order    = wc_get_order( $order_id );
@@ -2029,7 +2032,16 @@ class Rasadkhaneh_Telegram {
 			$order->update_meta_data( '_rasadkhaneh_bot_msg_' . $platform, $msg_id );
 			$order->save();
 		}
-		update_option( 'rasadkhaneh_msg_' . $platform . '_' . $msg_id, $order_id, false );
+		// One bounded option instead of one autoload=false row per message (which was never cleaned up).
+		$map = get_option( self::BOT_MSG_MAP_OPTION, array() );
+		if ( ! is_array( $map ) ) {
+			$map = array();
+		}
+		$map[ $platform . '_' . $msg_id ] = (int) $order_id;
+		if ( count( $map ) > self::BOT_MSG_MAP_LIMIT ) {
+			$map = array_slice( $map, -self::BOT_MSG_MAP_LIMIT, null, true );
+		}
+		update_option( self::BOT_MSG_MAP_OPTION, $map, false );
 	}
 
 	public function resolve_order_from_reply( $platform, $reply_msg_id, $replied_text = '' ) {
@@ -2041,7 +2053,9 @@ class Rasadkhaneh_Telegram {
 		};
 
 		if ( $reply_msg_id > 0 ) {
-			$oid = absint( get_option( 'rasadkhaneh_msg_' . $platform . '_' . $reply_msg_id, 0 ) );
+			$map_key = $platform . '_' . $reply_msg_id;
+			$map     = get_option( self::BOT_MSG_MAP_OPTION, array() );
+			$oid     = absint( is_array( $map ) && isset( $map[ $map_key ] ) ? $map[ $map_key ] : get_option( 'rasadkhaneh_msg_' . $map_key, 0 ) );
 			if ( $oid && $valid( $o = wc_get_order( $oid ) ) ) {
 				return $o;
 			}
