@@ -691,6 +691,13 @@ class Rasadkhaneh_Tracking {
 		if ( ! Rasadkhaneh_Telegram::order_accepts_receipts( $order ) ) {
 			return;
 		}
+		wp_enqueue_script(
+			'rasadkhaneh-receipt-upload',
+			RASADKHANEH_URL . 'assets/js/receipt-upload.js',
+			array(),
+			Rasadkhaneh_Admin::asset_version( 'assets/js/receipt-upload.js' ),
+			true
+		);
 		$id  = $order->get_id();
 		$key = $order->get_customer_id() ? $order->get_order_key() : wp_unslash( $_GET['key'] ?? '' );
 		if ( isset( $this->receipt_forms[ $id ] ) || ! $this->receipt_order_key_matches( $order, $key ) || ! $this->can_upload_receipt( $order ) ) {
@@ -700,7 +707,7 @@ class Rasadkhaneh_Tracking {
 		wp_enqueue_style( 'rasadkhaneh-tracking' );
 		?>
 		<section class="rh-track-wrap" dir="rtl">
-			<form class="trk-card" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" method="post" enctype="multipart/form-data" data-network-error="<?php esc_attr_e( 'ارسال انجام نشد. لطفاً دوباره تلاش کنید.', 'rasadkhaneh' ); ?>">
+			<form class="trk-card" data-rh-receipt-form action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" method="post" enctype="multipart/form-data" data-network-error="<?php esc_attr_e( 'ارسال انجام نشد. لطفاً دوباره تلاش کنید.', 'rasadkhaneh' ); ?>">
 				<h2><?php esc_html_e( 'ارسال فیش کارت‌به‌کارت', 'rasadkhaneh' ); ?></h2>
 				<fieldset style="border:0;margin:0;padding:0;min-inline-size:0">
 					<input type="hidden" name="action" value="rasadkhaneh_upload_receipt">
@@ -714,28 +721,6 @@ class Rasadkhaneh_Tracking {
 				</fieldset>
 				<div role="status"></div>
 			</form>
-			<script>
-			(() => {
-				const form = document.currentScript.previousElementSibling;
-				const button = form.querySelector('button');
-				const status = form.querySelector('[role="status"]');
-				form.addEventListener('submit', async (event) => {
-					event.preventDefault();
-					button.disabled = true;
-					status.textContent = '';
-					try {
-						const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
-						const result = await response.json();
-						status.textContent = result.data?.message || form.dataset.networkError;
-						if (result.success) form.querySelector('fieldset').hidden = true;
-					} catch {
-						status.textContent = form.dataset.networkError;
-					} finally {
-						button.disabled = false;
-					}
-				});
-			})();
-			</script>
 		</section>
 		<?php
 	}
