@@ -282,11 +282,17 @@ function sfog_fake_data() {
 	return compact( 'first_names', 'last_names', 'cities', 'streets', 'payments', 'statuses' );
 }
 
+/**
+ * Returns the IDs of the demo products created by this plugin.
+ * Real store products are never used, so fake orders cannot reduce their stock or show up in their sales.
+ */
 function sfog_ensure_dummy_products() {
 	$existing = wc_get_products( array(
-		'limit'  => 10,
-		'status' => 'publish',
-		'return' => 'ids',
+		'limit'      => 10,
+		'status'     => 'publish',
+		'return'     => 'ids',
+		'meta_key'   => '_sfog_demo_product', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		'meta_value' => 'yes', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 	) );
 	if ( ! empty( $existing ) ) {
 		return $existing;
@@ -311,6 +317,7 @@ function sfog_ensure_dummy_products() {
 		$product->set_status( 'publish' );
 		$product->set_catalog_visibility( 'visible' );
 		$product->set_manage_stock( false );
+		$product->update_meta_data( '_sfog_demo_product', 'yes' );
 		$id = $product->save();
 		if ( $id ) {
 			$ids[] = $id;
