@@ -662,12 +662,16 @@ class Rasadkhaneh_Telegram {
 		}
 	}
 
-	private function build_receipt_caption( $order, $receipt_url, $sent_at ) {
+	private function build_receipt_caption( $order, $receipt_url, $sent_at, $link = true ) {
 		$total = wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) );
 		$total = html_entity_decode( wp_strip_all_tags( $total ), ENT_QUOTES, 'UTF-8' );
+		// Private receipts are not linked: the URL requires a store login and must not be shared in the group.
+		$title = $link
+			? sprintf( '<a href="%s">فیش کارت‌به‌کارت</a>', $this->tg_esc( $receipt_url ) )
+			: 'فیش کارت‌به‌کارت';
 		return sprintf(
-			"🧾 <a href=\"%1\$s\">فیش کارت‌به‌کارت</a> | سفارش <b>#%2\$s</b>\n👤 %3\$s\n📞 %4\$s\n💳 مبلغ قابل پرداخت: %5\$s\nروش پرداخت: %6\$s\n🕓 %7\$s",
-			$this->tg_esc( $receipt_url ),
+			"🧾 %1\$s | سفارش <b>#%2\$s</b>\n👤 %3\$s\n📞 %4\$s\n💳 مبلغ قابل پرداخت: %5\$s\nروش پرداخت: %6\$s\n🕓 %7\$s",
+			$title,
 			$this->tg_esc( $order->get_order_number() ),
 			$this->tg_esc( $order->get_formatted_billing_full_name() ),
 			$this->tg_esc( $order->get_billing_phone() ),
@@ -706,12 +710,21 @@ class Rasadkhaneh_Telegram {
 				return true;
 			}
 
-			$sent_at = time();
-			$prefix  = 'sb_rcpt:' . $this->get_site_id() . ':' . $order_id . ':';
+			$sent_at    = time();
+			$prefix     = 'sb_rcpt:' . $this->get_site_id() . ':' . $order_id . ':';
+			$local_path = Rasadkhaneh_Tracking::get_private_receipt_path( $order );
+			$is_private = '' !== $local_path;
+			// Private receipts are uploaded as bytes through the hub; external receipts are still fetched by URL.
+			$media = $is_private
+				? array(
+					'media_b64'  => base64_encode( (string) file_get_contents( $local_path ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.file_get_contents_file_get_contents
+					'media_mime' => wp_get_image_mime( $local_path ),
+				)
+				: array( 'media_url' => $receipt_url );
 			$result  = $this->send_to_hub(
 				array(
-					'text'      => $this->build_receipt_caption( $order, $receipt_url, $sent_at ),
-					'media_url' => $receipt_url,
+					'text'      => $this->build_receipt_caption( $order, $receipt_url, $sent_at, ! $is_private ),
+				) + $media + array(
 					'topic_id'  => absint( $settings['tg_topic_orders'] ?? 0 ),
 					'buttons'   => array(
 						array(

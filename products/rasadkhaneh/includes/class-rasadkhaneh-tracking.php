@@ -36,6 +36,8 @@ class Rasadkhaneh_Tracking {
 		add_action( 'woocommerce_order_details_after_order_table', array( $this, 'render_receipt_uploader' ) );
 		add_action( 'wp_ajax_rasadkhaneh_upload_receipt', array( $this, 'ajax_upload_receipt' ) );
 		add_action( 'wp_ajax_nopriv_rasadkhaneh_upload_receipt', array( $this, 'ajax_upload_receipt' ) );
+		// Receipts are private files; only store staff can view them, through this capability-checked endpoint.
+		add_action( 'wp_ajax_rasadkhaneh_receipt_image', array( $this, 'ajax_receipt_image' ) );
 	}
 
 	public function register_shortcodes_and_block() {
@@ -754,11 +756,12 @@ class Rasadkhaneh_Tracking {
 			if ( ! $this->can_upload_receipt( $order ) ) {
 				return new WP_Error( 'receipt_exists', __( 'برای این سفارش قبلاً فیش ثبت شده است.', 'rasadkhaneh' ), 409 );
 			}
-			$url = $this->store_receipt_image( (array) ( $_FILES['receipt'] ?? array() ) );
-			if ( is_wp_error( $url ) ) {
-				return $url;
+			$file = $this->store_receipt_image( (array) ( $_FILES['receipt'] ?? array() ) );
+			if ( is_wp_error( $file ) ) {
+				return $file;
 			}
-			$order->update_meta_data( '_rasadkhaneh_receipt_url', $url );
+			$order->update_meta_data( '_rasadkhaneh_receipt_file', $file );
+			$order->update_meta_data( '_rasadkhaneh_receipt_url', self::receipt_image_url( $order->get_id(), $file ) );
 			$order->delete_meta_data( '_rasadkhaneh_receipt_rejected' );
 			$order->save_meta_data();
 			return $order;
@@ -775,6 +778,11 @@ class Rasadkhaneh_Tracking {
 		) );
 	}
 
+	/**
+	 * Stores the receipt in a private directory (not web-accessible) and returns its file name.
+	 *
+	 * @return string|WP_Error
+	 */
 	private function store_receipt_image( array $file ) {
 		$extensions = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
 		$tmp        = $file['tmp_name'] ?? '';
@@ -784,23 +792,97 @@ class Rasadkhaneh_Tracking {
 			return new WP_Error( 'receipt_invalid_image', __( 'تصویر JPEG، PNG یا WebP تا ۵ مگابایت انتخاب کنید.', 'rasadkhaneh' ), 400 );
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		// Telegram needs a fetchable URL, so do not expose the customer's original filename.
-		$file['name'] = 'receipt-' . wp_generate_password( 32, false, false ) . '.' . $extensions[ $mime ];
-		$upload       = wp_handle_upload( $file, array( 'test_form' => false, 'mimes' => array_flip( $extensions ) ) );
-		if ( ! empty( $upload['error'] ) ) {
+		$dir = self::private_receipt_dir();
+		if ( '' === $dir ) {
 			return new WP_Error( 'receipt_upload_failed', __( 'ذخیره تصویر فیش انجام نشد.', 'rasadkhaneh' ), 500 );
 		}
-		$attachment = wp_insert_attachment( array(
-			'post_mime_type' => $upload['type'],
-			'post_title'     => __( 'فیش واریز سفارش', 'rasadkhaneh' ),
-			'post_status'    => 'private',
-		), $upload['file'], 0, true );
-		if ( ! $attachment || is_wp_error( $attachment ) ) {
-			wp_delete_file( $upload['file'] );
-			return new WP_Error( 'receipt_attachment_failed', __( 'ثبت تصویر فیش انجام نشد.', 'rasadkhaneh' ), 500 );
+		// Random name: the customer's filename is never used and the file cannot be guessed.
+		$name = 'receipt-' . wp_generate_password( 32, false, false ) . '.' . $extensions[ $mime ];
+		if ( ! move_uploaded_file( $tmp, $dir . '/' . $name ) ) {
+			return new WP_Error( 'receipt_upload_failed', __( 'ذخیره تصویر فیش انجام نشد.', 'rasadkhaneh' ), 500 );
 		}
-		return wp_get_attachment_url( $attachment ) ?: $upload['url'];
+		return $name;
+	}
+
+	/**
+	 * Directory for private receipt files. Blocked from direct web access (Apache) and listing.
+	 * Nginx ignores .htaccess, so the upload is still unreachable by URL because file names are random and
+	 * the only URL points to the capability-checked admin endpoint.
+	 */
+	public static function private_receipt_dir() {
+		$upload = wp_upload_dir( null, false );
+		if ( ! empty( $upload['error'] ) || empty( $upload['basedir'] ) ) {
+			return '';
+		}
+		$dir = trailingslashit( $upload['basedir'] ) . 'rasadkhaneh-private-receipts';
+		if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
+			return '';
+		}
+		if ( ! file_exists( $dir . '/index.php' ) ) {
+			file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+		if ( ! file_exists( $dir . '/.htaccess' ) ) {
+			file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+		return $dir;
+	}
+
+	public static function receipt_image_url( $order_id, $file ) {
+		return add_query_arg(
+			array(
+				'action'   => 'rasadkhaneh_receipt_image',
+				'order_id' => (int) $order_id,
+				'file'     => $file,
+			),
+			admin_url( 'admin-ajax.php' )
+		);
+	}
+
+	/**
+	 * Absolute path of an order's private receipt, or '' when there is none.
+	 * The file must be the one recorded on the order, which prevents enumeration.
+	 */
+	public static function get_private_receipt_path( $order, $file = '' ) {
+		if ( ! ( $order instanceof WC_Order ) || ( $order instanceof WC_Order_Refund ) ) {
+			return '';
+		}
+		$stored = (string) $order->get_meta( '_rasadkhaneh_receipt_file', true );
+		if ( ! preg_match( '/^receipt-[A-Za-z0-9]{32}\.(?:jpg|png|webp)$/', $stored ) ) {
+			return '';
+		}
+		if ( '' !== $file && $file !== $stored ) {
+			return '';
+		}
+		$dir = self::private_receipt_dir();
+		$path = '' === $dir ? '' : $dir . '/' . $stored;
+		return ( '' !== $path && is_file( $path ) ) ? $path : '';
+	}
+
+	public function ajax_receipt_image() {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			status_header( 403 );
+			exit;
+		}
+		$order_id = absint( wp_unslash( $_GET['order_id'] ?? 0 ) );
+		$file     = sanitize_file_name( wp_unslash( $_GET['file'] ?? '' ) );
+		$order    = $order_id ? wc_get_order( $order_id ) : false;
+		$path     = self::get_private_receipt_path( $order, $file );
+		if ( '' === $path ) {
+			status_header( 404 );
+			exit;
+		}
+		$mime = wp_get_image_mime( $path );
+		if ( ! $mime ) {
+			status_header( 404 );
+			exit;
+		}
+		nocache_headers();
+		header( 'Content-Type: ' . $mime );
+		header( 'Content-Length: ' . (string) filesize( $path ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Cache-Control: private, no-store' );
+		readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
+		exit;
 	}
 
 	/**

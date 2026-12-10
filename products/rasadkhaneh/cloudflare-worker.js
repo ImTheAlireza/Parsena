@@ -113,10 +113,12 @@ function botApiOrigin(platform) {
 }
 
 async function callBotApi(platform, botToken, method, body) {
+  // FormData is used for multipart uploads (receipt bytes); everything else is JSON.
+  const isForm = body instanceof FormData;
   const res = await fetch(`${botApiOrigin(platform)}/bot${botToken}/${method}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    ...(isForm ? {} : { headers: { 'Content-Type': 'application/json' } }),
+    body: isForm ? body : JSON.stringify(body)
   });
   const text = await res.text();
   try {
@@ -124,6 +126,38 @@ async function callBotApi(platform, botToken, method, body) {
   } catch {
     return { ok: false, error_code: res.status, description: text.slice(0, 200) };
   }
+}
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const UPLOAD_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// Sends a photo whose bytes are uploaded by the hub (private receipts). Mirrors the caption handling of sendOrEditMessage.
+async function sendPhotoUpload(platform, botToken, params, caption, bytes, mime) {
+  const attempt = (cap, fields) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ ...fields, caption: cap })) {
+      if (v === undefined || v === null) continue;
+      form.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+    }
+    form.append('photo', new Blob([bytes], { type: mime }), `receipt.${mime.split('/')[1]}`);
+    return callBotApi(platform, botToken, 'sendPhoto', form);
+  };
+  if (platform === 'bale') {
+    const { parse_mode, ...fields } = params;
+    const res = await attempt(htmlToBaleMarkdown(caption), fields);
+    return res?.ok ? res : attempt(htmlToPlainText(caption), fields);
+  }
+  const res = await attempt(caption, params);
+  if (res?.ok) return res;
+  const { parse_mode, ...plainFields } = params;
+  return attempt(htmlToPlainText(caption), plainFields);
 }
 
 async function sendOrEditMessage(platform, botToken, method, payload) {
@@ -689,8 +723,23 @@ export default {
       }
 
       const mediaUrl = typeof body.media_url === 'string' ? body.media_url.trim() : '';
+      const mediaB64 = typeof body.media_b64 === 'string' ? body.media_b64 : '';
+      const mediaMime = typeof body.media_mime === 'string' ? body.media_mime : '';
+      let mediaBytes = null;
+      if (mediaB64) {
+        if (!UPLOAD_MIME.has(mediaMime)) {
+          return Response.json({ ok: false, error: 'نوع فایل تصویر مجاز نیست.' }, { status: 400 });
+        }
+        try { mediaBytes = base64ToBytes(mediaB64); } catch { mediaBytes = null; }
+        if (!mediaBytes || mediaBytes.length === 0 || mediaBytes.length > MAX_UPLOAD_BYTES) {
+          return Response.json({ ok: false, error: 'تصویر ارسالی نامعتبر یا بزرگ‌تر از حد مجاز است.' }, { status: 400 });
+        }
+      }
       let sendRes;
-      if (mediaUrl) {
+      if (mediaBytes) {
+        const { text: caption, disable_web_page_preview, ...photoPayload } = msgPayload;
+        sendRes = await sendPhotoUpload(platform, botToken, photoPayload, caption, mediaBytes, mediaMime).catch(() => null);
+      } else if (mediaUrl) {
         const { text: caption, disable_web_page_preview, ...photoPayload } = msgPayload;
         sendRes = await sendOrEditMessage(platform, botToken, 'sendPhoto', {
           ...photoPayload,
