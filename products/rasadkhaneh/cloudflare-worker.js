@@ -735,18 +735,30 @@ export default {
         }, { status: 500 });
       }
 
-      // Save site webhook credentials in KV (if bound) so Inline Keyboard buttons & Group Commands work 2-way
+      let siteBindingSkipped = false;
+      // Save site webhook credentials in KV (if bound) so Inline Keyboard buttons & Group Commands work 2-way.
+      // The site id is a public hash of the site URL, so an existing record may only be replaced when the caller
+      // proves it: either it presents the record's current callback_secret, or this chat is already bound to that record.
+      // Otherwise a token holder from another group could redirect a site's callbacks to its own server.
       if (env.RASADKHANEH_KV && body.site && body.site.id && body.site.callback_url && body.site.callback_secret) {
         const siteRecord = JSON.stringify({
           url: body.site.callback_url,
           sec: body.site.callback_secret,
           name: body.site.name || ''
         });
-        await env.RASADKHANEH_KV.put(`site:${body.site.id}`, siteRecord);
-        await env.RASADKHANEH_KV.put(`${platform}:chat:${decoded.c}`, siteRecord);
-        if (platform === 'tg') {
-          await env.RASADKHANEH_KV.put(`chat:${decoded.c}`, siteRecord);
+        const existingSite = parseSiteRecord(await env.RASADKHANEH_KV.get(`site:${body.site.id}`));
+        const chatSite = parseSiteRecord(await getChatSiteRecord(env.RASADKHANEH_KV, platform, decoded.c));
+        const proven = !existingSite
+          || existingSite.sec === body.site.callback_secret
+          || (chatSite && chatSite.url === existingSite.url && chatSite.sec === existingSite.sec);
+        if (proven) {
+          await env.RASADKHANEH_KV.put(`site:${body.site.id}`, siteRecord);
+          await env.RASADKHANEH_KV.put(`${platform}:chat:${decoded.c}`, siteRecord);
+          if (platform === 'tg') {
+            await env.RASADKHANEH_KV.put(`chat:${decoded.c}`, siteRecord);
+          }
         }
+        siteBindingSkipped = !proven;
       }
 
       const msgPayload = {
@@ -802,7 +814,8 @@ export default {
         ok: true,
         platform,
         group_title: decoded.g || `گروه ${platLbl}`,
-        message_id: sendRes.result?.message_id || 0
+        message_id: sendRes.result?.message_id || 0,
+        site_binding_skipped: siteBindingSkipped
       });
     }
 
