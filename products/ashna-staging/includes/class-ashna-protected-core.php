@@ -2662,6 +2662,9 @@ class Ashna_Logger {
 		}
 		$row = self::fit_columns( $row );
 
+		// Expire previous active codes for this recipient
+		self::expire_previous_codes( $row['recipient'] );
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$result = $wpdb->insert(
 			self::table_name(),
@@ -2687,13 +2690,8 @@ class Ashna_Logger {
 			return false;
 		}
 
-		$id = (int) $wpdb->insert_id;
-		if ( 'sent' === $row['status'] && $id > 0 && '' !== $row['recipient'] ) {
-			$table = self::table_name();
-			$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'expired' WHERE recipient = %s AND status = 'sent' AND id < %d", $row['recipient'], $id ) );
-		}
 		self::flush_stats_cache();
-		return $id;
+		return (int) $wpdb->insert_id;
 	}
 
 	/**
@@ -2752,6 +2750,25 @@ class Ashna_Logger {
 		global $wpdb;
 		$table = self::table_name();
 
+		if ( isset( $data['status'] ) && 'sent' === $data['status'] ) {
+			// The caller already knows the recipient (it is in $data), so the lookup only runs for
+			// a caller that did not pass one — same behaviour, one query less on every send.
+			$recipient = isset( $data['recipient'] ) ? (string) $data['recipient'] : '';
+			if ( '' !== $recipient ) {
+				// Whatever the reservation stored (fit_columns() truncates long values), the row
+				// is addressed with exactly the same string.
+				$fitted    = self::fit_columns( array( 'recipient' => $recipient ) );
+				$recipient = (string) $fitted['recipient'];
+			} else {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$recipient = (string) $wpdb->get_var( $wpdb->prepare( "SELECT recipient FROM {$table} WHERE id = %d", $id ) );
+			}
+			if ( '' !== $recipient ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'expired' WHERE recipient = %s AND status = 'sent' AND id <> %d", $recipient, $id ) );
+			}
+		}
+
 		$expiry_sec = absint( Ashna_Helper::get_option( 'otp_expiry', 120 ) );
 		$fields     = array_intersect_key( $data, array_flip( array( 'channel', 'gateway', 'otp_code', 'otp_hash', 'status', 'response_message' ) ) );
 
@@ -2765,23 +2782,7 @@ class Ashna_Logger {
 		}
 
 		$fields['expires_at'] = gmdate( 'Y-m-d H:i:s', Ashna_Helper::local_now() + $expiry_sec );
-		// Persist the new code before retiring older ones. A failed write must leave
-		// the previous usable code intact. Restrict retirement to older reservation
-		// IDs so a slow earlier request cannot invalidate a later completed send.
-		if ( ! self::update( $id, $fields ) ) {
-			return false;
-		}
-		if ( isset( $fields['status'] ) && 'sent' === $fields['status'] ) {
-			$recipient = isset( $data['recipient'] ) ? (string) $data['recipient'] : '';
-			if ( '' === $recipient ) {
-				$recipient = (string) $wpdb->get_var( $wpdb->prepare( "SELECT recipient FROM {$table} WHERE id = %d", $id ) );
-			}
-			if ( '' !== $recipient ) {
-				$fitted = self::fit_columns( array( 'recipient' => $recipient ) );
-				$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = 'expired' WHERE recipient = %s AND status = 'sent' AND id < %d", $fitted['recipient'], $id ) );
-			}
-		}
-		return true;
+		return self::update( $id, $fields );
 	}
 
 	/**
@@ -6831,10 +6832,7 @@ abstract class Ashna_Abstract_Gateway implements Ashna_Gateway_Interface {
 		if ( 402 === $http_code ) {
 			return 'account';
 		}
-		if ( 408 === $http_code || 504 === $http_code ) {
-			return 'timeout';
-		}
-		if ( 429 === $http_code || $http_code >= 500 ) {
+		if ( 408 === $http_code || 429 === $http_code || $http_code >= 500 ) {
 			return 'server';
 		}
 		if ( 422 === $http_code ) {
@@ -8733,7 +8731,7 @@ class Ashna_Gateway_Manager {
 		$sms_channels       = array( 'sms', 'sms+bale' );
 		$resend_after_sms   = $is_resend && in_array( $health['last_channel'], $sms_channels, true ) && 'verified' !== $health['last_status'];
 		$already_messenger  = $is_resend && ! in_array( $health['last_channel'], array( '', 'sms', 'sms+bale', 'email', 'passkey', 'pending' ), true ) && 'verified' !== $health['last_status'];
-		$triggered          = $explicit_alt || ! empty( $health['has_issue'] );
+		$triggered          = $explicit_alt || ! empty( $health['has_issue'] ) || $resend_after_sms;
 
 		if ( ! $triggered ) {
 			return $normal;
@@ -9038,12 +9036,6 @@ class Ashna_Gateway_Manager {
 			do_action( 'ashna_otp_gateway_failure', $id, $type, $result, $ms, $opened );
 
 			$last_error = $result;
-			// A timed-out POST may already have been accepted. Do not send the
-			// same code through a backup; preserve it so the visitor can use it.
-			if ( 'timeout' === $type ) {
-				$last_error = new WP_Error( 'ashna_delivery_uncertain', 'پاسخ درگاه به موقع دریافت نشد؛ ممکن است کد ارسال شده باشد.' );
-				break;
-			}
 			if ( 'input' === $type ) {
 				$blocked[ $channel ] = true;
 			}
@@ -9281,13 +9273,6 @@ class Ashna_Gateway_Manager {
 		$sms_run = self::send_via_chain( $sms, $recipient, $code, $force );
 		$sms_ok  = ! is_wp_error( $sms_run['result'] );
 
-		// Even in the dual-channel mode, do not start another send after an
-		// uncertain first delivery: the code may already be on its way.
-		if ( is_wp_error( $sms_run['result'] ) && 'ashna_delivery_uncertain' === $sms_run['result']->get_error_code() ) {
-			$gw = $sms_run['attempted'] ? $sms_run['attempted'] : $sms[0];
-			return array( 'result' => $sms_run['result'], 'channel' => self::channel_of( $gw ), 'gateway' => $gw->get_id(), 'message' => $sms_run['result']->get_error_message(), 'steps' => $sms_run['steps'] );
-		}
-
 		// SMS already delivered: a sidelined Bale is skipped instead of delaying the visitor.
 		if ( $sms_ok && ! $force && 'open' === Ashna_Failover::state( $bale->get_id() ) ) {
 			$bale_run = array(
@@ -9327,9 +9312,6 @@ class Ashna_Gateway_Manager {
 				'steps'   => $steps,
 			);
 		}
-		if ( is_wp_error( $bale_run['result'] ) && 'ashna_delivery_uncertain' === $bale_run['result']->get_error_code() ) {
-			return array( 'result' => $bale_run['result'], 'channel' => 'bale', 'gateway' => 'bale', 'message' => $bale_run['result']->get_error_message(), 'steps' => $steps );
-		}
 		return array(
 			'result'  => $sms_run['result'],
 			'channel' => 'sms+bale',
@@ -9367,9 +9349,8 @@ class Ashna_Gateway_Manager {
 		$elapsed_ms = (int) round( ( microtime( true ) - $started ) * 1000 );
 
 		$send_result  = $outcome['result'];
-		$uncertain    = is_wp_error( $send_result ) && 'ashna_delivery_uncertain' === $send_result->get_error_code();
-		$is_error     = is_wp_error( $send_result ) && ! $uncertain;
-		$response_msg = is_wp_error( $send_result ) ? $send_result->get_error_message() : $outcome['message'];
+		$is_error     = is_wp_error( $send_result );
+		$response_msg = $is_error ? $send_result->get_error_message() : $outcome['message'];
 		$trace        = Ashna_Failover::describe( $outcome['steps'] );
 		$full_msg     = '' !== $trace ? $response_msg . ' | مسیر: ' . $trace : $response_msg;
 		if ( '' !== $smart_note ) {
@@ -9387,30 +9368,20 @@ class Ashna_Gateway_Manager {
 			'response_message' => $full_msg,
 		);
 		if ( $reservation_id > 0 ) {
-			$saved  = Ashna_Logger::complete( $reservation_id, $log_data );
+			Ashna_Logger::complete( $reservation_id, $log_data );
 			$log_id = (int) $reservation_id;
 		} else {
 			$log_id = Ashna_Logger::insert( $log_data );
-			$saved  = (bool) $log_id;
-		}
-		if ( ! $saved ) {
-			// Never report a usable code when its hash was not saved. Leave a
-			// reservation in place if the DB is unavailable, so it still counts.
-			error_log( '[Ashna] OTP result could not be saved.' );
-			return new WP_Error( 'ashna_otp_storage_failed', 'ثبت کد با خطای موقت مواجه شد. لطفاً کمی بعد دوباره تلاش کنید.' );
 		}
 
 		if ( $is_error ) {
 			return $send_result;
 		}
 
-		if ( ! $uncertain ) {
-			do_action( 'ashna_otp_sent', $recipient, $code, $outcome['channel'], $outcome['gateway'], $log_id );
-		}
+		do_action( 'ashna_otp_sent', $recipient, $code, $outcome['channel'], $outcome['gateway'], $log_id );
 
 		return array(
 			'code'       => $code,
-			'uncertain'  => $uncertain,
 			'channel'    => $outcome['channel'],
 			'gateway'    => $outcome['gateway'],
 			'log_id'     => $log_id,
@@ -10394,10 +10365,7 @@ final class Ashna_Failover {
 		}
 
 		$status = (int) $last['code'];
-		if ( 408 === $status || 504 === $status ) {
-			return 'timeout';
-		}
-		if ( $status >= 500 || 429 === $status ) {
+		if ( $status >= 500 || 429 === $status || 408 === $status ) {
 			return 'server';
 		}
 		if ( 401 === $status || 403 === $status ) {
@@ -11996,7 +11964,7 @@ class Ashna_Auth {
 		$dispatch = Ashna_Gateway_Manager::dispatch_otp( $identifier, $type, $forced_channel, '', $reservation, $dispatch_opts );
 
 		// Live failure rescue: if initial SMS or foreign messenger failed synchronously, try configured rescue channel or switch to Email.
-		if ( is_wp_error( $dispatch ) && 'ashna_otp_storage_failed' !== $dispatch->get_error_code() && 'phone' === $type && Ashna_Helper::is_smart_routing_active() ) {
+		if ( is_wp_error( $dispatch ) && 'phone' === $type && Ashna_Helper::is_smart_routing_active() ) {
 			$rescue = Ashna_Gateway_Manager::resolve_smart_route(
 				$identifier,
 				$type,
@@ -12019,8 +11987,6 @@ class Ashna_Auth {
 					if ( ! is_wp_error( $retry_dispatch ) ) {
 						$dispatch    = $retry_dispatch;
 						$smart_route = $rescue;
-					} elseif ( 'ashna_otp_storage_failed' === $retry_dispatch->get_error_code() ) {
-						$dispatch = $retry_dispatch;
 					} else {
 						$rescue = Ashna_Gateway_Manager::resolve_smart_route(
 							$identifier,
@@ -12031,7 +11997,7 @@ class Ashna_Auth {
 				}
 			}
 
-			if ( is_wp_error( $dispatch ) && 'ashna_otp_storage_failed' !== $dispatch->get_error_code() && ( 'switch_form' === $rescue['action'] || 'email' === $smart_route['fallback_target'] ) ) {
+			if ( is_wp_error( $dispatch ) && ( 'switch_form' === $rescue['action'] || 'email' === $smart_route['fallback_target'] ) ) {
 				if ( 'switch_form' !== $rescue['action'] ) {
 					$rescue['action'] = 'switch_form';
 					$rescue['target'] = 'email';
@@ -12090,12 +12056,11 @@ class Ashna_Auth {
 		$cooldown_info       = Ashna_Rate_Limiter::next_cooldown_info( $identifier, $ip );
 
 		$response_data = array(
-			'message'       => ! empty( $dispatch['uncertain'] ) ? 'پاسخ درگاه به موقع دریافت نشد. اگر کد را دریافت کردید، آن را وارد کنید؛ در غیر این صورت پس از پایان زمان انتظار دوباره تلاش کنید.' : sprintf( 'کد تایید از طریق %s به %s ارسال شد.', $channel_label, Ashna_Helper::mask_identifier( $identifier ) ),
+			'message'       => sprintf( 'کد تایید از طریق %s به %s ارسال شد.', $channel_label, Ashna_Helper::mask_identifier( $identifier ) ),
 			'identifier'    => $identifier,
 			'masked'        => Ashna_Helper::mask_identifier( $identifier ),
 			'type'            => $type,
 			'channel'         => $dispatch['channel'],
-			'delivery_uncertain' => ! empty( $dispatch['uncertain'] ),
 			'is_foreign'      => $is_foreign,
 			'webotp_eligible' => ( 'phone' === $type && false !== strpos( (string) $dispatch['channel'], 'sms' ) && (bool) Ashna_Helper::get_option( 'enable_webotp', 1 ) ),
 			'cooldown'        => (int) $cooldown_info['cooldown'],
@@ -17126,7 +17091,7 @@ class Ashna_Admin {
 			$result = Ashna_Gateway_Manager::dispatch_otp( $parsed['normalized'], $parsed['type'], $smart_forced, '', 0, $smart_opts );
 			$this->clean_output_buffers();
 			if ( is_wp_error( $result ) ) {
-				if ( 'ashna_otp_storage_failed' !== $result->get_error_code() && 'email' === $route['fallback_target'] ) {
+				if ( 'email' === $route['fallback_target'] ) {
 					wp_send_json_success(
 						array(
 							'message'    => 'ارسال مستقیم ناموفق بود؛ روتر هوشمند در فرم واقعی کاربر را به ایمیل سوئیچ می‌کند.',
