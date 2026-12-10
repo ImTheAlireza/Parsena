@@ -4146,7 +4146,7 @@
             <div class="rh-skel pill" aria-hidden="true"></div><div class="muted">در حال دریافت سفارش‌ها…</div>
           </div>
         </section>
-        ${isVar && canOrder ? `<label>متغیر سفارش سریع <div class="select"><select id="pdOrderVariation"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></label>` : ''}
+        ${isVar && canOrder ? `<label class="pd-order-var">متغیر سفارش سریع <div class="select"><select id="pdOrderVariation"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></label>` : ''}
       </div>
       <div class="d-foot pd-foot">
         <button type="submit" form="pdQuickForm" class="btn primary pd-foot-save">ذخیره تغییرات</button>

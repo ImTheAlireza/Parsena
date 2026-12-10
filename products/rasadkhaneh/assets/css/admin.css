@@ -2530,10 +2530,12 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 /* ==========================================================================
    UI fixes: product quick form, sales-chart data table, tracking preview loading
    ========================================================================== */
-/* Quick-order variation select: full width so the chevron sits inside the box;
-   same 36px control height as the rest of the drawer; a gap below its label. */
-.rasadkhaneh-root .pd-quick-form .select{display:block;width:100%;margin-block-start:6px}
-.rasadkhaneh-root .pd-quick-form .select select{display:block;width:100%;height:36px;box-sizing:border-box}
+/* Quick-order variation picker: label text on its own line, select below it at full width
+   (chevron inside the box), same 36px control height as the other fields. */
+.rasadkhaneh-root label.pd-order-var{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;margin-top:12px;font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.rasadkhaneh-root label.pd-order-var > .select{display:block;width:100%}
+.rasadkhaneh-root label.pd-order-var > .select select{width:100%;height:36px;box-sizing:border-box;font-size:12.5px}
+.rasadkhaneh-root .pd-quick-form .select select{height:36px}
 .rasadkhaneh-root .pd-quick-form .rh-ctl-input:not([type="checkbox"]){height:36px}
 
 /* "داده‌های نمودار تعداد فروش" sits below the bar chart with breathing room */
