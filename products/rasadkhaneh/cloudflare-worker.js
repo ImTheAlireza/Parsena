@@ -235,11 +235,26 @@ function parseSiteRecord(raw) {
   try { return JSON.parse(raw); } catch { return null; }
 }
 
+async function loadChatSite(kv, platform, chatId) {
+  return parseSiteRecord(await getChatSiteRecord(kv, platform, chatId));
+}
+
+// Posts a signed callback and parses the JSON body. json is null when the body is not JSON.
+// A failure to read the body is not swallowed here: it propagates to the caller's catch, as before.
+async function postSiteCallbackJson(site, payload, options) {
+  const res = await postSiteCallback(site, payload, options);
+  const raw = await res.text();
+  let json = null;
+  try { json = JSON.parse(raw); } catch { json = null; }
+  return { status: res.status, json };
+}
+
 function messengerActor(from, label) {
   return from?.username ? `@${from.username}` : (from?.first_name || label);
 }
 
-async function postSiteCallback(site, payload) {
+// allowRedirect: the group-command path has always followed redirects; order/receipt callbacks refuse them.
+async function postSiteCallback(site, payload, { allowRedirect = false } = {}) {
   const body = JSON.stringify(payload);
   const ts = String(Math.floor(Date.now() / 1000));
   const ctrl = new AbortController();
@@ -255,10 +270,10 @@ async function postSiteCallback(site, payload) {
         'X-Rasadkhaneh-Signature': await hmacHex(`${ts}.${body}`, site.sec)
       },
       body,
-      redirect: 'manual',
+      redirect: allowRedirect ? 'follow' : 'manual',
       signal: ctrl.signal
     });
-    if (res.status >= 300 && res.status < 400) {
+    if (!allowRedirect && res.status >= 300 && res.status < 400) {
       throw new Error(`Unexpected redirect (${res.status})`);
     }
     return res;
@@ -386,7 +401,7 @@ async function handleWebhookUpdate(update, env, ctx) {
         ).toUpperCase();
         const photos = Array.isArray(msg.photo) ? msg.photo : [];
         if (trackingCode || photos.length) {
-          const site = parseSiteRecord(await getChatSiteRecord(env.RASADKHANEH_KV, platform, msg.chat.id));
+          const site = await loadChatSite(env.RASADKHANEH_KV, platform, msg.chat.id);
           if (!site?.url || !site.sec || isLocalSiteUrl(site.url)) return;
 
           const photoUrl = photos.length && env.HUB_SECRET
@@ -397,7 +412,7 @@ async function handleWebhookUpdate(update, env, ctx) {
           let wpJson = null;
           let wpStatus = 0;
           try {
-            const wpRes = await postSiteCallback(site, {
+            ({ status: wpStatus, json: wpJson } = await postSiteCallbackJson(site, {
               action: 'reply_tracking',
               tracking_code: trackingCode,
               raw_text: rawText,
@@ -408,10 +423,7 @@ async function handleWebhookUpdate(update, env, ctx) {
               actor: messengerActor(msg.from, label),
               platform,
               platform_label: label
-            });
-            wpStatus = wpRes.status;
-            const rawWp = await wpRes.text();
-            try { wpJson = JSON.parse(rawWp); } catch { wpJson = null; }
+            }));
           } catch (e) {
             if (trackingCode) {
               const reason = e?.name === 'AbortError' ? 'Timeout' : String(e?.message || 'Network').slice(0, 60);
@@ -499,30 +511,12 @@ async function handleWebhookUpdate(update, env, ctx) {
           return;
         }
 
-        const reqBody = JSON.stringify({ cmd, arg, platform });
-        const ts = String(Math.floor(Date.now() / 1000));
-        const sig = await hmacHex(`${ts}.${reqBody}`, site.sec);
-
         let wpJson = null;
         let httpInfo = '';
         try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 20000);
-          const wpRes = await fetch(site.url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
-              'X-Rasadkhaneh-Timestamp': ts,
-              'X-Rasadkhaneh-Signature': sig
-            },
-            body: reqBody,
-            signal: ctrl.signal
-          });
-          clearTimeout(timer);
-          httpInfo = 'HTTP ' + wpRes.status;
-          const rawWp = await wpRes.text();
-          try { wpJson = JSON.parse(rawWp); } catch { wpJson = null; }
+          const wpResult = await postSiteCallbackJson(site, { cmd, arg, platform }, { allowRedirect: true });
+          httpInfo = 'HTTP ' + wpResult.status;
+          wpJson = wpResult.json;
         } catch (e) {
           const isTimeout = (e && e.name === 'AbortError');
           await replyToGroup(
@@ -656,7 +650,7 @@ async function handleWebhookUpdate(update, env, ctx) {
 
     if (isReceipt) {
       const chatId = cb.message?.chat?.id;
-      const chatSite = chatId && parseSiteRecord(await getChatSiteRecord(env.RASADKHANEH_KV, platform, chatId));
+      const chatSite = chatId && await loadChatSite(env.RASADKHANEH_KV, platform, chatId);
       if (chatSite?.url !== site.url || chatSite?.sec !== site.sec) {
         await answerCallback('این گروه به فروشگاه این رسید متصل نیست.', true);
         return;
@@ -666,7 +660,7 @@ async function handleWebhookUpdate(update, env, ctx) {
     let wpJson = null;
     let wpStatus = 0;
     try {
-      const wpRes = await postSiteCallback(site, {
+      ({ status: wpStatus, json: wpJson } = await postSiteCallbackJson(site, {
         ...(isReceipt ? {
           action: 'receipt_decision',
           decision: value,
@@ -677,10 +671,7 @@ async function handleWebhookUpdate(update, env, ctx) {
         actor: messengerActor(cb.from, label),
         platform,
         platform_label: label
-      });
-      wpStatus = wpRes.status;
-      const rawWp = await wpRes.text();
-      try { wpJson = JSON.parse(rawWp); } catch { wpJson = null; }
+      }));
     } catch (e) {
       const reason = e?.name === 'AbortError' ? 'Timeout' : String(e?.message || '').slice(0, 70);
       await answerCallback(`عدم دسترسی موقت به وب‌سایت فروشگاه.${reason ? `\n(${reason})` : ''}`, true);
@@ -796,7 +787,7 @@ export default {
           name: body.site.name || ''
         });
         const existingSite = parseSiteRecord(await env.RASADKHANEH_KV.get(`site:${body.site.id}`));
-        const chatSite = parseSiteRecord(await getChatSiteRecord(env.RASADKHANEH_KV, platform, decoded.c));
+        const chatSite = await loadChatSite(env.RASADKHANEH_KV, platform, decoded.c);
         const proven = !existingSite
           || existingSite.sec === body.site.callback_secret
           || (chatSite && chatSite.url === existingSite.url && chatSite.sec === existingSite.sec);
