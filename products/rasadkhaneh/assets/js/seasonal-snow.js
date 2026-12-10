@@ -27,9 +27,12 @@
 		storageKey: 'rasadkhaneh_admin_seasonal_snow',
 		seenStorageKey: 'rasadkhaneh_admin_seasonal_seen',
 		canvasId: 'rh-snow-canvas',
+		// .kpis is the rounded card that actually wraps the KPI cells (its own
+		// border-radius is what the snow profile must follow). The .kpi cells
+		// themselves have square corners, so snow on them floated at the corners.
 		targetSelector: [
 			'.card',
-			'.kpi'
+			'.kpis'
 		].join(', '),
 		maxSnowHeight: 9.2,
 		maxOverhang: 4.8,
