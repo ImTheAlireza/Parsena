@@ -262,6 +262,21 @@ async function handleWebhookUpdate(update, env, ctx) {
     const isTokenCmd = /^\/(token|connect|start)(@\S+)?$/i.test(txt);
 
     if ((chatType === 'group' || chatType === 'supergroup') && (isTokenCmd || isBotAdded)) {
+      // The group token lets its holder push messages into the chat, so only group admins may request it.
+      if (isTokenCmd && !isBotAdded) {
+        const memberRes = msg.from?.id
+          ? await callBotApi(platform, botToken, 'getChatMember', { chat_id: msg.chat.id, user_id: msg.from.id }).catch(() => null)
+          : null;
+        const role = memberRes?.ok ? memberRes.result?.status : '';
+        if (!['creator', 'administrator'].includes(role)) {
+          await sendOrEditMessage(platform, botToken, 'sendMessage', {
+            chat_id: msg.chat.id,
+            text: '⛔ فقط مدیران گروه می‌توانند توکن اتصال را دریافت کنند.',
+            ...(threadId > 0 ? { message_thread_id: threadId } : {})
+          });
+          return;
+        }
+      }
       const groupToken = await createGroupToken(
         msg.chat.id,
         threadId,
