@@ -3,7 +3,7 @@
  * Plugin Name:       رصدخانه — میز کار سفارش‌های ووکامرس
  * Plugin URI:        https://github.com/ImTheAlireza/Parsena
  * Description:       رصدخانه، اتاق فرمان سفارش‌های ووکامرس: دید کامل بر سفارش‌ها، پیگیری مشتری، ربات و گروه تلگرام و گزارش‌های فروش.
- * Version:           2.0.1
+ * Version:           2.0.2
  * Author:            Rasadkhaneh
  * Text Domain:       rasadkhaneh
  * Domain Path:       /languages
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'RASADKHANEH_VERSION', '2.0.1' );
+define( 'RASADKHANEH_VERSION', '2.0.2' );
 define( 'RASADKHANEH_FILE', __FILE__ );
 define( 'RASADKHANEH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'RASADKHANEH_URL', plugin_dir_url( __FILE__ ) );
