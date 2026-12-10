@@ -341,11 +341,13 @@ function sfog_is_broken_fake_email( $email ) {
 
 function sfog_fix_broken_emails() {
 	if ( ! function_exists( 'wc_get_orders' ) ) return 0;
+	// Only touch orders created by this generator. Real customer orders must never be rewritten.
 	$orders = wc_get_orders( array(
-		'limit'  => -1,
-		'return' => 'objects',
-		'type'   => 'shop_order',
-		'status' => array_keys( wc_get_order_statuses() ),
+		'limit'       => -1,
+		'return'      => 'objects',
+		'type'        => 'shop_order',
+		'status'      => array_keys( wc_get_order_statuses() ),
+		'created_via' => 'sfog_fake_generator',
 	) );
 	$fixed = 0;
 	foreach ( $orders as $order ) {
