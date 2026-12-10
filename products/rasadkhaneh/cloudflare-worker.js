@@ -436,6 +436,12 @@ async function handleWebhookUpdate(update, env, ctx) {
         const cmd = cmdMatch[1].toLowerCase();
         const arg = (cmdMatch[2] || '').trim();
 
+        // /order returns customer name, phone and address. Only group admins may read it.
+        if (cmd === 'order' && !isGroupAdminRole(await getChatRole(platform, botToken, msg.chat.id, msg.from?.id))) {
+          await replyToGroup('⛔ نمایش جزئیات سفارش (شامل اطلاعات مشتری) فقط برای مدیران گروه مجاز است.', null, msg.message_id).catch(() => {});
+          return;
+        }
+
         if (!env.RASADKHANEH_KV) {
           await replyToGroup(
             '⚠️ <b>دستور در گروه فعال نشده است.</b>\n\n' +
