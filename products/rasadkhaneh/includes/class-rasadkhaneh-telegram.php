@@ -1183,10 +1183,6 @@ class Rasadkhaneh_Telegram {
 		if ( $prev_state === $state_token ) {
 			return false;
 		}
-		if ( function_exists( 'update_post_meta' ) ) {
-			update_post_meta( $pid, '_rasadkhaneh_tg_stock_state', $state_token );
-		}
-
 		$parent_id  = method_exists( $product, 'get_parent_id' ) ? (int) $product->get_parent_id() : 0;
 		$title      = (string) $product->get_name();
 		$var_detail = '';
@@ -1251,6 +1247,11 @@ class Rasadkhaneh_Telegram {
 			$settings,
 			false
 		);
+
+		// Store the state only after the send did not fail, so a failed alert is retried on the next stock change.
+		if ( ! is_wp_error( $res ) && function_exists( 'update_post_meta' ) ) {
+			update_post_meta( $pid, '_rasadkhaneh_tg_stock_state', $state_token );
+		}
 
 		return ! is_wp_error( $res );
 	}
