@@ -185,17 +185,27 @@ function messengerActor(from, label) {
 
 async function postSiteCallback(site, payload) {
   const body = JSON.stringify(payload);
-  return fetch(site.url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
-      'X-Rasadkhaneh-Signature': await hmacHex(body, site.sec)
-    },
-    body,
-    redirect: 'error',
-    signal: AbortSignal.timeout(20000)
-  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const res = await fetch(site.url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
+        'X-Rasadkhaneh-Signature': await hmacHex(body, site.sec)
+      },
+      body,
+      redirect: 'manual',
+      signal: ctrl.signal
+    });
+    if (res.status >= 300 && res.status < 400) {
+      throw new Error(`Unexpected redirect (${res.status})`);
+    }
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function webhookKey(platform, secret) {
@@ -305,7 +315,8 @@ async function handleWebhookUpdate(update, env, ctx) {
             : '';
           if (!trackingCode && !photoUrl) return;
 
-          let wpJson;
+          let wpJson = null;
+          let wpStatus = 0;
           try {
             const wpRes = await postSiteCallback(site, {
               action: 'reply_tracking',
@@ -319,8 +330,21 @@ async function handleWebhookUpdate(update, env, ctx) {
               platform,
               platform_label: label
             });
-            wpJson = await wpRes.json();
-          } catch {
+            wpStatus = wpRes.status;
+            const rawWp = await wpRes.text();
+            try { wpJson = JSON.parse(rawWp); } catch { wpJson = null; }
+          } catch (e) {
+            if (trackingCode) {
+              const reason = e?.name === 'AbortError' ? 'Timeout' : String(e?.message || 'Network').slice(0, 60);
+              await replyToGroup(`⚠️ اتصال به فروشگاه برای ثبت کد رهگیری برقرار نشد (${reason}).`, null, msg.message_id).catch(() => {});
+            }
+            return;
+          }
+
+          if (!wpJson) {
+            if (trackingCode) {
+              await replyToGroup(`⚠️ پاسخ فروشگاه برای ثبت کد رهگیری معتبر نبود (HTTP ${wpStatus}).`, null, msg.message_id).catch(() => {});
+            }
             return;
           }
 
@@ -511,7 +535,8 @@ async function handleWebhookUpdate(update, env, ctx) {
       }
     }
 
-    let wpJson;
+    let wpJson = null;
+    let wpStatus = 0;
     try {
       const wpRes = await postSiteCallback(site, {
         ...(isReceipt ? {
@@ -525,9 +550,17 @@ async function handleWebhookUpdate(update, env, ctx) {
         platform,
         platform_label: label
       });
-      wpJson = await wpRes.json();
-    } catch {
-      await answerCallback('عدم دسترسی موقت به وب‌سایت فروشگاه.', true);
+      wpStatus = wpRes.status;
+      const rawWp = await wpRes.text();
+      try { wpJson = JSON.parse(rawWp); } catch { wpJson = null; }
+    } catch (e) {
+      const reason = e?.name === 'AbortError' ? 'Timeout' : String(e?.message || '').slice(0, 70);
+      await answerCallback(`عدم دسترسی موقت به وب‌سایت فروشگاه.${reason ? `\n(${reason})` : ''}`, true);
+      return;
+    }
+
+    if (!wpJson) {
+      await answerCallback(`پاسخ سایت فروشگاه قابل خواندن نبود (HTTP ${wpStatus}).`, true);
       return;
     }
 
@@ -685,7 +718,7 @@ export default {
       if (botToken) {
         const fileUrl = `${botApiOrigin(platform)}/file/bot${botToken}/${segments.map(encodeURIComponent).join('/')}`;
         try {
-          const photo = await fetch(fileUrl, { redirect: 'error' });
+          const photo = await fetch(fileUrl, { redirect: 'manual' });
           if (photo.ok) {
             return new Response(photo.body, { headers: {
               'Content-Type': photo.headers.get('Content-Type') || 'application/octet-stream',

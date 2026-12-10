@@ -103,6 +103,16 @@ class Rasadkhaneh_Admin {
 			'tracking_subtitle'      => '',
 			'tracking_btn_text'      => '',
 			'quick_notes'            => $this->get_default_quick_notes(),
+			// SMS drivers
+			'sms_driver'             => 'none',
+			'sms_api_key'            => '',
+			'sms_username'           => '',
+			'sms_password'           => '',
+			'sms_sender'             => '',
+			'sms_pattern_tracking'   => '',
+			'sms_pattern_receipt_ok' => '',
+			'sms_pattern_receipt_reject' => '',
+			'sms_webhook_url'        => '',
 		);
 		if ( class_exists( 'Rasadkhaneh_Telegram' ) ) {
 			$defaults = array_merge( $defaults, Rasadkhaneh_Telegram::get_default_settings() );
@@ -371,7 +381,6 @@ class Rasadkhaneh_Admin {
 					'restored'           => __( 'سفارش‌ها با موفقیت بازیابی شدند', 'rasadkhaneh' ),
 					'forceDeleted'       => __( 'سفارش‌ها برای همیشه حذف شدند', 'rasadkhaneh' ),
 					'bulkStatus'         => __( 'وضعیت سفارش‌های انتخاب‌شده تغییر کرد', 'rasadkhaneh' ),
-					'invoiceReady'       => __( 'فاکتور برای چاپ آماده شد', 'rasadkhaneh' ),
 				),
 			)
 		);
