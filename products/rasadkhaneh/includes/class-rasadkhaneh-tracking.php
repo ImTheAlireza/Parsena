@@ -764,7 +764,7 @@ class Rasadkhaneh_Tracking {
 			return $order;
 		} );
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
 
 		$sent = $telegram->send_receipt_to_group( $result, Rasadkhaneh_Telegram::get_order_receipt_url( $result ) );

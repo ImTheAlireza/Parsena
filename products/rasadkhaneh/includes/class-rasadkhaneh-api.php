@@ -1699,7 +1699,7 @@ class Rasadkhaneh_API {
 		$actor    = sanitize_text_field( wp_get_current_user()->display_name ) ?: __( 'مدیر فروشگاه', 'rasadkhaneh' );
 		$result   = Rasadkhaneh_Telegram::instance()->review_receipt( $id, $decision, $revision, $actor );
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
 		wp_send_json_success( array( 'order' => $this->order_to_detail( $result['order'] ), 'toast' => $result['toast'] ) );
 	}
@@ -4102,7 +4102,7 @@ class Rasadkhaneh_API {
 		set_transient( $limit, 1, 30 );
 		$result = Rasadkhaneh_Telegram::instance()->send_test_sms( ltrim( $phone, '+' ) );
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
 		wp_send_json_success( array( 'message' => __( 'سرویس پیامک درخواست آزمایشی را پذیرفت.', 'rasadkhaneh' ) ) );
 	}

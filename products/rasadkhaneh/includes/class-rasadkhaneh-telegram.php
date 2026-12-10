@@ -1884,7 +1884,7 @@ class Rasadkhaneh_Telegram {
 		if ( 'receipt_decision' === ( $data['action'] ?? '' ) ) {
 			$result = $this->handle_receipt_decision( $data );
 			if ( is_wp_error( $result ) ) {
-				wp_send_json_error( array( 'toast' => $result->get_error_message() ), $result->get_error_data() );
+				wp_send_json_error( array( 'toast' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 			}
 			wp_send_json_success( $result );
 		}
@@ -1910,6 +1910,10 @@ class Rasadkhaneh_Telegram {
 		}
 
 		$wc_target = $allowed_map[ $next_status ];
+		// A refunded order is final: a bot button must not move it back into an active or cancelled state.
+		if ( 'refunded' === $order->get_status() && 'refunded' !== $wc_target ) {
+			wp_send_json_error( array( 'message' => 'Refunded orders cannot change status from a bot button.' ), 409 );
+		}
 		// Mark deduplication so our own status_changed hook doesn't send a duplicate fresh message
 		$this->runtime_sent[ 'ord_' . $order_id . '_' . $next_status ] = true;
 		$order->update_meta_data( '_rasadkhaneh_tg_last_status', $next_status );
