@@ -18,6 +18,28 @@ define( 'SFOG_VERSION', '1.0.0' );
 define( 'SFOG_OPTION', 'sfog_settings' );
 define( 'SFOG_CRON_HOOK', 'sfog_generate_fake_order_event' );
 
+/*
+ * Test-only guard. This tool creates fake orders and changes real order data, so it runs only on local or
+ * development sites, or when SFOG_ALLOW_FAKE_ORDERS is set to true in wp-config.php. On any other site no hook
+ * is registered and the plugin does nothing except show a notice.
+ */
+function sfog_is_test_environment() {
+	if ( defined( 'WP_ENVIRONMENT_TYPE' ) && in_array( WP_ENVIRONMENT_TYPE, array( 'local', 'development' ), true ) ) {
+		return true;
+	}
+	return defined( 'SFOG_ALLOW_FAKE_ORDERS' ) && true === SFOG_ALLOW_FAKE_ORDERS;
+}
+
+if ( ! sfog_is_test_environment() ) {
+	function sfog_disabled_notice() {
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'ابزار سفارش فیک فقط برای محیط تست فعال است. این افزونه را روی سایت واقعی نصب یا فعال نکنید، یا برای تست صریحاً SFOG_ALLOW_FAKE_ORDERS را true کنید.', 'rasadkhaneh-fake-orders' ) . '</p></div>';
+		}
+	}
+	add_action( 'admin_notices', 'sfog_disabled_notice' );
+	return;
+}
+
 register_activation_hook( __FILE__, 'sfog_activate' );
 register_deactivation_hook( __FILE__, 'sfog_deactivate' );
 
@@ -282,11 +304,17 @@ function sfog_fake_data() {
 	return compact( 'first_names', 'last_names', 'cities', 'streets', 'payments', 'statuses' );
 }
 
+/**
+ * Returns the IDs of the demo products created by this plugin.
+ * Real store products are never used, so fake orders cannot reduce their stock or show up in their sales.
+ */
 function sfog_ensure_dummy_products() {
 	$existing = wc_get_products( array(
-		'limit'  => 10,
-		'status' => 'publish',
-		'return' => 'ids',
+		'limit'      => 10,
+		'status'     => 'publish',
+		'return'     => 'ids',
+		'meta_key'   => '_sfog_demo_product', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		'meta_value' => 'yes', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 	) );
 	if ( ! empty( $existing ) ) {
 		return $existing;
@@ -311,6 +339,7 @@ function sfog_ensure_dummy_products() {
 		$product->set_status( 'publish' );
 		$product->set_catalog_visibility( 'visible' );
 		$product->set_manage_stock( false );
+		$product->update_meta_data( '_sfog_demo_product', 'yes' );
 		$id = $product->save();
 		if ( $id ) {
 			$ids[] = $id;
@@ -341,11 +370,13 @@ function sfog_is_broken_fake_email( $email ) {
 
 function sfog_fix_broken_emails() {
 	if ( ! function_exists( 'wc_get_orders' ) ) return 0;
+	// Only touch orders created by this generator. Real customer orders must never be rewritten.
 	$orders = wc_get_orders( array(
-		'limit'  => -1,
-		'return' => 'objects',
-		'type'   => 'shop_order',
-		'status' => array_keys( wc_get_order_statuses() ),
+		'limit'       => -1,
+		'return'      => 'objects',
+		'type'        => 'shop_order',
+		'status'      => array_keys( wc_get_order_statuses() ),
+		'created_via' => 'sfog_fake_generator',
 	) );
 	$fixed = 0;
 	foreach ( $orders as $order ) {

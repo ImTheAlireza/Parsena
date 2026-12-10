@@ -4146,7 +4146,7 @@
             <div class="rh-skel pill" aria-hidden="true"></div><div class="muted">در حال دریافت سفارش‌ها…</div>
           </div>
         </section>
-        ${isVar && canOrder ? `<label>متغیر سفارش سریع <div class="select"><select id="pdOrderVariation"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></label>` : ''}
+        ${isVar && canOrder ? `<label class="pd-order-var">متغیر سفارش سریع <div class="select"><select id="pdOrderVariation"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></label>` : ''}
       </div>
       <div class="d-foot pd-foot">
         <button type="submit" form="pdQuickForm" class="btn primary pd-foot-save">ذخیره تغییرات</button>
@@ -6202,6 +6202,7 @@
     }
 
     siteThemeProbe.probing = true;
+    setTrackingPreviewLoading(true);
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
@@ -6209,6 +6210,7 @@
 
     const cleanup = () => {
       siteThemeProbe.probing = false;
+      setTrackingPreviewLoading(false);
       if (frame.parentNode) frame.parentNode.removeChild(frame);
     };
 
@@ -6353,6 +6355,13 @@
 
     frame.src = targetUrl;
     document.body.appendChild(frame);
+  }
+
+  // The live preview stays blurred until the site's own styles have been read,
+  // so the unstyled fallback is never shown to the admin.
+  function setTrackingPreviewLoading(on) {
+    const card = $('#trkLivePreviewCard');
+    if (card) card.classList.toggle('is-loading', !!on);
   }
 
   function renderTrackingLivePreview() {
@@ -6575,6 +6584,8 @@
     if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
     if (s.auto_refresh) {
       autoRefreshTimer = setInterval(() => {
+        // Skip background tabs: each refresh hydrates orders and stats on the server.
+        if (document.visibilityState !== 'visible') return;
         if (state.openId === null && state.section === 'orders') {
           fetchOrders();
           fetchStats();

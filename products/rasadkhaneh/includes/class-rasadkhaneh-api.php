@@ -99,9 +99,7 @@ class Rasadkhaneh_API {
 	}
 
 	private function normalize_digits( $str ) {
-		$fa = array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩' );
-		$en = array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
-		return str_replace( $fa, $en, (string) $str );
+		return Rasadkhaneh_Date::to_en_digits( $str );
 	}
 
 	private function normalize_status( $status ) {
@@ -125,7 +123,7 @@ class Rasadkhaneh_API {
 		if ( 'trash' === $status ) {
 			return __( 'زباله‌دان', 'rasadkhaneh' );
 		}
-		$statuses = wc_get_order_statuses();
+		$statuses = Rasadkhaneh_Admin::order_statuses();
 		$key      = 'wc-' . $status;
 		if ( isset( $statuses[ $key ] ) ) {
 			return wp_strip_all_tags( $statuses[ $key ] );
@@ -134,91 +132,18 @@ class Rasadkhaneh_API {
 	}
 
 	private function get_timezone() {
-		if ( function_exists( 'wp_timezone' ) ) {
-			return wp_timezone();
-		}
-		$tz_string = get_option( 'timezone_string' );
-		if ( $tz_string ) {
-			try {
-				return new DateTimeZone( $tz_string );
-			} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-			}
-		}
-		$offset  = (float) get_option( 'gmt_offset', 0 );
-		$hours   = (int) $offset;
-		$minutes = abs( ( $offset - $hours ) * 60 );
-		$sign    = $offset < 0 ? '-' : '+';
-		return new DateTimeZone( sprintf( '%s%02d:%02d', $sign, abs( $hours ), $minutes ) );
+		return Rasadkhaneh_Date::timezone();
 	}
 
 	/**
 	 * Pure Gregorian to Jalali (Shamsi) conversion — immune to third-party date plugin double-conversion.
 	 */
 	public static function gregorian_to_jalali( $gy, $gm, $gd ) {
-		$gy  = (int) $gy;
-		$gm  = (int) $gm;
-		$gd  = (int) $gd;
-		$g_d_m = array( 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 );
-		$gy2   = ( $gm > 2 ) ? ( $gy + 1 ) : $gy;
-		$days  = 355666 + ( 365 * $gy ) + intdiv( $gy2 + 3, 4 ) - intdiv( $gy2 + 99, 100 ) + intdiv( $gy2 + 399, 400 ) + $gd + $g_d_m[ $gm - 1 ];
-		$jy    = -1595 + ( 33 * intdiv( $days, 12053 ) );
-		$days %= 12053;
-		$jy   += 4 * intdiv( $days, 1461 );
-		$days %= 1461;
-		if ( $days > 365 ) {
-			$jy   += intdiv( $days - 1, 365 );
-			$days  = ( $days - 1 ) % 365;
-		}
-		if ( $days < 186 ) {
-			$jm = 1 + intdiv( $days, 31 );
-			$jd = 1 + ( $days % 31 );
-		} else {
-			$jm = 7 + intdiv( $days - 186, 30 );
-			$jd = 1 + ( ( $days - 186 ) % 30 );
-		}
-		return array( $jy, $jm, $jd );
+		return Rasadkhaneh_Date::gregorian_to_jalali( $gy, $gm, $gd );
 	}
 
 	private function format_jalali_ts( $ts, $mode = 'date' ) {
-		$dt = ( new DateTimeImmutable( '@' . (int) $ts ) )->setTimezone( $this->get_timezone() );
-		$gy = (int) $dt->format( 'Y' );
-		$gm = (int) $dt->format( 'n' );
-		$gd = (int) $dt->format( 'j' );
-		list( $jy, $jm, $jd ) = self::gregorian_to_jalali( $gy, $gm, $gd );
-
-		$months = array(
-			1 => 'فروردین', 2 => 'اردیبهشت', 3 => 'خرداد', 4 => 'تیر',
-			5 => 'مرداد', 6 => 'شهریور', 7 => 'مهر', 8 => 'آبان',
-			9 => 'آذر', 10 => 'دی', 11 => 'بهمن', 12 => 'اسفند',
-		);
-		$weekdays = array(
-			'Sat' => 'شنبه', 'Sun' => 'یکشنبه', 'Mon' => 'دوشنبه',
-			'Tue' => 'سه‌شنبه', 'Wed' => 'چهارشنبه', 'Thu' => 'پنج‌شنبه', 'Fri' => 'جمعه',
-		);
-
-		$m_name = $months[ $jm ] ?? '';
-		$en     = array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
-		$fa     = array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹' );
-		$to_fa  = function( $v ) use ( $en, $fa ) {
-			return str_replace( $en, $fa, (string) $v );
-		};
-
-		if ( 'weekday' === $mode ) {
-			return $weekdays[ $dt->format( 'D' ) ] ?? '';
-		}
-		if ( 'short' === $mode ) {
-			return $to_fa( $jd ) . ' ' . $m_name;
-		}
-		if ( 'month' === $mode ) {
-			return $m_name . ' ' . $to_fa( $jy );
-		}
-		if ( 'time' === $mode ) {
-			return $to_fa( $dt->format( 'H:i' ) );
-		}
-		if ( 'full' === $mode ) {
-			return $to_fa( $jd ) . ' ' . $m_name . ' ' . $to_fa( $jy ) . ' — ' . $to_fa( $dt->format( 'H:i' ) );
-		}
-		return $to_fa( $jd ) . ' ' . $m_name . ' ' . $to_fa( $jy );
+		return Rasadkhaneh_Date::format( $ts, $mode, true );
 	}
 
 	private function get_local_day_bounds_utc( $days_ago = 0 ) {
@@ -810,7 +735,7 @@ class Rasadkhaneh_API {
 
 	private function compute_all_status_counts() {
 		$status_counts = array( 'all' => 0, 'trash' => 0 );
-		$all_statuses  = wc_get_order_statuses();
+		$all_statuses  = Rasadkhaneh_Admin::order_statuses();
 		$total_all     = 0;
 
 		foreach ( $all_statuses as $k => $label ) {
@@ -848,7 +773,7 @@ class Rasadkhaneh_API {
 		$latest = wc_get_orders(
 			array(
 				'type'    => 'shop_order',
-				'status'  => array_keys( wc_get_order_statuses() ),
+				'status'  => array_keys( Rasadkhaneh_Admin::order_statuses() ),
 				'limit'   => 1,
 				'orderby' => 'ID',
 				'order'   => 'DESC',
@@ -908,7 +833,7 @@ class Rasadkhaneh_API {
 				}
 			}
 
-			$search_statuses = ( 'trash' === $status_context ) ? 'trash' : array_keys( wc_get_order_statuses() );
+			$search_statuses = ( 'trash' === $status_context ) ? 'trash' : array_keys( Rasadkhaneh_Admin::order_statuses() );
 			$phone_args      = array(
 				'type'   => 'shop_order',
 				'status' => $search_statuses,
@@ -991,7 +916,7 @@ class Rasadkhaneh_API {
 				'orderby'      => 'date',
 				'order'        => 'DESC',
 				'date_created' => $days60_b['start_utc'] . '...' . $today_b['end_utc'],
-				'status'       => array_keys( wc_get_order_statuses() ),
+				'status'       => array_keys( Rasadkhaneh_Admin::order_statuses() ),
 			)
 		);
 
@@ -1298,7 +1223,7 @@ class Rasadkhaneh_API {
 			);
 		}
 		$bucket = $wpdb->prepare( "$bucket END", $bounds );
-		$statuses = array_keys( wc_get_order_statuses() );
+		$statuses = array_keys( Rasadkhaneh_Admin::order_statuses() );
 		$paid = array_values( array_intersect( $statuses, array_map( static function ( $s ) { return 'wc-' . $s; }, wc_get_is_paid_statuses() ) ) );
 		$list = static function ( $values ) use ( $wpdb ) {
 			return $values ? $wpdb->prepare( implode( ',', array_fill( 0, count( $values ), '%s' ) ), $values ) : 'NULL';
@@ -1465,7 +1390,7 @@ class Rasadkhaneh_API {
 			$wc_st          = $this->wc_status( $status );
 			$args['status'] = $this->is_hpos_enabled() ? array( 'wc-' . $wc_st, $wc_st ) : array( 'wc-' . $wc_st );
 		} else {
-			$args['status'] = array_keys( wc_get_order_statuses() );
+			$args['status'] = array_keys( Rasadkhaneh_Admin::order_statuses() );
 		}
 
 		// Delayed filter (+24h in pending/on-hold/processing)
@@ -1699,7 +1624,7 @@ class Rasadkhaneh_API {
 		$actor    = sanitize_text_field( wp_get_current_user()->display_name ) ?: __( 'مدیر فروشگاه', 'rasadkhaneh' );
 		$result   = Rasadkhaneh_Telegram::instance()->review_receipt( $id, $decision, $revision, $actor );
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
 		wp_send_json_success( array( 'order' => $this->order_to_detail( $result['order'] ), 'toast' => $result['toast'] ) );
 	}
@@ -1716,7 +1641,7 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => __( 'سفارش یافت نشد.', 'rasadkhaneh' ) ), 404 );
 		}
 		$wc_status = $this->wc_status( $status );
-		$allowed   = array_keys( wc_get_order_statuses() );
+		$allowed   = array_keys( Rasadkhaneh_Admin::order_statuses() );
 		if ( ! in_array( 'wc-' . $wc_status, $allowed, true ) ) {
 			wp_send_json_error( array( 'message' => __( 'وضعیت انتخاب‌شده معتبر نیست.', 'rasadkhaneh' ) ), 400 );
 		}
@@ -1945,12 +1870,27 @@ class Rasadkhaneh_API {
 		if ( ! is_array( $items_list ) || empty( $items_list ) ) {
 			wp_send_json_error( array( 'message' => __( 'لطفاً حداقل یک محصول به سفارش اضافه کنید.', 'rasadkhaneh' ) ), 400 );
 		}
+		if ( strlen( (string) $items_raw ) > 20000 || count( $items_list ) > 100 ) {
+			wp_send_json_error( array( 'message' => __( 'تعداد اقلام سفارش بیش از حد مجاز است (حداکثر ۱۰۰ قلم).', 'rasadkhaneh' ) ), 400 );
+		}
 		if ( '' === trim( $customer_name ) && '' === trim( $phone ) ) {
 			wp_send_json_error( array( 'message' => __( 'وارد کردن نام یا شماره موبایل مشتری الزامی است.', 'rasadkhaneh' ) ), 400 );
 		}
 
+		// A manual discount larger than the order would create an order with a negative total.
+		$estimated_subtotal = 0.0;
+		foreach ( $items_list as $it ) {
+			$est_prod = wc_get_product( absint( $it['product_id'] ?? 0 ) );
+			if ( $est_prod ) {
+				$estimated_subtotal += (float) $est_prod->get_price() * min( 9999, max( 1, absint( $it['qty'] ?? 1 ) ) );
+			}
+		}
+		if ( $discount_amount > $estimated_subtotal + $shipping_cost + 0.01 ) {
+			wp_send_json_error( array( 'message' => __( 'مبلغ تخفیف از مجموع سفارش بیشتر است.', 'rasadkhaneh' ) ), 400 );
+		}
+
 		$wc_status = $this->wc_status( $status );
-		$allowed   = array_keys( wc_get_order_statuses() );
+		$allowed   = array_keys( Rasadkhaneh_Admin::order_statuses() );
 		if ( ! in_array( 'wc-' . $wc_status, $allowed, true ) ) {
 			$wc_status = 'processing';
 		}
@@ -1963,7 +1903,7 @@ class Rasadkhaneh_API {
 		$added_count = 0;
 		foreach ( $items_list as $it ) {
 			$pid = absint( $it['product_id'] ?? 0 );
-			$qty = max( 1, absint( $it['qty'] ?? 1 ) );
+			$qty = min( 9999, max( 1, absint( $it['qty'] ?? 1 ) ) );
 			if ( ! $pid ) {
 				continue;
 			}
@@ -1998,11 +1938,11 @@ class Rasadkhaneh_API {
 		$order->set_address( $addr_data, 'billing' );
 		$order->set_address( $addr_data, 'shipping' );
 
-		if ( '' !== $email ) {
-			$existing_user = get_user_by( 'email', $email );
-			if ( $existing_user ) {
-				$order->set_customer_id( $existing_user->ID );
-			}
+		// Link to an account only when the admin picks one explicitly. Matching by typed email would attach
+		// this order (and its address and phone) to whichever existing customer has that address.
+		$link_user_id = absint( $_POST['customer_id'] ?? 0 );
+		if ( $link_user_id > 0 && get_userdata( $link_user_id ) ) {
+			$order->set_customer_id( $link_user_id );
 		}
 
 		if ( $shipping_cost > 0 || '' !== $shipping_title ) {
@@ -2069,8 +2009,15 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => __( 'مبلغ واردشده بیشتر از سقف قابل استرداد سفارش است.', 'rasadkhaneh' ) ), 400 );
 		}
 
+		$is_full_refund = abs( $amount - $max_refundable ) < 1;
+		// Items are restocked only through line items, and this form does not pick items. A partial refund
+		// with restock would silently restock nothing, so it is refused with a clear message instead.
+		if ( $restock && ! $is_full_refund ) {
+			wp_send_json_error( array( 'message' => __( 'بازگرداندن موجودی فقط با استرداد کامل مجاز است. برای استرداد جزئی، گزینه بازگرداندن موجودی را خاموش کنید.', 'rasadkhaneh' ) ), 400 );
+		}
+
 		$line_items = array();
-		if ( $restock && abs( $amount - $max_refundable ) < 1 ) {
+		if ( $restock && $is_full_refund ) {
 			foreach ( $order->get_items() as $item_id => $item ) {
 				$refunded_qty = abs( (int) $order->get_qty_refunded_for_item( $item_id ) );
 				$rem_qty      = max( 0, (int) $item->get_quantity() - $refunded_qty );
@@ -2099,9 +2046,10 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => $refund->get_error_message() ), 400 );
 		}
 
+		// The gateway is not called (refund_payment is false). The note must say so, or it reads as a completed payment refund.
 		$note_txt = sprintf(
 			/* translators: 1: refund amount, 2: optional reason */
-			__( 'استرداد وجه به مبلغ %1$s ثبت شد%2$s', 'rasadkhaneh' ),
+			__( 'مبلغ %1$s به‌عنوان استرداد در سفارش ثبت شد؛ بازپرداخت از درگاه انجام نشده و باید به‌صورت جداگانه انجام شود%2$s', 'rasadkhaneh' ),
 			number_format_i18n( $amount ),
 			'' !== $reason ? ' (' . $reason . ')' : ''
 		);
@@ -2148,22 +2096,30 @@ class Rasadkhaneh_API {
 		}
 
 		$updated = 0;
+		$failed  = 0;
+		$skipped = 0;
 		if ( 'status' === $bulk ) {
 			$status    = sanitize_text_field( wp_unslash( $_POST['status'] ?? 'processing' ) );
 			$wc_status = $this->wc_status( $status );
-			$allowed   = array_keys( wc_get_order_statuses() );
+			$allowed   = array_keys( Rasadkhaneh_Admin::order_statuses() );
 			if ( ! in_array( 'wc-' . $wc_status, $allowed, true ) ) {
 				wp_send_json_error( array( 'message' => __( 'وضعیت نامعتبر است.', 'rasadkhaneh' ) ), 400 );
 			}
 			foreach ( $ids as $id ) {
 				$order = wc_get_order( $id );
-				if ( $this->is_real_order( $order ) ) {
+				if ( ! $this->is_real_order( $order ) ) {
+					$skipped++;
+					continue;
+				}
+				try {
 					if ( 'trash' === $order->get_status() ) {
 						$this->restore_order_item( $order );
 						$order = wc_get_order( $id );
 					}
 					$order->update_status( $wc_status, __( 'تغییر گروهی وضعیت از طریق رصدخانه', 'rasadkhaneh' ), true );
 					$updated++;
+				} catch ( Throwable $e ) {
+					$failed++;
 				}
 			}
 		} elseif ( 'trash' === $bulk ) {
@@ -2185,14 +2141,28 @@ class Rasadkhaneh_API {
 		} elseif ( 'delete_permanently' === $bulk ) {
 			foreach ( $ids as $id ) {
 				$order = wc_get_order( $id );
-				if ( $this->is_real_order( $order ) ) {
+				// Permanent deletion is only for orders already in the trash, as in WordPress itself.
+				// An active order is skipped even if the client sends its ID.
+				if ( ! $this->is_real_order( $order ) || 'trash' !== $order->get_status() ) {
+					$skipped++;
+					continue;
+				}
+				try {
 					$order->delete( true );
 					$updated++;
+				} catch ( Throwable $e ) {
+					$failed++;
 				}
 			}
 		}
 
-		wp_send_json_success( array( 'updated' => $updated ) );
+		wp_send_json_success(
+			array(
+				'updated' => $updated,
+				'failed'  => $failed,
+				'skipped' => $skipped,
+			)
+		);
 	}
 
 	private function escape_csv_cell( $val ) {
@@ -2269,7 +2239,8 @@ class Rasadkhaneh_API {
 				}
 
 				$is_cod   = ( 'cod' === strtolower( (string) $order->get_payment_method() ) );
-				$cod_amt  = $is_cod ? (float) $order->get_total() : 0;
+				// Cash on delivery: the courier collects what is still due, so refunds are subtracted.
+				$cod_amt  = $is_cod ? max( 0.0, (float) $order->get_total() - (float) $order->get_total_refunded() ) : 0;
 				$tracking = $this->get_order_tracking( $order );
 
 				$rows[] = array(
@@ -2411,7 +2382,7 @@ class Rasadkhaneh_API {
 	 */
 	private function customer_orders_sql( $where = '' ) {
 		global $wpdb;
-		$statuses = array_values( array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ) );
+		$statuses = array_values( array_diff( array_keys( Rasadkhaneh_Admin::order_statuses() ), array( 'wc-checkout-draft' ) ) );
 		$in       = $statuses ? $wpdb->prepare( implode( ',', array_fill( 0, count( $statuses ), '%s' ) ), $statuses ) : "''";
 		if ( $this->is_hpos_enabled() ) {
 			$addr = "{$wpdb->prefix}wc_order_addresses";
@@ -2895,20 +2866,18 @@ class Rasadkhaneh_API {
 
 		$top = array();
 		if ( $valid_ids ) {
-			$top = $wpdb->get_results(
-				"SELECT x.pid AS id, MAX(x.name) AS name, SUM(x.qty) AS qty, SUM(x.total) AS total
-				 FROM (SELECT MAX(i.order_item_name) AS name,
-				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_product_id' THEN m.meta_value END), 0) AS UNSIGNED) AS pid,
-				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_qty' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS qty,
-				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_line_total' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS total
-				       FROM {$wpdb->prefix}woocommerce_order_items i
-				       LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta m ON m.order_item_id = i.order_item_id AND m.meta_key IN ('_product_id', '_qty', '_line_total')
-				       WHERE i.order_item_type = 'line_item' AND i.order_id IN (" . implode( ',', $valid_ids ) . ')
-				       GROUP BY i.order_item_id) x
-				 GROUP BY x.pid, CASE WHEN x.pid = 0 THEN x.name ELSE \'\' END
-				 ORDER BY SUM(x.qty) DESC, SUM(x.total) DESC LIMIT 5',
-				ARRAY_A
-			);
+			$top_sql = "SELECT x.pid AS id, MAX(x.name) AS name, SUM(x.qty) AS qty, SUM(x.total) AS total
+				FROM (SELECT MAX(i.order_item_name) AS name,
+				             CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_product_id' THEN m.meta_value END), 0) AS UNSIGNED) AS pid,
+				             CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_qty' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS qty,
+				             CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_line_total' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS total
+				      FROM {$wpdb->prefix}woocommerce_order_items i
+				      LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta m ON m.order_item_id = i.order_item_id AND m.meta_key IN ('_product_id', '_qty', '_line_total')
+				      WHERE i.order_item_type = 'line_item' AND i.order_id IN (" . implode( ',', $valid_ids ) . ")
+				      GROUP BY i.order_item_id) x
+				GROUP BY x.pid, CASE WHEN x.pid = 0 THEN x.name ELSE '' END
+				ORDER BY SUM(x.qty) DESC, SUM(x.total) DESC LIMIT 5";
+			$top = $wpdb->get_results( $top_sql, ARRAY_A );
 			$top = array_map(
 				static function ( $t ) {
 					return array( 'id' => (int) $t['id'], 'name' => $t['name'], 'qty' => (float) $t['qty'], 'total' => round( (float) $t['total'], 2 ) );
@@ -3498,7 +3467,10 @@ class Rasadkhaneh_API {
 				continue;
 			}
 			$is_variable = $product->is_type( 'variable' );
-			$targets     = array( $product );
+			// Stock operations apply to each variation. A variable parent has no stock of its own (WooCommerce
+			// derives it from its variations), so the parent is excluded for stock operations.
+			$is_stock_op = in_array( $op, array( 'stock_set', 'stock_instock', 'stock_outofstock' ), true );
+			$targets     = ( $is_variable && $is_stock_op ) ? array() : array( $product );
 			if ( in_array( $op, $price_ops, true ) && $is_variable ) {
 				$child_ids = (array) $product->get_children();
 				if ( $child_ids && function_exists( '_prime_post_caches' ) ) {
@@ -4102,7 +4074,7 @@ class Rasadkhaneh_API {
 		set_transient( $limit, 1, 30 );
 		$result = Rasadkhaneh_Telegram::instance()->send_test_sms( ltrim( $phone, '+' ) );
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
 		wp_send_json_success( array( 'message' => __( 'سرویس پیامک درخواست آزمایشی را پذیرفت.', 'rasadkhaneh' ) ) );
 	}

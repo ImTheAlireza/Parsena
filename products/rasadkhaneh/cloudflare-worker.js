@@ -42,17 +42,39 @@ async function hmacHex(message, secret) {
   return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function createGroupToken(chatId, threadId, groupTitle, secret, platform = 'tg') {
+// Each issued token carries a random nonce (n). Only the nonce stored in KV for the group is accepted,
+// so issuing a new token revokes every earlier one.
+function groupTokenRevKey(platform, chatId) {
+  return `grev:${platform}:${chatId}`;
+}
+
+function newTokenNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function createGroupToken(chatId, threadId, groupTitle, secret, platform = 'tg', nonce = '') {
   const prefix = platform === 'bale' ? 'SBB1' : 'SBT1';
   const payload = JSON.stringify({
     c: chatId,
     t: platform === 'tg' ? (threadId || 0) : 0,
     g: String(groupTitle || (platform === 'bale' ? 'گروه بله' : 'گروه تلگرام')).slice(0, 80),
-    p: platform
+    p: platform,
+    n: nonce
   });
   const b64 = toBase64Url(payload);
   const sig = (await hmacHex(b64, secret)).slice(0, 32);
   return `${prefix}.${b64}.${sig}`;
+}
+
+// Constant-time string comparison for secrets and MAC values.
+function safeEqual(a, b) {
+  const x = String(a ?? '');
+  const y = String(b ?? '');
+  if (x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
 }
 
 async function verifyGroupToken(token, secret) {
@@ -60,7 +82,7 @@ async function verifyGroupToken(token, secret) {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const expected = (await hmacHex(parts[1], secret)).slice(0, 32);
-  if (parts[2] !== expected) return null;
+  if (!safeEqual(parts[2], expected)) return null;
   try {
     const parsed = JSON.parse(fromBase64Url(parts[1]));
     if (!parsed || typeof parsed !== 'object') return null;
@@ -113,10 +135,12 @@ function botApiOrigin(platform) {
 }
 
 async function callBotApi(platform, botToken, method, body) {
+  // FormData is used for multipart uploads (receipt bytes); everything else is JSON.
+  const isForm = body instanceof FormData;
   const res = await fetch(`${botApiOrigin(platform)}/bot${botToken}/${method}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+    ...(isForm ? {} : { headers: { 'Content-Type': 'application/json' } }),
+    body: isForm ? body : JSON.stringify(body)
   });
   const text = await res.text();
   try {
@@ -124,6 +148,38 @@ async function callBotApi(platform, botToken, method, body) {
   } catch {
     return { ok: false, error_code: res.status, description: text.slice(0, 200) };
   }
+}
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const UPLOAD_MIME = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// Sends a photo whose bytes are uploaded by the hub (private receipts). Mirrors the caption handling of sendOrEditMessage.
+async function sendPhotoUpload(platform, botToken, params, caption, bytes, mime) {
+  const attempt = (cap, fields) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ ...fields, caption: cap })) {
+      if (v === undefined || v === null) continue;
+      form.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
+    }
+    form.append('photo', new Blob([bytes], { type: mime }), `receipt.${mime.split('/')[1]}`);
+    return callBotApi(platform, botToken, 'sendPhoto', form);
+  };
+  if (platform === 'bale') {
+    const { parse_mode, ...fields } = params;
+    const res = await attempt(htmlToBaleMarkdown(caption), fields);
+    return res?.ok ? res : attempt(htmlToPlainText(caption), fields);
+  }
+  const res = await attempt(caption, params);
+  if (res?.ok) return res;
+  const { parse_mode, ...plainFields } = params;
+  return attempt(htmlToPlainText(caption), plainFields);
 }
 
 async function sendOrEditMessage(platform, botToken, method, payload) {
@@ -179,12 +235,28 @@ function parseSiteRecord(raw) {
   try { return JSON.parse(raw); } catch { return null; }
 }
 
+async function loadChatSite(kv, platform, chatId) {
+  return parseSiteRecord(await getChatSiteRecord(kv, platform, chatId));
+}
+
+// Posts a signed callback and parses the JSON body. json is null when the body is not JSON.
+// A failure to read the body is not swallowed here: it propagates to the caller's catch, as before.
+async function postSiteCallbackJson(site, payload, options) {
+  const res = await postSiteCallback(site, payload, options);
+  const raw = await res.text();
+  let json = null;
+  try { json = JSON.parse(raw); } catch { json = null; }
+  return { status: res.status, json };
+}
+
 function messengerActor(from, label) {
   return from?.username ? `@${from.username}` : (from?.first_name || label);
 }
 
-async function postSiteCallback(site, payload) {
+// allowRedirect: the group-command path has always followed redirects; order/receipt callbacks refuse them.
+async function postSiteCallback(site, payload, { allowRedirect = false } = {}) {
   const body = JSON.stringify(payload);
+  const ts = String(Math.floor(Date.now() / 1000));
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 20000);
   try {
@@ -193,13 +265,15 @@ async function postSiteCallback(site, payload) {
       headers: {
         'Content-Type': 'application/json',
         'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
-        'X-Rasadkhaneh-Signature': await hmacHex(body, site.sec)
+        'X-Rasadkhaneh-Timestamp': ts,
+        // The timestamp is signed too, so WordPress can reject old or replayed requests.
+        'X-Rasadkhaneh-Signature': await hmacHex(`${ts}.${body}`, site.sec)
       },
       body,
-      redirect: 'manual',
+      redirect: allowRedirect ? 'follow' : 'manual',
       signal: ctrl.signal
     });
-    if (res.status >= 300 && res.status < 400) {
+    if (!allowRedirect && res.status >= 300 && res.status < 400) {
       throw new Error(`Unexpected redirect (${res.status})`);
     }
     return res;
@@ -232,6 +306,33 @@ async function getTrackingPhotoUrl(photos, { platform, botToken, origin }, secre
   return `${origin}/tracking-photo?${new URLSearchParams({ platform, path, expires, key })}`;
 }
 
+function escapeHtmlText(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function getChatRole(platform, botToken, chatId, userId) {
+  if (!userId) return '';
+  const res = await callBotApi(platform, botToken, 'getChatMember', { chat_id: chatId, user_id: userId }).catch(() => null);
+  return res?.ok ? (res.result?.status || '') : '';
+}
+
+const isGroupAdminRole = role => role === 'creator' || role === 'administrator';
+
+// Posts a group message with a button only admins can use. The token itself is never posted in the group.
+async function sendGroupTokenPrompt(platform, botToken, chatId, threadId, label) {
+  const body = {
+    chat_id: chatId,
+    parse_mode: 'HTML',
+    text: `🔑 <b>توکن اتصال این گروه ${label} به رصدخانه</b>\n\n` +
+      'فقط مدیران گروه می‌توانند با دکمه زیر توکن را دریافت کنند. توکن در پیوی همان مدیر ارسال می‌شود. هر بار دریافت توکن جدید صادر می‌شود و توکن قبلی باطل می‌شود.',
+    reply_markup: {
+      inline_keyboard: [[{ text: '🔑 دریافت توکن (فقط مدیران)', callback_data: `gtok:${chatId}:${threadId || 0}` }]]
+    }
+  };
+  if (threadId > 0) body.message_thread_id = threadId;
+  return sendOrEditMessage(platform, botToken, 'sendMessage', body);
+}
+
 async function handleWebhookUpdate(update, env, ctx) {
   const { platform, botToken, label, tokenPrefix, verifiedWebhook } = ctx;
   if (!botToken) return;
@@ -262,23 +363,16 @@ async function handleWebhookUpdate(update, env, ctx) {
     const isTokenCmd = /^\/(token|connect|start)(@\S+)?$/i.test(txt);
 
     if ((chatType === 'group' || chatType === 'supergroup') && (isTokenCmd || isBotAdded)) {
-      const groupToken = await createGroupToken(
-        msg.chat.id,
-        threadId,
-        msg.chat.title || `گروه ${label} فروشگاه`,
-        env.HUB_SECRET,
-        platform
-      );
-      const sendBody = {
-        chat_id: msg.chat.id,
-        parse_mode: 'HTML',
-        text:
-          `🔑 <b>توکن اختصاصی اتصال این گروه ${label} به رصدخانه:</b>\n\n` +
-          `<code>${groupToken}</code>\n\n` +
-          `☝️ کد بالا را کپی کرده و در پنل وردپرس خود در بخش <b>سفارش‌ها ← پیام‌رسان‌ها ← تب ${label}</b> قرار دهید و دکمه «سینک و ارسال پیام تست» را بزنید.`
-      };
-      if (threadId > 0) sendBody.message_thread_id = threadId;
-      await sendOrEditMessage(platform, botToken, 'sendMessage', sendBody);
+      // Non-admins may not even trigger the prompt; the token itself is released only by the admin-only button.
+      if (isTokenCmd && !isBotAdded && !isGroupAdminRole(await getChatRole(platform, botToken, msg.chat.id, msg.from?.id))) {
+        await sendOrEditMessage(platform, botToken, 'sendMessage', {
+          chat_id: msg.chat.id,
+          text: '⛔ فقط مدیران گروه می‌توانند توکن اتصال را دریافت کنند.',
+          ...(threadId > 0 ? { message_thread_id: threadId } : {})
+        });
+        return;
+      }
+      await sendGroupTokenPrompt(platform, botToken, msg.chat.id, threadId, label);
       return;
     }
 
@@ -307,7 +401,7 @@ async function handleWebhookUpdate(update, env, ctx) {
         ).toUpperCase();
         const photos = Array.isArray(msg.photo) ? msg.photo : [];
         if (trackingCode || photos.length) {
-          const site = parseSiteRecord(await getChatSiteRecord(env.RASADKHANEH_KV, platform, msg.chat.id));
+          const site = await loadChatSite(env.RASADKHANEH_KV, platform, msg.chat.id);
           if (!site?.url || !site.sec || isLocalSiteUrl(site.url)) return;
 
           const photoUrl = photos.length && env.HUB_SECRET
@@ -318,7 +412,7 @@ async function handleWebhookUpdate(update, env, ctx) {
           let wpJson = null;
           let wpStatus = 0;
           try {
-            const wpRes = await postSiteCallback(site, {
+            ({ status: wpStatus, json: wpJson } = await postSiteCallbackJson(site, {
               action: 'reply_tracking',
               tracking_code: trackingCode,
               raw_text: rawText,
@@ -329,10 +423,7 @@ async function handleWebhookUpdate(update, env, ctx) {
               actor: messengerActor(msg.from, label),
               platform,
               platform_label: label
-            });
-            wpStatus = wpRes.status;
-            const rawWp = await wpRes.text();
-            try { wpJson = JSON.parse(rawWp); } catch { wpJson = null; }
+            }));
           } catch (e) {
             if (trackingCode) {
               const reason = e?.name === 'AbortError' ? 'Timeout' : String(e?.message || 'Network').slice(0, 60);
@@ -379,6 +470,12 @@ async function handleWebhookUpdate(update, env, ctx) {
         const cmd = cmdMatch[1].toLowerCase();
         const arg = (cmdMatch[2] || '').trim();
 
+        // /order returns customer name, phone and address. Only group admins may read it.
+        if (cmd === 'order' && !isGroupAdminRole(await getChatRole(platform, botToken, msg.chat.id, msg.from?.id))) {
+          await replyToGroup('⛔ نمایش جزئیات سفارش (شامل اطلاعات مشتری) فقط برای مدیران گروه مجاز است.', null, msg.message_id).catch(() => {});
+          return;
+        }
+
         if (!env.RASADKHANEH_KV) {
           await replyToGroup(
             '⚠️ <b>دستور در گروه فعال نشده است.</b>\n\n' +
@@ -414,28 +511,12 @@ async function handleWebhookUpdate(update, env, ctx) {
           return;
         }
 
-        const reqBody = JSON.stringify({ cmd, arg, platform });
-        const sig = await hmacHex(reqBody, site.sec);
-
         let wpJson = null;
         let httpInfo = '';
         try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 20000);
-          const wpRes = await fetch(site.url, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
-              'X-Rasadkhaneh-Signature': sig
-            },
-            body: reqBody,
-            signal: ctrl.signal
-          });
-          clearTimeout(timer);
-          httpInfo = 'HTTP ' + wpRes.status;
-          const rawWp = await wpRes.text();
-          try { wpJson = JSON.parse(rawWp); } catch { wpJson = null; }
+          const wpResult = await postSiteCallbackJson(site, { cmd, arg, platform }, { allowRedirect: true });
+          httpInfo = 'HTTP ' + wpResult.status;
+          wpJson = wpResult.json;
         } catch (e) {
           const isTimeout = (e && e.name === 'AbortError');
           await replyToGroup(
@@ -485,6 +566,47 @@ async function handleWebhookUpdate(update, env, ctx) {
     show_alert: showAlert
   });
 
+  if (callbackData.startsWith('gtok:')) {
+    const [, chatIdPart, threadPart] = callbackData.split(':');
+    const chatId = cb.message?.chat?.id;
+    if (!chatId || String(chatId) !== chatIdPart) {
+      await answerCallback('این دکمه معتبر نیست.', true);
+      return;
+    }
+    if (!isGroupAdminRole(await getChatRole(platform, botToken, chatId, cb.from?.id))) {
+      await answerCallback('فقط مدیران گروه می‌توانند توکن را دریافت کنند.', true);
+      return;
+    }
+    if (!env.HUB_SECRET) {
+      await answerCallback('توکن اتصال در Worker تنظیم نشده است (HUB_SECRET).', true);
+      return;
+    }
+    if (!env.RASADKHANEH_KV) {
+      await answerCallback('برای صدور توکن، فضای KV باید به Worker متصل باشد (باطل‌سازی توکن قبلی به KV نیاز دارد).', true);
+      return;
+    }
+    const nonce = newTokenNonce();
+    const token = await createGroupToken(chatId, Number(threadPart) || 0, cb.message.chat.title, env.HUB_SECRET, platform, nonce);
+    const dm = {
+      chat_id: cb.from.id,
+      parse_mode: 'HTML',
+      text: `🔑 <b>توکن اتصال گروه «${escapeHtmlText(cb.message.chat.title || label)}» (${label}):</b>\n\n` +
+        `<code>${token}</code>\n\nآن را در پنل وردپرس، بخش سفارش‌ها ← پیام‌رسان‌ها ← تب ${label} قرار دهید.\n` +
+        '⚠️ توکن قبلی این گروه باطل شد و دیگر کار نمی‌کند.'
+    };
+    // Telegram can copy this text with one tap from the button. Bale only supports tap-to-copy on the code block.
+    if (platform === 'tg') dm.reply_markup = { inline_keyboard: [[{ text: '📋 کپی توکن', copy_text: { text: token } }]] };
+    const sent = await sendOrEditMessage(platform, botToken, 'sendMessage', dm);
+    if (!sent?.ok) {
+      // The old token stays valid: revocation is committed only after the new token has been delivered.
+      await answerCallback('ابتدا ربات را در پیوی خود استارت کنید (/start) و دوباره دکمه را بزنید.', true);
+      return;
+    }
+    await env.RASADKHANEH_KV.put(groupTokenRevKey(platform, chatId), nonce);
+    await answerCallback('توکن در پیوی شما ارسال شد ✓');
+    return;
+  }
+
   if (callbackData.startsWith('sb_noop:')) {
     await answerCallback(`این سفارش هم‌اکنون در وضعیت «${callbackData.slice(8)}» قرار دارد.`);
     return;
@@ -528,7 +650,7 @@ async function handleWebhookUpdate(update, env, ctx) {
 
     if (isReceipt) {
       const chatId = cb.message?.chat?.id;
-      const chatSite = chatId && parseSiteRecord(await getChatSiteRecord(env.RASADKHANEH_KV, platform, chatId));
+      const chatSite = chatId && await loadChatSite(env.RASADKHANEH_KV, platform, chatId);
       if (chatSite?.url !== site.url || chatSite?.sec !== site.sec) {
         await answerCallback('این گروه به فروشگاه این رسید متصل نیست.', true);
         return;
@@ -538,7 +660,7 @@ async function handleWebhookUpdate(update, env, ctx) {
     let wpJson = null;
     let wpStatus = 0;
     try {
-      const wpRes = await postSiteCallback(site, {
+      ({ status: wpStatus, json: wpJson } = await postSiteCallbackJson(site, {
         ...(isReceipt ? {
           action: 'receipt_decision',
           decision: value,
@@ -549,10 +671,7 @@ async function handleWebhookUpdate(update, env, ctx) {
         actor: messengerActor(cb.from, label),
         platform,
         platform_label: label
-      });
-      wpStatus = wpRes.status;
-      const rawWp = await wpRes.text();
-      try { wpJson = JSON.parse(rawWp); } catch { wpJson = null; }
+      }));
     } catch (e) {
       const reason = e?.name === 'AbortError' ? 'Timeout' : String(e?.message || '').slice(0, 70);
       await answerCallback(`عدم دسترسی موقت به وب‌سایت فروشگاه.${reason ? `\n(${reason})` : ''}`, true);
@@ -590,9 +709,12 @@ export default {
       return new Response(null, { status: 204 });
     }
 
-    // Helper endpoint to register Telegram & Bale Webhooks in 1 click: GET /setup-webhook?key=HUB_SECRET
-    if (request.method === 'GET' && url.pathname === '/setup-webhook') {
-      if (!env.HUB_SECRET || url.searchParams.get('key') !== env.HUB_SECRET) {
+    // Helper endpoint to register Telegram & Bale webhooks: POST /setup-webhook with header
+    // "Authorization: Bearer <HUB_SECRET>". The secret is not accepted in the URL, where it would end up in logs.
+    if (request.method === 'POST' && url.pathname === '/setup-webhook') {
+      const authHeader = request.headers.get('Authorization') || '';
+      const presented = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+      if (!env.HUB_SECRET || !safeEqual(presented, env.HUB_SECRET)) {
         return Response.json({ ok: false, error: 'Unauthorized' }, { status: 403 });
       }
       const out = { ok: true };
@@ -631,6 +753,16 @@ export default {
       }
 
       const platform = decoded.platform === 'bale' ? 'bale' : 'tg';
+
+      // Revocation: only the newest token issued for this group is accepted.
+      // Tokens without a nonce were issued before rotation existed; they stop working once any token is re-issued.
+      const currentNonce = env.RASADKHANEH_KV ? await env.RASADKHANEH_KV.get(groupTokenRevKey(platform, decoded.c)) : null;
+      const revoked = decoded.n
+        ? !env.RASADKHANEH_KV || !currentNonce || !safeEqual(decoded.n, currentNonce)
+        : !!currentNonce;
+      if (revoked) {
+        return Response.json({ ok: false, error: 'این توکن باطل شده است. توکن جدید را با دستور /token در گروه دریافت و در وردپرس جایگزین کنید.' }, { status: 401 });
+      }
       const botToken = platform === 'bale' ? env.BALE_BOT_TOKEN : env.BOT_TOKEN;
       const platLbl = platform === 'bale' ? 'بله' : 'تلگرام';
 
@@ -643,18 +775,30 @@ export default {
         }, { status: 500 });
       }
 
-      // Save site webhook credentials in KV (if bound) so Inline Keyboard buttons & Group Commands work 2-way
+      let siteBindingSkipped = false;
+      // Save site webhook credentials in KV (if bound) so Inline Keyboard buttons & Group Commands work 2-way.
+      // The site id is a public hash of the site URL, so an existing record may only be replaced when the caller
+      // proves it: either it presents the record's current callback_secret, or this chat is already bound to that record.
+      // Otherwise a token holder from another group could redirect a site's callbacks to its own server.
       if (env.RASADKHANEH_KV && body.site && body.site.id && body.site.callback_url && body.site.callback_secret) {
         const siteRecord = JSON.stringify({
           url: body.site.callback_url,
           sec: body.site.callback_secret,
           name: body.site.name || ''
         });
-        await env.RASADKHANEH_KV.put(`site:${body.site.id}`, siteRecord);
-        await env.RASADKHANEH_KV.put(`${platform}:chat:${decoded.c}`, siteRecord);
-        if (platform === 'tg') {
-          await env.RASADKHANEH_KV.put(`chat:${decoded.c}`, siteRecord);
+        const existingSite = parseSiteRecord(await env.RASADKHANEH_KV.get(`site:${body.site.id}`));
+        const chatSite = await loadChatSite(env.RASADKHANEH_KV, platform, decoded.c);
+        const proven = !existingSite
+          || existingSite.sec === body.site.callback_secret
+          || (chatSite && chatSite.url === existingSite.url && chatSite.sec === existingSite.sec);
+        if (proven) {
+          await env.RASADKHANEH_KV.put(`site:${body.site.id}`, siteRecord);
+          await env.RASADKHANEH_KV.put(`${platform}:chat:${decoded.c}`, siteRecord);
+          if (platform === 'tg') {
+            await env.RASADKHANEH_KV.put(`chat:${decoded.c}`, siteRecord);
+          }
         }
+        siteBindingSkipped = !proven;
       }
 
       const msgPayload = {
@@ -674,8 +818,23 @@ export default {
       }
 
       const mediaUrl = typeof body.media_url === 'string' ? body.media_url.trim() : '';
+      const mediaB64 = typeof body.media_b64 === 'string' ? body.media_b64 : '';
+      const mediaMime = typeof body.media_mime === 'string' ? body.media_mime : '';
+      let mediaBytes = null;
+      if (mediaB64) {
+        if (!UPLOAD_MIME.has(mediaMime)) {
+          return Response.json({ ok: false, error: 'نوع فایل تصویر مجاز نیست.' }, { status: 400 });
+        }
+        try { mediaBytes = base64ToBytes(mediaB64); } catch { mediaBytes = null; }
+        if (!mediaBytes || mediaBytes.length === 0 || mediaBytes.length > MAX_UPLOAD_BYTES) {
+          return Response.json({ ok: false, error: 'تصویر ارسالی نامعتبر یا بزرگ‌تر از حد مجاز است.' }, { status: 400 });
+        }
+      }
       let sendRes;
-      if (mediaUrl) {
+      if (mediaBytes) {
+        const { text: caption, disable_web_page_preview, ...photoPayload } = msgPayload;
+        sendRes = await sendPhotoUpload(platform, botToken, photoPayload, caption, mediaBytes, mediaMime).catch(() => null);
+      } else if (mediaUrl) {
         const { text: caption, disable_web_page_preview, ...photoPayload } = msgPayload;
         sendRes = await sendOrEditMessage(platform, botToken, 'sendPhoto', {
           ...photoPayload,
@@ -695,7 +854,8 @@ export default {
         ok: true,
         platform,
         group_title: decoded.g || `گروه ${platLbl}`,
-        message_id: sendRes.result?.message_id || 0
+        message_id: sendRes.result?.message_id || 0,
+        site_binding_skipped: siteBindingSkipped
       });
     }
 
@@ -706,7 +866,7 @@ export default {
       const key = url.searchParams.get('key');
       if (!env.HUB_SECRET || (platform !== 'tg' && platform !== 'bale') || !path || !key ||
           !/^\d+$/.test(expires || '') || Number(expires) <= Date.now() ||
-          key !== await trackingPhotoKey(platform, path, expires, env.HUB_SECRET)) {
+          !safeEqual(key, await trackingPhotoKey(platform, path, expires, env.HUB_SECRET))) {
         return new Response('Forbidden', { status: 403 });
       }
 
@@ -738,17 +898,27 @@ export default {
       const platform = isBaleWebhook ? 'bale' : 'tg';
       const telegramSecret = isTgWebhook && env.TG_WEBHOOK_SECRET;
       const key = url.searchParams.get('key');
-      if ((telegramSecret && request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== telegramSecret) ||
-          (key !== null && (!env.HUB_SECRET || key !== await webhookKey(platform, env.HUB_SECRET)))) {
+      // Fail closed: every webhook request must prove it comes from Telegram/Bale
+      // (secret token header) or from the hub-issued ?key= for this platform.
+      const headerOk = !!telegramSecret &&
+        request.headers.get('X-Telegram-Bot-Api-Secret-Token') === telegramSecret;
+      const keyOk = !!env.HUB_SECRET && key !== null &&
+        safeEqual(key, await webhookKey(platform, env.HUB_SECRET));
+      if ((telegramSecret && !headerOk) || (key !== null && !keyOk) || (!headerOk && !keyOk)) {
         return new Response('Forbidden', { status: 403 });
       }
-      const update = await request.json();
+      let update;
+      try {
+        update = await request.json();
+      } catch {
+        return Response.json({ ok: false, error: 'Bad request' }, { status: 400 });
+      }
       await handleWebhookUpdate(update, env, {
         platform,
         botToken: isBaleWebhook ? env.BALE_BOT_TOKEN : env.BOT_TOKEN,
         label: isBaleWebhook ? 'بله' : 'تلگرام',
         tokenPrefix: isBaleWebhook ? 'SBB1' : 'SBT1',
-        verifiedWebhook: !!(telegramSecret || key),
+        verifiedWebhook: true,
         origin: url.origin
       });
       return Response.json({ ok: true });

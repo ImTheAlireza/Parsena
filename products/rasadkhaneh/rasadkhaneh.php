@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name:       رصدخانه — میز کار سفارش‌های ووکامرس
- * Plugin URI:        https://github.com/ImTheAlireza/Sefareshban
+ * Plugin URI:        https://github.com/ImTheAlireza/Parsena
  * Description:       رصدخانه، اتاق فرمان سفارش‌های ووکامرس: دید کامل بر سفارش‌ها، پیگیری مشتری، ربات و گروه تلگرام و گزارش‌های فروش.
- * Version:           2.0.1
+ * Version:           2.0.2
  * Author:            Rasadkhaneh
  * Text Domain:       rasadkhaneh
  * Domain Path:       /languages
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'RASADKHANEH_VERSION', '2.0.1' );
+define( 'RASADKHANEH_VERSION', '2.0.2' );
 define( 'RASADKHANEH_FILE', __FILE__ );
 define( 'RASADKHANEH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'RASADKHANEH_URL', plugin_dir_url( __FILE__ ) );
@@ -38,12 +38,18 @@ function rasadkhaneh_missing_wc_notice() {
 	<?php
 }
 
+function rasadkhaneh_load_textdomain() {
+	load_plugin_textdomain( 'rasadkhaneh', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+}
+add_action( 'init', 'rasadkhaneh_load_textdomain' );
+
 function rasadkhaneh_init() {
 	if ( ! class_exists( 'WooCommerce' ) ) {
 		add_action( 'admin_notices', 'rasadkhaneh_missing_wc_notice' );
 		return;
 	}
 
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-date.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-admin.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-api.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-tracking.php';
@@ -69,10 +75,3 @@ add_action(
 	}
 );
 
-/**
- * Activation: add capability flag for redirect flush if needed.
- */
-function rasadkhaneh_activate() {
-	set_transient( 'rasadkhaneh_activated', true, 30 );
-}
-register_activation_hook( __FILE__, 'rasadkhaneh_activate' );

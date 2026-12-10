@@ -36,6 +36,8 @@ class Rasadkhaneh_Tracking {
 		add_action( 'woocommerce_order_details_after_order_table', array( $this, 'render_receipt_uploader' ) );
 		add_action( 'wp_ajax_rasadkhaneh_upload_receipt', array( $this, 'ajax_upload_receipt' ) );
 		add_action( 'wp_ajax_nopriv_rasadkhaneh_upload_receipt', array( $this, 'ajax_upload_receipt' ) );
+		// Receipts are private files; only store staff can view them, through this capability-checked endpoint.
+		add_action( 'wp_ajax_rasadkhaneh_receipt_image', array( $this, 'ajax_receipt_image' ) );
 	}
 
 	public function register_shortcodes_and_block() {
@@ -105,10 +107,7 @@ class Rasadkhaneh_Tracking {
 	 * Convert Persian & Arabic-Indic digits to English ASCII digits.
 	 */
 	public static function normalize_digits( $str ) {
-		$persian = array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹' );
-		$arabic  = array( '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩' );
-		$english = array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
-		return str_replace( $arabic, $english, str_replace( $persian, $english, (string) $str ) );
+		return Rasadkhaneh_Date::to_en_digits( $str );
 	}
 
 	/**
@@ -129,12 +128,29 @@ class Rasadkhaneh_Tracking {
 	}
 
 	/**
-	 * Generate a short HMAC token for direct 1-click customer tracking links.
+	 * Token for direct 1-click tracking links. Format: "<expiry>.<hmac>".
+	 * Links expire after TOKEN_TTL_DAYS. Older links had no expiry; they stay valid only for TOKEN_TTL_DAYS
+	 * after the order was created.
 	 */
+	const TOKEN_TTL_DAYS = 60;
+
 	public static function generate_token( $order ) {
 		if ( ! is_object( $order ) || ! method_exists( $order, 'get_id' ) ) {
 			return '';
 		}
+		$exp = time() + self::TOKEN_TTL_DAYS * DAY_IN_SECONDS;
+		$sig = self::sign_token( $order, $exp );
+		return '' === $sig ? '' : $exp . '.' . $sig;
+	}
+
+	private static function sign_token( $order, $exp ) {
+		$okey   = method_exists( $order, 'get_order_key' ) ? (string) $order->get_order_key() : '';
+		$secret = function_exists( 'wp_salt' ) ? wp_salt( 'auth' ) : ( defined( 'AUTH_KEY' ) ? AUTH_KEY : 'rasadkhaneh_key' );
+		$data   = $order->get_id() . '|' . $okey . '|' . (int) $exp . '|sb_track_v2';
+		return substr( hash_hmac( 'sha256', $data, $secret ), 0, 24 );
+	}
+
+	private static function legacy_token( $order ) {
 		$okey   = method_exists( $order, 'get_order_key' ) ? (string) $order->get_order_key() : '';
 		$secret = function_exists( 'wp_salt' ) ? wp_salt( 'auth' ) : ( defined( 'AUTH_KEY' ) ? AUTH_KEY : 'rasadkhaneh_key' );
 		$data   = $order->get_id() . '|' . $okey . '|sb_track_v1';
@@ -142,14 +158,30 @@ class Rasadkhaneh_Tracking {
 	}
 
 	/**
-	 * Verify HMAC token in constant time.
+	 * Verify a tracking token in constant time and check its expiry.
 	 */
 	public static function verify_token( $order, $token ) {
 		$token = sanitize_text_field( (string) $token );
-		if ( '' === $token || strlen( $token ) < 16 ) {
+		if ( '' === $token || strlen( $token ) < 16 || ! is_object( $order ) || ! method_exists( $order, 'get_id' ) ) {
 			return false;
 		}
-		$expected = self::generate_token( $order );
+
+		if ( false !== strpos( $token, '.' ) ) {
+			list( $exp_str, $sig ) = explode( '.', $token, 2 );
+			$exp = ctype_digit( $exp_str ) ? (int) $exp_str : 0;
+			if ( $exp < time() || $exp > time() + ( self::TOKEN_TTL_DAYS + 1 ) * DAY_IN_SECONDS ) {
+				return false;
+			}
+			$expected = self::sign_token( $order, $exp );
+			return '' !== $expected && hash_equals( $expected, $sig );
+		}
+
+		// Legacy token (no expiry in the token itself): honour it only for TOKEN_TTL_DAYS after the order was created.
+		$created = method_exists( $order, 'get_date_created' ) ? $order->get_date_created() : null;
+		if ( ! $created || $created->getTimestamp() + self::TOKEN_TTL_DAYS * DAY_IN_SECONDS < time() ) {
+			return false;
+		}
+		$expected = self::legacy_token( $order );
 		return '' !== $expected && hash_equals( $expected, $token );
 	}
 
@@ -243,34 +275,9 @@ class Rasadkhaneh_Tracking {
 	}
 
 	private function format_jalali_datetime( $timestamp ) {
-		$tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'Asia/Tehran' );
-		$dt = new DateTimeImmutable( '@' . (int) $timestamp );
-		$dt = $dt->setTimezone( $tz );
-
-		list( $jy, $jm, $jd ) = Rasadkhaneh_API::gregorian_to_jalali(
-			(int) $dt->format( 'Y' ),
-			(int) $dt->format( 'n' ),
-			(int) $dt->format( 'j' )
-		);
-
-		$months = array(
-			1  => 'فروردین',
-			2  => 'اردیبهشت',
-			3  => 'خرداد',
-			4  => 'تیر',
-			5  => 'مرداد',
-			6  => 'شهریور',
-			7  => 'مهر',
-			8  => 'آبان',
-			9  => 'آذر',
-			10 => 'دی',
-			11 => 'بهمن',
-			12 => 'اسفند',
-		);
-
 		return array(
-			'date' => sprintf( '%d %s %d', $jd, $months[ $jm ] ?? '', $jy ),
-			'time' => $dt->format( 'H:i' ),
+			'date' => Rasadkhaneh_Date::format( $timestamp, 'date', false ),
+			'time' => Rasadkhaneh_Date::format( $timestamp, 'time', false ),
 		);
 	}
 
@@ -291,7 +298,7 @@ class Rasadkhaneh_Tracking {
 			'failed'     => __( 'پرداخت ناموفق', 'rasadkhaneh' ),
 		);
 
-		$wc_statuses  = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_statuses() : array();
+		$wc_statuses  = Rasadkhaneh_Admin::order_statuses();
 		$status_label = $status_labels[ $norm_st ] ?? ( isset( $wc_statuses[ 'wc-' . $raw_status ] ) ? wp_strip_all_tags( $wc_statuses[ 'wc-' . $raw_status ] ) : $raw_status );
 
 		$created    = $order->get_date_created();
@@ -474,6 +481,9 @@ class Rasadkhaneh_Tracking {
 
 	private function get_client_ip_hash() {
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '0.0.0.0';
+		// Behind a reverse proxy or CDN, REMOTE_ADDR is the proxy and every visitor shares one bucket.
+		// Sites behind Cloudflare can return the visitor address here, for example from CF-Connecting-IP.
+		$ip = (string) apply_filters( 'rasadkhaneh_client_ip', $ip, $_SERVER );
 		return 'sb_trk_rl_' . substr( md5( $ip ), 0, 16 );
 	}
 
@@ -496,6 +506,18 @@ class Rasadkhaneh_Tracking {
 
 		$order_input   = sanitize_text_field( wp_unslash( $_POST['order_number'] ?? '' ) );
 		$contact_input = trim( sanitize_text_field( wp_unslash( $_POST['contact'] ?? '' ) ) );
+
+		// Second bucket per order number: limits guessing the contact for one order from many IPs.
+		$ord_key  = 'sb_trk_ord_' . md5( strtolower( trim( $order_input ) ) );
+		$ord_hits = (int) get_transient( $ord_key );
+		if ( $ord_hits >= self::$rate_limit_max ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'تعداد تلاش‌های ناموفق برای این سفارش بیش از حد مجاز است. لطفاً چند دقیقه دیگر دوباره امتحان کنید.', 'rasadkhaneh' ),
+				),
+				429
+			);
+		}
 
 		if ( '' === trim( $order_input ) || '' === $contact_input ) {
 			wp_send_json_error(
@@ -534,6 +556,7 @@ class Rasadkhaneh_Tracking {
 
 		if ( ! $valid ) {
 			set_transient( $rl_key, $attempts + 1, self::$rate_limit_ttl );
+			set_transient( $ord_key, $ord_hits + 1, self::$rate_limit_ttl );
 			wp_send_json_error(
 				array(
 					'message' => __( 'سفارشی با این شماره سفارش و شماره موبایل پیدا نشد. لطفاً صحت اطلاعات واردشده را بررسی کنید.', 'rasadkhaneh' ),
@@ -544,6 +567,9 @@ class Rasadkhaneh_Tracking {
 
 		if ( $attempts > 0 && function_exists( 'delete_transient' ) ) {
 			delete_transient( $rl_key );
+		}
+		if ( $ord_hits > 0 && function_exists( 'delete_transient' ) ) {
+			delete_transient( $ord_key );
 		}
 
 		wp_send_json_success(
@@ -689,6 +715,13 @@ class Rasadkhaneh_Tracking {
 		if ( ! Rasadkhaneh_Telegram::order_accepts_receipts( $order ) ) {
 			return;
 		}
+		wp_enqueue_script(
+			'rasadkhaneh-receipt-upload',
+			RASADKHANEH_URL . 'assets/js/receipt-upload.js',
+			array(),
+			Rasadkhaneh_Admin::asset_version( 'assets/js/receipt-upload.js' ),
+			true
+		);
 		$id  = $order->get_id();
 		$key = $order->get_customer_id() ? $order->get_order_key() : wp_unslash( $_GET['key'] ?? '' );
 		if ( isset( $this->receipt_forms[ $id ] ) || ! $this->receipt_order_key_matches( $order, $key ) || ! $this->can_upload_receipt( $order ) ) {
@@ -698,7 +731,7 @@ class Rasadkhaneh_Tracking {
 		wp_enqueue_style( 'rasadkhaneh-tracking' );
 		?>
 		<section class="rh-track-wrap" dir="rtl">
-			<form class="trk-card" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" method="post" enctype="multipart/form-data" data-network-error="<?php esc_attr_e( 'ارسال انجام نشد. لطفاً دوباره تلاش کنید.', 'rasadkhaneh' ); ?>">
+			<form class="trk-card" data-rh-receipt-form action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" method="post" enctype="multipart/form-data" data-network-error="<?php esc_attr_e( 'ارسال انجام نشد. لطفاً دوباره تلاش کنید.', 'rasadkhaneh' ); ?>">
 				<h2><?php esc_html_e( 'ارسال فیش کارت‌به‌کارت', 'rasadkhaneh' ); ?></h2>
 				<fieldset style="border:0;margin:0;padding:0;min-inline-size:0">
 					<input type="hidden" name="action" value="rasadkhaneh_upload_receipt">
@@ -712,28 +745,6 @@ class Rasadkhaneh_Tracking {
 				</fieldset>
 				<div role="status"></div>
 			</form>
-			<script>
-			(() => {
-				const form = document.currentScript.previousElementSibling;
-				const button = form.querySelector('button');
-				const status = form.querySelector('[role="status"]');
-				form.addEventListener('submit', async (event) => {
-					event.preventDefault();
-					button.disabled = true;
-					status.textContent = '';
-					try {
-						const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
-						const result = await response.json();
-						status.textContent = result.data?.message || form.dataset.networkError;
-						if (result.success) form.querySelector('fieldset').hidden = true;
-					} catch {
-						status.textContent = form.dataset.networkError;
-					} finally {
-						button.disabled = false;
-					}
-				});
-			})();
-			</script>
 		</section>
 		<?php
 	}
@@ -754,17 +765,18 @@ class Rasadkhaneh_Tracking {
 			if ( ! $this->can_upload_receipt( $order ) ) {
 				return new WP_Error( 'receipt_exists', __( 'برای این سفارش قبلاً فیش ثبت شده است.', 'rasadkhaneh' ), 409 );
 			}
-			$url = $this->store_receipt_image( (array) ( $_FILES['receipt'] ?? array() ) );
-			if ( is_wp_error( $url ) ) {
-				return $url;
+			$file = $this->store_receipt_image( (array) ( $_FILES['receipt'] ?? array() ) );
+			if ( is_wp_error( $file ) ) {
+				return $file;
 			}
-			$order->update_meta_data( '_rasadkhaneh_receipt_url', $url );
+			$order->update_meta_data( '_rasadkhaneh_receipt_file', $file );
+			$order->update_meta_data( '_rasadkhaneh_receipt_url', self::receipt_image_url( $order->get_id(), $file ) );
 			$order->delete_meta_data( '_rasadkhaneh_receipt_rejected' );
 			$order->save_meta_data();
 			return $order;
 		} );
 		if ( is_wp_error( $result ) ) {
-			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
 
 		$sent = $telegram->send_receipt_to_group( $result, Rasadkhaneh_Telegram::get_order_receipt_url( $result ) );
@@ -775,6 +787,11 @@ class Rasadkhaneh_Tracking {
 		) );
 	}
 
+	/**
+	 * Stores the receipt in a private directory (not web-accessible) and returns its file name.
+	 *
+	 * @return string|WP_Error
+	 */
 	private function store_receipt_image( array $file ) {
 		$extensions = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
 		$tmp        = $file['tmp_name'] ?? '';
@@ -784,23 +801,97 @@ class Rasadkhaneh_Tracking {
 			return new WP_Error( 'receipt_invalid_image', __( 'تصویر JPEG، PNG یا WebP تا ۵ مگابایت انتخاب کنید.', 'rasadkhaneh' ), 400 );
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		// Telegram needs a fetchable URL, so do not expose the customer's original filename.
-		$file['name'] = 'receipt-' . wp_generate_password( 32, false, false ) . '.' . $extensions[ $mime ];
-		$upload       = wp_handle_upload( $file, array( 'test_form' => false, 'mimes' => array_flip( $extensions ) ) );
-		if ( ! empty( $upload['error'] ) ) {
+		$dir = self::private_receipt_dir();
+		if ( '' === $dir ) {
 			return new WP_Error( 'receipt_upload_failed', __( 'ذخیره تصویر فیش انجام نشد.', 'rasadkhaneh' ), 500 );
 		}
-		$attachment = wp_insert_attachment( array(
-			'post_mime_type' => $upload['type'],
-			'post_title'     => __( 'فیش واریز سفارش', 'rasadkhaneh' ),
-			'post_status'    => 'private',
-		), $upload['file'], 0, true );
-		if ( ! $attachment || is_wp_error( $attachment ) ) {
-			wp_delete_file( $upload['file'] );
-			return new WP_Error( 'receipt_attachment_failed', __( 'ثبت تصویر فیش انجام نشد.', 'rasadkhaneh' ), 500 );
+		// Random name: the customer's filename is never used and the file cannot be guessed.
+		$name = 'receipt-' . wp_generate_password( 32, false, false ) . '.' . $extensions[ $mime ];
+		if ( ! move_uploaded_file( $tmp, $dir . '/' . $name ) ) {
+			return new WP_Error( 'receipt_upload_failed', __( 'ذخیره تصویر فیش انجام نشد.', 'rasadkhaneh' ), 500 );
 		}
-		return wp_get_attachment_url( $attachment ) ?: $upload['url'];
+		return $name;
+	}
+
+	/**
+	 * Directory for private receipt files. Blocked from direct web access (Apache) and listing.
+	 * Nginx ignores .htaccess, so the upload is still unreachable by URL because file names are random and
+	 * the only URL points to the capability-checked admin endpoint.
+	 */
+	public static function private_receipt_dir() {
+		$upload = wp_upload_dir( null, false );
+		if ( ! empty( $upload['error'] ) || empty( $upload['basedir'] ) ) {
+			return '';
+		}
+		$dir = trailingslashit( $upload['basedir'] ) . 'rasadkhaneh-private-receipts';
+		if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
+			return '';
+		}
+		if ( ! file_exists( $dir . '/index.php' ) ) {
+			file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+		if ( ! file_exists( $dir . '/.htaccess' ) ) {
+			file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+		return $dir;
+	}
+
+	public static function receipt_image_url( $order_id, $file ) {
+		return add_query_arg(
+			array(
+				'action'   => 'rasadkhaneh_receipt_image',
+				'order_id' => (int) $order_id,
+				'file'     => $file,
+			),
+			admin_url( 'admin-ajax.php' )
+		);
+	}
+
+	/**
+	 * Absolute path of an order's private receipt, or '' when there is none.
+	 * The file must be the one recorded on the order, which prevents enumeration.
+	 */
+	public static function get_private_receipt_path( $order, $file = '' ) {
+		if ( ! ( $order instanceof WC_Order ) || ( $order instanceof WC_Order_Refund ) ) {
+			return '';
+		}
+		$stored = (string) $order->get_meta( '_rasadkhaneh_receipt_file', true );
+		if ( ! preg_match( '/^receipt-[A-Za-z0-9]{32}\.(?:jpg|png|webp)$/', $stored ) ) {
+			return '';
+		}
+		if ( '' !== $file && $file !== $stored ) {
+			return '';
+		}
+		$dir = self::private_receipt_dir();
+		$path = '' === $dir ? '' : $dir . '/' . $stored;
+		return ( '' !== $path && is_file( $path ) ) ? $path : '';
+	}
+
+	public function ajax_receipt_image() {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			status_header( 403 );
+			exit;
+		}
+		$order_id = absint( wp_unslash( $_GET['order_id'] ?? 0 ) );
+		$file     = sanitize_file_name( wp_unslash( $_GET['file'] ?? '' ) );
+		$order    = $order_id ? wc_get_order( $order_id ) : false;
+		$path     = self::get_private_receipt_path( $order, $file );
+		if ( '' === $path ) {
+			status_header( 404 );
+			exit;
+		}
+		$mime = wp_get_image_mime( $path );
+		if ( ! $mime ) {
+			status_header( 404 );
+			exit;
+		}
+		nocache_headers();
+		header( 'Content-Type: ' . $mime );
+		header( 'Content-Length: ' . (string) filesize( $path ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Cache-Control: private, no-store' );
+		readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
+		exit;
 	}
 
 	/**

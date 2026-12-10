@@ -71,6 +71,10 @@ class Rasadkhaneh_Telegram {
 		// 5. Public HMAC-authenticated Webhook for Inline Keyboard button callbacks from Central Bot (Telegram & Bale)
 		add_action( 'wp_ajax_nopriv_rasadkhaneh_tg_callback', array( $this, 'ajax_handle_bot_callback' ) );
 		add_action( 'wp_ajax_rasadkhaneh_tg_callback', array( $this, 'ajax_handle_bot_callback' ) );
+
+		// Deferred order alerts (see maybe_dispatch_order_alert).
+		add_action( self::ORDER_ALERT_HOOK, array( $this, 'run_order_alert' ), 10, 2 );
+		add_action( self::CUSTOMER_SMS_HOOK, array( $this, 'run_customer_sms' ), 10, 5 );
 	}
 
 	public static function get_default_settings() {
@@ -134,8 +138,18 @@ class Rasadkhaneh_Telegram {
 		return $sec;
 	}
 
+	/**
+	 * Stable site identifier. It is derived from the URL once and then stored, so changing the domain
+	 * (or http to https) does not change it and does not break the group connections and callbacks.
+	 */
 	public function get_site_id() {
-		return substr( hash( 'sha256', strtolower( rtrim( (string) home_url( '/' ), '/' ) ) ), 0, 12 );
+		$stored = (string) get_option( 'rasadkhaneh_site_id', '' );
+		if ( 1 === preg_match( '/^[a-f0-9]{12}$/', $stored ) ) {
+			return $stored;
+		}
+		$id = substr( hash( 'sha256', strtolower( rtrim( (string) home_url( '/' ), '/' ) ) ), 0, 12 );
+		update_option( 'rasadkhaneh_site_id', $id, false );
+		return $id;
 	}
 
 	public function get_effective_hub_url( $settings = null ) {
@@ -175,45 +189,21 @@ class Rasadkhaneh_Telegram {
 	}
 
 	private function get_timezone() {
-		if ( function_exists( 'wp_timezone' ) ) {
-			return wp_timezone();
-		}
-		$tz_string = get_option( 'timezone_string' );
-		if ( $tz_string ) {
-			try {
-				return new DateTimeZone( $tz_string );
-			} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-			}
-		}
-		return new DateTimeZone( '+03:30' );
+		return Rasadkhaneh_Date::timezone();
 	}
 
 	private function to_fa_digits( $str ) {
-		return str_replace(
-			array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' ),
-			array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹' ),
-			(string) $str
-		);
+		return Rasadkhaneh_Date::to_fa_digits( $str );
 	}
 
 	private function format_jalali_now( $ts = null ) {
 		$ts = $ts ? (int) $ts : time();
-		$dt = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( $this->get_timezone() );
-		list( $jy, $jm, $jd ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $dt->format( 'Y' ), (int) $dt->format( 'n' ), (int) $dt->format( 'j' ) );
-		$months = array(
-			1 => 'فروردین', 2 => 'اردیبهشت', 3 => 'خرداد', 4 => 'تیر',
-			5 => 'مرداد', 6 => 'شهریور', 7 => 'مهر', 8 => 'آبان',
-			9 => 'آذر', 10 => 'دی', 11 => 'بهمن', 12 => 'اسفند',
-		);
-		return $this->to_fa_digits( $jd . ' ' . ( $months[ $jm ] ?? '' ) . ' ' . $jy . ' — ' . $dt->format( 'H:i' ) );
+		return Rasadkhaneh_Date::format( $ts, 'full', true );
 	}
 
 	private function format_jalali_ymd_hm( $ts = null ) {
 		$ts = $ts ? (int) $ts : time();
-		$dt = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( $this->get_timezone() );
-		list( $jy, $jm, $jd ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $dt->format( 'Y' ), (int) $dt->format( 'n' ), (int) $dt->format( 'j' ) );
-		$formatted = sprintf( '%04d-%02d-%02d %s', $jy, $jm, $jd, $dt->format( 'H:i' ) );
-		return $this->to_fa_digits( $formatted );
+		return Rasadkhaneh_Date::format( $ts, 'ymd_hm', true );
 	}
 
 	private function tg_esc( $str ) {
@@ -242,7 +232,7 @@ class Rasadkhaneh_Telegram {
 
 	private function status_label( $status ) {
 		$wc_slug  = ( 'onhold' === $status ) ? 'on-hold' : preg_replace( '/^wc-/', '', (string) $status );
-		$statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_statuses() : array();
+		$statuses = Rasadkhaneh_Admin::order_statuses();
 		$key      = 'wc-' . $wc_slug;
 		return isset( $statuses[ $key ] ) ? wp_strip_all_tags( $statuses[ $key ] ) : $wc_slug;
 	}
@@ -272,6 +262,10 @@ class Rasadkhaneh_Telegram {
 		$hub_url = $this->get_effective_hub_url( $settings );
 		if ( '' === $hub_url ) {
 			return new WP_Error( 'missing_hub', __( 'آدرس سرور ربات مرکزی تنظیم نشده است.', 'rasadkhaneh' ) );
+		}
+		// The request carries callback_secret and the group token, so the hub must be reached over TLS only.
+		if ( 'https' !== strtolower( (string) wp_parse_url( $hub_url, PHP_URL_SCHEME ) ) ) {
+			return new WP_Error( 'insecure_hub', __( 'آدرس سرور ربات مرکزی باید با https شروع شود.', 'rasadkhaneh' ) );
 		}
 
 		$body_arr = array_merge(
@@ -605,7 +599,7 @@ class Rasadkhaneh_Telegram {
 	public static function receipt_approve_status( $status ) {
 		$status = is_string( $status ) ? preg_replace( '/^wc-/', '', sanitize_key( $status ) ) : '';
 		$status = 'onhold' === $status ? 'on-hold' : $status;
-		return isset( wc_get_order_statuses()[ 'wc-' . $status ] ) ? $status : 'processing';
+		return isset( Rasadkhaneh_Admin::order_statuses()[ 'wc-' . $status ] ) ? $status : 'processing';
 	}
 
 	public function queue_receipt_dispatch( $order_id ) {
@@ -658,12 +652,16 @@ class Rasadkhaneh_Telegram {
 		}
 	}
 
-	private function build_receipt_caption( $order, $receipt_url, $sent_at ) {
+	private function build_receipt_caption( $order, $receipt_url, $sent_at, $link = true ) {
 		$total = wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) );
 		$total = html_entity_decode( wp_strip_all_tags( $total ), ENT_QUOTES, 'UTF-8' );
+		// Private receipts are not linked: the URL requires a store login and must not be shared in the group.
+		$title = $link
+			? sprintf( '<a href="%s">فیش کارت‌به‌کارت</a>', $this->tg_esc( $receipt_url ) )
+			: 'فیش کارت‌به‌کارت';
 		return sprintf(
-			"🧾 <a href=\"%1\$s\">فیش کارت‌به‌کارت</a> | سفارش <b>#%2\$s</b>\n👤 %3\$s\n📞 %4\$s\n💳 مبلغ قابل پرداخت: %5\$s\nروش پرداخت: %6\$s\n🕓 %7\$s",
-			$this->tg_esc( $receipt_url ),
+			"🧾 %1\$s | سفارش <b>#%2\$s</b>\n👤 %3\$s\n📞 %4\$s\n💳 مبلغ قابل پرداخت: %5\$s\nروش پرداخت: %6\$s\n🕓 %7\$s",
+			$title,
 			$this->tg_esc( $order->get_order_number() ),
 			$this->tg_esc( $order->get_formatted_billing_full_name() ),
 			$this->tg_esc( $order->get_billing_phone() ),
@@ -702,12 +700,21 @@ class Rasadkhaneh_Telegram {
 				return true;
 			}
 
-			$sent_at = time();
-			$prefix  = 'sb_rcpt:' . $this->get_site_id() . ':' . $order_id . ':';
+			$sent_at    = time();
+			$prefix     = 'sb_rcpt:' . $this->get_site_id() . ':' . $order_id . ':';
+			$local_path = Rasadkhaneh_Tracking::get_private_receipt_path( $order );
+			$is_private = '' !== $local_path;
+			// Private receipts are uploaded as bytes through the hub; external receipts are still fetched by URL.
+			$media = $is_private
+				? array(
+					'media_b64'  => base64_encode( (string) file_get_contents( $local_path ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.file_get_contents_file_get_contents
+					'media_mime' => wp_get_image_mime( $local_path ),
+				)
+				: array( 'media_url' => $receipt_url );
 			$result  = $this->send_to_hub(
 				array(
-					'text'      => $this->build_receipt_caption( $order, $receipt_url, $sent_at ),
-					'media_url' => $receipt_url,
+					'text'      => $this->build_receipt_caption( $order, $receipt_url, $sent_at, ! $is_private ),
+				) + $media + array(
 					'topic_id'  => absint( $settings['tg_topic_orders'] ?? 0 ),
 					'buttons'   => array(
 						array(
@@ -784,10 +791,30 @@ class Rasadkhaneh_Telegram {
 		$order->update_meta_data( '_rasadkhaneh_tg_last_status', $norm_new );
 		$order->save();
 
-		$html    = $this->build_order_telegram_html( $order, $norm_new, $settings );
-		$plain   = $this->build_order_plain_text( $order, $norm_new, $settings );
-		$buttons = ! empty( $settings['tg_inline_buttons'] ) ? $this->build_order_inline_buttons( $order, $norm_new ) : array();
-		$topic   = absint( $settings['tg_topic_orders'] ?? 0 );
+		// Sending blocks on the Telegram/Bale API, so it runs after the status-change request has finished.
+		// With WP-Cron disabled nothing would run it in time, so the send stays inline in that case.
+		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+			return $this->run_order_alert( $order->get_id(), $norm_new );
+		}
+		wp_schedule_single_event( time(), self::ORDER_ALERT_HOOK, array( $order->get_id(), $norm_new ) );
+		spawn_cron();
+		return true;
+	}
+
+	/**
+	 * Builds and sends one order alert. Runs from the scheduled event or inline when cron is disabled.
+	 */
+	public function run_order_alert( $order_id, $norm_new ) {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( ! ( $order instanceof WC_Order ) || ( $order instanceof WC_Order_Refund ) ) {
+			return false;
+		}
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		$norm_new = (string) $norm_new;
+		$html     = $this->build_order_telegram_html( $order, $norm_new, $settings );
+		$plain    = $this->build_order_plain_text( $order, $norm_new, $settings );
+		$buttons  = ! empty( $settings['tg_inline_buttons'] ) ? $this->build_order_inline_buttons( $order, $norm_new ) : array();
+		$topic    = absint( $settings['tg_topic_orders'] ?? 0 );
 
 		$res = $this->dispatch_to_channels(
 			array(
@@ -1142,10 +1169,6 @@ class Rasadkhaneh_Telegram {
 		if ( $prev_state === $state_token ) {
 			return false;
 		}
-		if ( function_exists( 'update_post_meta' ) ) {
-			update_post_meta( $pid, '_rasadkhaneh_tg_stock_state', $state_token );
-		}
-
 		$parent_id  = method_exists( $product, 'get_parent_id' ) ? (int) $product->get_parent_id() : 0;
 		$title      = (string) $product->get_name();
 		$var_detail = '';
@@ -1211,6 +1234,11 @@ class Rasadkhaneh_Telegram {
 			false
 		);
 
+		// Store the state only after the send did not fail, so a failed alert is retried on the next stock change.
+		if ( ! is_wp_error( $res ) && function_exists( 'update_post_meta' ) ) {
+			update_post_meta( $pid, '_rasadkhaneh_tg_stock_state', $state_token );
+		}
+
 		return ! is_wp_error( $res );
 	}
 
@@ -1236,7 +1264,9 @@ class Rasadkhaneh_Telegram {
 		$now_dt      = ( new DateTimeImmutable( '@' . time() ) )->setTimezone( $this->get_timezone() );
 		$cur_hour    = (int) $now_dt->format( 'G' );
 		$target_hour = (int) ( $settings['tg_rep_hour'] ?? 22 );
-		if ( $cur_hour !== $target_hour ) {
+		// Catch-up: WP-Cron is hourly and runs on visits, so a tick may come after the target hour
+		// (or never at that exact hour). Any tick at or after the target hour sends that day's report once.
+		if ( $cur_hour < $target_hour ) {
 			return;
 		}
 
@@ -1246,7 +1276,7 @@ class Rasadkhaneh_Telegram {
 			$sent_meta = array();
 		}
 
-		list( $jy, $jm, $jd ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $now_dt->format( 'Y' ), (int) $now_dt->format( 'n' ), (int) $now_dt->format( 'j' ) );
+		list( $jy, $jm, $jd ) = Rasadkhaneh_Date::gregorian_to_jalali( (int) $now_dt->format( 'Y' ), (int) $now_dt->format( 'n' ), (int) $now_dt->format( 'j' ) );
 
 		// 1. Daily report
 		if ( ! empty( $settings['tg_rep_daily'] ) && ( $sent_meta['daily'] ?? '' ) !== $ymd_key ) {
@@ -1262,14 +1292,17 @@ class Rasadkhaneh_Telegram {
 			}
 		}
 
-		// 3. Monthly report (1st day of new Jalali month, reporting last 30 days, OR 30th/29th end of month — let's trigger on 1st of Jalali month or last day!)
-		$tom_dt = $now_dt->modify( '+1 day' );
-		list( $tjy, $tjm, $tjd ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $tom_dt->format( 'Y' ), (int) $tom_dt->format( 'n' ), (int) $tom_dt->format( 'j' ) );
-		$is_last_day_of_jalali_month = ( 1 === (int) $tjd );
-
-		if ( ! empty( $settings['tg_rep_monthly'] ) && $is_last_day_of_jalali_month && ( $sent_meta['monthly'] ?? '' ) !== $ymd_key ) {
-			if ( $this->dispatch_period_report( 'monthly', $settings, false ) ) {
-				$sent_meta['monthly'] = $ymd_key;
+		// 3. Monthly report: for the Jalali month that just ended, sent on days 1–3 of the next month.
+		// The key is the ended month (not the day), so a missed day is caught up on the next days.
+		$today_jd = (int) $jd;
+		if ( ! empty( $settings['tg_rep_monthly'] ) && $today_jd <= 3 ) {
+			$ended_dt = $now_dt->modify( '-' . $today_jd . ' days' );
+			list( $ejy, $ejm ) = Rasadkhaneh_Date::gregorian_to_jalali( (int) $ended_dt->format( 'Y' ), (int) $ended_dt->format( 'n' ), (int) $ended_dt->format( 'j' ) );
+			$month_key = $ejy . '-' . $ejm;
+			if ( ( $sent_meta['monthly'] ?? '' ) !== $month_key ) {
+				if ( $this->dispatch_period_report( 'monthly', $settings, false ) ) {
+					$sent_meta['monthly'] = $month_key;
+				}
 			}
 		}
 
@@ -1297,16 +1330,6 @@ class Rasadkhaneh_Telegram {
 			$start = $start->modify( '-' . ( $days - 1 ) . ' days' );
 		}
 
-		$orders = wc_get_orders(
-			array(
-				'type'         => 'shop_order',
-				'limit'        => 2500,
-				'return'       => 'objects',
-				'date_created' => $start->getTimestamp() . '...' . $end->getTimestamp(),
-				'status'       => array_keys( wc_get_order_statuses() ),
-			)
-		);
-
 		$paid_statuses = wc_get_is_paid_statuses();
 		$gross         = 0.0;
 		$net           = 0.0;
@@ -1316,37 +1339,59 @@ class Rasadkhaneh_Telegram {
 		$items_sold    = 0;
 		$top_prods     = array();
 
-		foreach ( $orders as $o ) {
-			if ( ! ( $o instanceof WC_Order ) || ( $o instanceof WC_Order_Refund ) ) {
-				continue;
-			}
-			$all_cnt++;
-			$st      = $o->get_status();
-			$amt     = (float) $o->get_total();
-			$refund  = (float) $o->get_total_refunded();
-			$is_paid = in_array( $st, $paid_statuses, true ) || $o->is_paid();
+		// Page through every order in the range. The old single query stopped at 2500 orders without any warning.
+		$batch = 500;
+		$paged = 1;
+		do {
+			$orders = wc_get_orders(
+				array(
+					'type'         => 'shop_order',
+					'limit'        => $batch,
+					'paged'        => $paged,
+					'orderby'      => 'ID',
+					'order'        => 'ASC',
+					'return'       => 'objects',
+					'date_created' => $start->getTimestamp() . '...' . $end->getTimestamp(),
+					'status'       => array_keys( Rasadkhaneh_Admin::order_statuses() ),
+				)
+			);
+			foreach ( (array) $orders as $o ) {
+				if ( ! ( $o instanceof WC_Order ) || ( $o instanceof WC_Order_Refund ) ) {
+					continue;
+				}
+				$all_cnt++;
+				$st      = $o->get_status();
+				$amt     = (float) $o->get_total();
+				$refund  = (float) $o->get_total_refunded();
+				$is_paid = in_array( $st, $paid_statuses, true ) || $o->is_paid();
 
-			if ( in_array( $st, array( 'pending', 'on-hold', 'processing' ), true ) ) {
-				$pending_cnt++;
-			}
+				if ( in_array( $st, array( 'pending', 'on-hold', 'processing' ), true ) ) {
+					$pending_cnt++;
+				}
 
-			if ( $is_paid ) {
-				$paid_cnt++;
-				$gross += $amt;
-				$net   += max( 0, $amt - (float) $o->get_shipping_total() - (float) $o->get_total_tax() - $refund );
+				if ( $is_paid ) {
+					$paid_cnt++;
+					$gross += $amt;
+					$net   += max( 0, $amt - (float) $o->get_shipping_total() - (float) $o->get_total_tax() - $refund );
 
-				foreach ( $o->get_items() as $it ) {
-					$q           = (int) $it->get_quantity();
-					$items_sold += $q;
-					$nm          = (string) $it->get_name();
-					$k           = md5( $nm );
-					if ( ! isset( $top_prods[ $k ] ) ) {
-						$top_prods[ $k ] = array( 'name' => $nm, 'qty' => 0 );
+					foreach ( $o->get_items() as $it ) {
+						// Refunded units are not sold units.
+						$q = max( 0, (int) $it->get_quantity() + (int) $o->get_qty_refunded_for_item( $it->get_id() ) );
+						if ( 0 === $q ) {
+							continue;
+						}
+						$items_sold += $q;
+						// Group by product ID, so two products that share a name are counted separately.
+						$k = (int) $it->get_product_id();
+						if ( ! isset( $top_prods[ $k ] ) ) {
+							$top_prods[ $k ] = array( 'name' => (string) $it->get_name(), 'qty' => 0 );
+						}
+						$top_prods[ $k ]['qty'] += $q;
 					}
-					$top_prods[ $k ]['qty'] += $q;
 				}
 			}
-		}
+			$paged++;
+		} while ( is_array( $orders ) && count( $orders ) === $batch && $paged <= 1000 );
 
 		$aov = $paid_cnt > 0 ? ( $gross / $paid_cnt ) : 0;
 		$prod_list = array_values( $top_prods );
@@ -1665,7 +1710,7 @@ class Rasadkhaneh_Telegram {
 					'limit'   => 1,
 					'orderby' => 'ID',
 					'order'   => 'DESC',
-					'status'  => array_keys( wc_get_order_statuses() ),
+					'status'  => array_keys( Rasadkhaneh_Admin::order_statuses() ),
 				)
 			);
 			$order = ( is_array( $latest ) && ! empty( $latest ) ) ? $latest[0] : false;
@@ -1783,20 +1828,44 @@ class Rasadkhaneh_Telegram {
 					'type'   => array( 'simple', 'variable' ),
 				)
 			);
+			// Low variations of all variable products in one query. Loading each variation as a product object
+			// (up to 40 per product, 80 products) made this command very slow.
+			global $wpdb;
+			$parent_ids = array();
+			foreach ( (array) $prods as $p ) {
+				if ( is_object( $p ) && 'variable' === $p->get_type() ) {
+					$parent_ids[] = absint( $p->get_id() );
+				}
+			}
+			$low_variations = array();
+			$parent_ids     = array_filter( array_unique( $parent_ids ) );
+			if ( $parent_ids ) {
+				$var_rows = $wpdb->get_results(
+					"SELECT v.ID AS vid, v.post_parent AS pid, l.stock_quantity AS qty
+					 FROM {$wpdb->posts} v
+					 JOIN {$wpdb->prefix}wc_product_meta_lookup l ON l.product_id = v.ID
+					 JOIN {$wpdb->postmeta} vm ON vm.post_id = v.ID AND vm.meta_key = '_manage_stock' AND vm.meta_value = 'yes'
+					 WHERE v.post_type = 'product_variation' AND v.post_status NOT IN ('trash', 'auto-draft')
+					 AND v.post_parent IN (" . implode( ',', $parent_ids ) . ")
+					 AND l.stock_quantity < " . (int) $threshold . '
+					 ORDER BY v.post_parent, v.menu_order, v.ID',
+					ARRAY_A
+				);
+				foreach ( (array) $var_rows as $vr ) {
+					$low_variations[ (int) $vr['pid'] ][] = $vr;
+				}
+			}
+
 			$alerts = array();
 			foreach ( $prods as $p ) {
 				if ( ! is_object( $p ) ) {
 					continue;
 				}
 				if ( 'variable' === $p->get_type() && method_exists( $p, 'get_children' ) ) {
-					foreach ( array_slice( (array) $p->get_children(), 0, 40 ) as $vid ) {
-						$vp = wc_get_product( $vid );
-						if ( $vp && $vp->managing_stock() ) {
-							$vq = (int) $vp->get_stock_quantity();
-							if ( $vq < $threshold ) {
-								$alerts[] = ( $vq <= 0 ? '🚨 ' : '⚠️ ' ) . $this->tg_esc( $p->get_name() . ' (#' . $vid . ')' ) . ' — موجودی: <b>' . $vq . '</b>';
-							}
-						}
+					foreach ( $low_variations[ (int) $p->get_id() ] ?? array() as $vr ) {
+						$vid = (int) $vr['vid'];
+						$vq  = (int) $vr['qty'];
+						$alerts[] = ( $vq <= 0 ? '🚨 ' : '⚠️ ' ) . $this->tg_esc( $p->get_name() . ' (#' . $vid . ')' ) . ' — موجودی: <b>' . $vq . '</b>';
 					}
 				} elseif ( $p->managing_stock() ) {
 					$pq = (int) $p->get_stock_quantity();
@@ -1833,7 +1902,7 @@ class Rasadkhaneh_Telegram {
 		}
 
 		if ( 'order' === $cmd ) {
-			$clean_id = absint( preg_replace( '/[^0-9]/', '', str_replace( array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹' ), array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' ), (string) $arg ) ) );
+			$clean_id = absint( preg_replace( '/[^0-9]/', '', Rasadkhaneh_Date::to_en_digits( (string) $arg ) ) );
 			$ord      = $clean_id ? wc_get_order( $clean_id ) : false;
 			if ( ! ( $ord instanceof WC_Order ) || ( $ord instanceof WC_Order_Refund ) ) {
 				return array(
@@ -1856,20 +1925,30 @@ class Rasadkhaneh_Telegram {
 	 * Secured with HMAC-SHA256 using the per-site secret exchanged during sync.
 	 */
 	public function ajax_handle_bot_callback() {
-		$raw_body = isset( $GLOBALS['rasadkhaneh_mock_raw_body'] )
-			? (string) $GLOBALS['rasadkhaneh_mock_raw_body']
-			: (string) file_get_contents( 'php://input' );
+		$raw_body = (string) file_get_contents( 'php://input' );
 
 		$sig_header = isset( $_SERVER['HTTP_X_RASADKHANEH_SIGNATURE'] )
 			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_RASADKHANEH_SIGNATURE'] ) )
 			: '';
 
-		$secret   = $this->get_site_secret();
-		$expected = hash_hmac( 'sha256', $raw_body, $secret );
+		$timestamp = isset( $_SERVER['HTTP_X_RASADKHANEH_TIMESTAMP'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_RASADKHANEH_TIMESTAMP'] ) )
+			: '';
 
-		if ( '' === $sig_header || ! hash_equals( $expected, $sig_header ) ) {
+		// The signature covers "<timestamp>.<body>". Requests older than 5 minutes are refused.
+		$secret   = $this->get_site_secret();
+		$expected = hash_hmac( 'sha256', $timestamp . '.' . $raw_body, $secret );
+
+		if ( '' === $sig_header || ! ctype_digit( $timestamp ) || abs( time() - (int) $timestamp ) > 300 || ! hash_equals( $expected, $sig_header ) ) {
 			wp_send_json_error( array( 'message' => 'Invalid webhook signature.' ), 403 );
 		}
+
+		// Each signed request is accepted once, which stops replay within the freshness window.
+		$replay_key = 'rh_cb_' . md5( $sig_header );
+		if ( get_transient( $replay_key ) ) {
+			wp_send_json_error( array( 'message' => 'Replayed webhook request.' ), 409 );
+		}
+		set_transient( $replay_key, 1, 10 * MINUTE_IN_SECONDS );
 
 		$data = json_decode( $raw_body, true );
 		if ( ! empty( $data['cmd'] ) ) {
@@ -1886,7 +1965,7 @@ class Rasadkhaneh_Telegram {
 		if ( 'receipt_decision' === ( $data['action'] ?? '' ) ) {
 			$result = $this->handle_receipt_decision( $data );
 			if ( is_wp_error( $result ) ) {
-				wp_send_json_error( array( 'toast' => $result->get_error_message() ), $result->get_error_data() );
+				wp_send_json_error( array( 'toast' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 			}
 			wp_send_json_success( $result );
 		}
@@ -1912,6 +1991,10 @@ class Rasadkhaneh_Telegram {
 		}
 
 		$wc_target = $allowed_map[ $next_status ];
+		// A refunded order is final: a bot button must not move it back into an active or cancelled state.
+		if ( 'refunded' === $order->get_status() && 'refunded' !== $wc_target ) {
+			wp_send_json_error( array( 'message' => 'Refunded orders cannot change status from a bot button.' ), 409 );
+		}
 		// Mark deduplication so our own status_changed hook doesn't send a duplicate fresh message
 		$this->runtime_sent[ 'ord_' . $order_id . '_' . $next_status ] = true;
 		$order->update_meta_data( '_rasadkhaneh_tg_last_status', $next_status );
@@ -2016,6 +2099,11 @@ class Rasadkhaneh_Telegram {
 
 	/* ==================== Reply-to-message tracking ==================== */
 
+	const ORDER_ALERT_HOOK    = 'rasadkhaneh_send_order_alert';
+	const CUSTOMER_SMS_HOOK   = 'rasadkhaneh_send_customer_sms_job';
+	const BOT_MSG_MAP_OPTION = 'rasadkhaneh_bot_msg_map';
+	const BOT_MSG_MAP_LIMIT  = 1000;
+
 	private function save_bot_message_id( $order_id, $platform, $msg_id ) {
 		$platform = sanitize_key( $platform );
 		$order    = wc_get_order( $order_id );
@@ -2023,7 +2111,16 @@ class Rasadkhaneh_Telegram {
 			$order->update_meta_data( '_rasadkhaneh_bot_msg_' . $platform, $msg_id );
 			$order->save();
 		}
-		update_option( 'rasadkhaneh_msg_' . $platform . '_' . $msg_id, $order_id, false );
+		// One bounded option instead of one autoload=false row per message (which was never cleaned up).
+		$map = get_option( self::BOT_MSG_MAP_OPTION, array() );
+		if ( ! is_array( $map ) ) {
+			$map = array();
+		}
+		$map[ $platform . '_' . $msg_id ] = (int) $order_id;
+		if ( count( $map ) > self::BOT_MSG_MAP_LIMIT ) {
+			$map = array_slice( $map, -self::BOT_MSG_MAP_LIMIT, null, true );
+		}
+		update_option( self::BOT_MSG_MAP_OPTION, $map, false );
 	}
 
 	public function resolve_order_from_reply( $platform, $reply_msg_id, $replied_text = '' ) {
@@ -2035,7 +2132,9 @@ class Rasadkhaneh_Telegram {
 		};
 
 		if ( $reply_msg_id > 0 ) {
-			$oid = absint( get_option( 'rasadkhaneh_msg_' . $platform . '_' . $reply_msg_id, 0 ) );
+			$map_key = $platform . '_' . $reply_msg_id;
+			$map     = get_option( self::BOT_MSG_MAP_OPTION, array() );
+			$oid     = absint( is_array( $map ) && isset( $map[ $map_key ] ) ? $map[ $map_key ] : get_option( 'rasadkhaneh_msg_' . $map_key, 0 ) );
 			if ( $oid && $valid( $o = wc_get_order( $oid ) ) ) {
 				return $o;
 			}
@@ -2055,19 +2154,28 @@ class Rasadkhaneh_Telegram {
 		$text = Rasadkhaneh_Tracking::normalize_digits( (string) $replied_text );
 		if ( preg_match( '/سفارش\s+(?:جدید\s+)?با\s+کد\s+([^\s\n]+)/u', $text, $m ) || preg_match( '/#(\d+)/', $text, $m ) ) {
 			$num = trim( $m[1], "#:،. \t" );
-			if ( ctype_digit( $num ) && $valid( $o = wc_get_order( absint( $num ) ) ) ) {
-				return $o;
+			// The number in the message is the displayed order number, which is not always the post ID
+			// (sequential-numbering plugins). Accept a match only when the displayed number is the same.
+			$shown_is = static function ( $o, $n ) {
+				return $o instanceof WC_Order && (string) $o->get_order_number() === (string) $n;
+			};
+			if ( ctype_digit( $num ) ) {
+				$by_id = wc_get_order( absint( $num ) );
+				if ( $valid( $by_id ) && $shown_is( $by_id, $num ) ) {
+					return $by_id;
+				}
 			}
-			$found = wc_get_orders(
+			$hits = wc_get_orders(
 				array(
-					'type'       => 'shop_order',
-					'limit'      => 1,
-					'meta_key'   => '_order_number', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-					'meta_value' => $num, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+					'type'  => 'shop_order',
+					'limit' => 10,
+					's'     => $num,
 				)
 			);
-			if ( ! empty( $found ) && $valid( $found[0] ) ) {
-				return $found[0];
+			foreach ( (array) $hits as $hit ) {
+				if ( $valid( $hit ) && $shown_is( $hit, $num ) ) {
+					return $hit;
+				}
 			}
 		}
 		return false;
@@ -2126,10 +2234,12 @@ class Rasadkhaneh_Telegram {
 
 		$order      = wc_get_order( $order_id );
 		$norm       = $this->normalize_status( $order->get_status() );
-		$order_code = $order->get_order_number();
+		// The tracking code comes from a group reply and goes into HTML, so it must be escaped.
+		$order_code = $this->tg_esc( $order->get_order_number() );
+		$code_html  = '<code>' . $this->tg_esc( $code ) . '</code>';
 		$reply      = $complete
-			? "✅ کد رهگیری <code>{$code}</code> برای سفارش #{$order_code} ثبت شد، وضعیت تکمیل گردید و اطلاع‌رسانی به مشتری انجام شد."
-			: "✅ کد رهگیری <code>{$code}</code> برای سفارش #{$order_code} ثبت شد و اطلاع‌رسانی به مشتری انجام شد.";
+			? "✅ کد رهگیری {$code_html} برای سفارش #{$order_code} ثبت شد، وضعیت تکمیل گردید و اطلاع‌رسانی به مشتری انجام شد."
+			: "✅ کد رهگیری {$code_html} برای سفارش #{$order_code} ثبت شد و اطلاع‌رسانی به مشتری انجام شد.";
 
 		return array(
 			'orderId'         => $order_id,
@@ -2185,7 +2295,37 @@ class Rasadkhaneh_Telegram {
 			);
 		}
 		$text = (string) apply_filters( 'rasadkhaneh_customer_sms_text', $text, $event, $tokens, $order );
-		return ! is_wp_error( $this->dispatch_sms( $phone, $event, $text, $tokens, $settings, false ) );
+
+		// Send in the background so the request is not held up, then record the real outcome on the order.
+		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+			return $this->run_customer_sms( $order->get_id(), $phone, $event, $text, $tokens );
+		}
+		wp_schedule_single_event( time(), self::CUSTOMER_SMS_HOOK, array( $order->get_id(), $phone, $event, $text, $tokens ) );
+		spawn_cron();
+		return true;
+	}
+
+	/**
+	 * Performs the SMS request and, on failure, leaves an order note so the store owner can see it.
+	 */
+	public function run_customer_sms( $order_id, $phone, $event, $text, $tokens ) {
+		$order    = wc_get_order( absint( $order_id ) );
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		$result   = $this->dispatch_sms( (string) $phone, (string) $event, (string) $text, (array) $tokens, $settings, true );
+		if ( is_wp_error( $result ) ) {
+			if ( $order instanceof WC_Order ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: 1: SMS event name, 2: error message */
+						__( 'ارسال پیامک «%1$s» به مشتری انجام نشد: %2$s', 'rasadkhaneh' ),
+						$event,
+						$result->get_error_message()
+					)
+				);
+			}
+			return false;
+		}
+		return true;
 	}
 
 	public function send_test_sms( $phone ) {

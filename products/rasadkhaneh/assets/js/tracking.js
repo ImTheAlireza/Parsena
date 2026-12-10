@@ -278,7 +278,7 @@
   <div class="bar">
     <span>فاکتور سفارش #${esc(faDigits(o.orderNumber || o.id))}</span>
     <div class="bar-btns">
-      <button class="d-btn" onclick="(function(){var b=new Blob([document.documentElement.outerHTML],{type:'text/html;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='invoice-${esc(o.orderNumber || o.id)}.html';a.click();})()">دانلود فایل فاکتور</button>
+      <button class="d-btn" data-invoice-filename="${esc('invoice-' + (o.orderNumber || o.id) + '.html')}" onclick="(function(btn){var b=new Blob([document.documentElement.outerHTML],{type:'text/html;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=btn.getAttribute('data-invoice-filename')||'invoice.html';a.click();})(this)">دانلود فایل فاکتور</button>
       <button class="p-btn" onclick="window.print()">چاپ / ذخیره PDF</button>
     </div>
   </div>

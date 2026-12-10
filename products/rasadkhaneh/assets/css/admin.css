@@ -2115,7 +2115,12 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 .rasadkhaneh-root .msg-tabs{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
   padding:14px 20px;background:var(--surface-2);border-bottom:1px solid var(--border-soft);
+  /* The bento card uses overflow:visible, so this band must follow the card's
+     top corners itself; otherwise its square corners stick out past the card. */
+  border-radius:var(--r-card) var(--r-card) 0 0;
 }
+/* Dark mode: the band was near-black (surface-2). Use the grey surface-3 instead. */
+.rasadkhaneh-root[data-theme="dark"] .msg-tabs{background:var(--surface-3)}
 .rasadkhaneh-root .msg-tab{
   display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;
   padding:9px 10px;border-radius:11px;border:1px solid var(--border);
@@ -2456,3 +2461,89 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 .rasadkhaneh-root .pd-orders-list [data-status="on-hold"]{--b-fg:var(--warn)}
 .rasadkhaneh-root .pd-orders-list :is(time,.odt){color:var(--muted);font-size:11px}
 .rasadkhaneh-root .pd-orders-list .oamt{margin-inline-start:auto;color:var(--ink-2);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* ==========================================================================
+   Seasonal winter snow (ported from the Ashna admin; toggle in the topbar).
+   The canvas sits below dropdowns (z 38) and modals/drawers (z 55+) so
+   overlays stay readable; the engine also clips snow out of the topbar.
+   ========================================================================== */
+#rh-snow-canvas{
+  position:fixed;inset:0;width:100%;height:100%;
+  z-index:36;pointer-events:none;display:block;
+  opacity:0;transition:opacity .42s cubic-bezier(.22,1,.36,1);
+}
+#rh-snow-canvas.is-fading-in{opacity:1}
+
+.rasadkhaneh-root .rh-snow-toggle{
+  position:relative;
+  transition:transform .16s ease,border-color .22s ease,color .22s ease,background .22s ease,box-shadow .22s ease;
+}
+.rasadkhaneh-root.is-seasonal .rh-snow-toggle{
+  background:rgba(14,165,233,.1);border-color:rgba(2,132,199,.36);color:#0284c7;
+  box-shadow:0 0 0 3px rgba(56,189,248,.12);
+}
+.rasadkhaneh-root.is-seasonal .rh-snow-toggle:hover{
+  background:rgba(14,165,233,.16);border-color:rgba(2,132,199,.52);color:#0369a1;
+}
+.rasadkhaneh-root[data-theme="dark"].is-seasonal .rh-snow-toggle{
+  background:rgba(20,184,148,.14);border-color:rgba(45,212,191,.42);color:#5eead4;
+  box-shadow:0 0 0 3px rgba(20,184,148,.12),0 6px 18px -6px rgba(20,184,148,.45);
+}
+.rasadkhaneh-root[data-theme="dark"].is-seasonal .rh-snow-toggle:hover{
+  background:rgba(20,184,148,.22);border-color:rgba(94,234,212,.58);color:#99f6e4;
+}
+.rasadkhaneh-root .rh-snow-toggle .rh-snow-icon{transition:transform .35s cubic-bezier(.22,1,.36,1)}
+.rasadkhaneh-root .rh-snow-toggle:hover .rh-snow-icon{transform:translateY(-1px) scale(1.08)}
+.rasadkhaneh-root .rh-snow-dot{
+  position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;
+  background:#38bdf8;box-shadow:0 0 0 2px var(--surface);
+  opacity:0;transform:scale(.5);transition:opacity .18s ease,transform .18s ease;
+}
+.rasadkhaneh-root.is-seasonal .rh-snow-dot{opacity:1;transform:scale(1)}
+.rasadkhaneh-root[data-theme="dark"] .rh-snow-dot{background:#2dd4bf}
+
+@keyframes rhSnowTogglePulse{
+  0%,62%,100%{transform:scale(1)}
+  69%{transform:scale(1.09);box-shadow:0 0 0 5px rgba(56,189,248,.22),0 8px 18px -6px rgba(14,165,233,.36)}
+  76%{transform:scale(1)}
+  83%{transform:scale(1.055);box-shadow:0 0 0 3px rgba(56,189,248,.16),0 6px 14px -6px rgba(14,165,233,.26)}
+  91%{transform:scale(1)}
+}
+.rasadkhaneh-root.rh-seasonal-unseen .rh-snow-toggle,
+.rasadkhaneh-root .rh-snow-toggle.is-attention-nudge{
+  transform-origin:center center;animation:rhSnowTogglePulse 4.2s ease-in-out infinite;
+}
+.rasadkhaneh-root .rh-snow-toggle:hover,
+.rasadkhaneh-root .rh-snow-toggle:focus-visible{animation-play-state:paused}
+
+/* Light mode: frost accent on cards while snow is on */
+.rasadkhaneh-root:not([data-theme="dark"]).is-seasonal .card{border-color:rgba(56,189,248,.28)}
+
+@media (prefers-reduced-motion:reduce){
+  #rh-snow-canvas{transition:opacity .16s linear}
+  .rasadkhaneh-root.rh-seasonal-unseen .rh-snow-toggle,
+  .rasadkhaneh-root .rh-snow-toggle.is-attention-nudge{animation:none}
+  .rasadkhaneh-root .rh-snow-toggle .rh-snow-icon,
+  .rasadkhaneh-root .rh-snow-toggle:hover .rh-snow-icon{transition:none;transform:none}
+}
+
+/* ==========================================================================
+   UI fixes: product quick form, sales-chart data table, tracking preview loading
+   ========================================================================== */
+/* Quick-order variation picker: label text on its own line, select below it at full width
+   (chevron inside the box), same 36px control height as the other fields. */
+.rasadkhaneh-root label.pd-order-var{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;margin-top:12px;font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.rasadkhaneh-root label.pd-order-var > .select{display:block;width:100%}
+/* WordPress core caps `.wp-core-ui select` at max-width:25rem and adds a 1px side margin;
+   both leave a gap on the left in RTL, so the chevron ends up outside the box. */
+.rasadkhaneh-root label.pd-order-var > .select select{width:100%;max-width:none;min-width:0;margin:0;height:36px;box-sizing:border-box;font-size:12.5px}
+.rasadkhaneh-root .pd-quick-form .select select{height:36px}
+.rasadkhaneh-root .pd-quick-form .rh-ctl-input:not([type="checkbox"]){height:36px}
+
+/* "داده‌های نمودار تعداد فروش" sits below the bar chart with breathing room */
+.rasadkhaneh-root #pdSalesChart + details{margin-top:12px}
+.rasadkhaneh-root #pdSalesChart + details > summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}
+
+/* Tracking live preview: blurred while the site's styles are being read */
+.rasadkhaneh-root .trk-preview-card .trk-preview-stage{transition:filter .2s ease,opacity .2s ease}
+.rasadkhaneh-root .trk-preview-card.is-loading .trk-preview-stage{filter:blur(4px);opacity:.5;pointer-events:none;user-select:none}
