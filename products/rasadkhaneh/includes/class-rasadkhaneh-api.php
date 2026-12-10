@@ -2069,8 +2069,15 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => __( 'مبلغ واردشده بیشتر از سقف قابل استرداد سفارش است.', 'rasadkhaneh' ) ), 400 );
 		}
 
+		$is_full_refund = abs( $amount - $max_refundable ) < 1;
+		// Items are restocked only through line items, and this form does not pick items. A partial refund
+		// with restock would silently restock nothing, so it is refused with a clear message instead.
+		if ( $restock && ! $is_full_refund ) {
+			wp_send_json_error( array( 'message' => __( 'بازگرداندن موجودی فقط با استرداد کامل مجاز است. برای استرداد جزئی، گزینه بازگرداندن موجودی را خاموش کنید.', 'rasadkhaneh' ) ), 400 );
+		}
+
 		$line_items = array();
-		if ( $restock && abs( $amount - $max_refundable ) < 1 ) {
+		if ( $restock && $is_full_refund ) {
 			foreach ( $order->get_items() as $item_id => $item ) {
 				$refunded_qty = abs( (int) $order->get_qty_refunded_for_item( $item_id ) );
 				$rem_qty      = max( 0, (int) $item->get_quantity() - $refunded_qty );
@@ -2099,9 +2106,10 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => $refund->get_error_message() ), 400 );
 		}
 
+		// The gateway is not called (refund_payment is false). The note must say so, or it reads as a completed payment refund.
 		$note_txt = sprintf(
 			/* translators: 1: refund amount, 2: optional reason */
-			__( 'استرداد وجه به مبلغ %1$s ثبت شد%2$s', 'rasadkhaneh' ),
+			__( 'مبلغ %1$s به‌عنوان استرداد در سفارش ثبت شد؛ بازپرداخت از درگاه انجام نشده و باید به‌صورت جداگانه انجام شود%2$s', 'rasadkhaneh' ),
 			number_format_i18n( $amount ),
 			'' !== $reason ? ' (' . $reason . ')' : ''
 		);
