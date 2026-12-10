@@ -1998,11 +1998,11 @@ class Rasadkhaneh_API {
 		$order->set_address( $addr_data, 'billing' );
 		$order->set_address( $addr_data, 'shipping' );
 
-		if ( '' !== $email ) {
-			$existing_user = get_user_by( 'email', $email );
-			if ( $existing_user ) {
-				$order->set_customer_id( $existing_user->ID );
-			}
+		// Link to an account only when the admin picks one explicitly. Matching by typed email would attach
+		// this order (and its address and phone) to whichever existing customer has that address.
+		$link_user_id = absint( $_POST['customer_id'] ?? 0 );
+		if ( $link_user_id > 0 && get_userdata( $link_user_id ) ) {
+			$order->set_customer_id( $link_user_id );
 		}
 
 		if ( $shipping_cost > 0 || '' !== $shipping_title ) {
