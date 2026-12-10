@@ -2314,7 +2314,8 @@ class Rasadkhaneh_API {
 				}
 
 				$is_cod   = ( 'cod' === strtolower( (string) $order->get_payment_method() ) );
-				$cod_amt  = $is_cod ? (float) $order->get_total() : 0;
+				// Cash on delivery: the courier collects what is still due, so refunds are subtracted.
+				$cod_amt  = $is_cod ? max( 0.0, (float) $order->get_total() - (float) $order->get_total_refunded() ) : 0;
 				$tracking = $this->get_order_tracking( $order );
 
 				$rows[] = array(
