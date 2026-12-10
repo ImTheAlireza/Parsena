@@ -2209,10 +2209,12 @@ class Rasadkhaneh_Telegram {
 
 		$order      = wc_get_order( $order_id );
 		$norm       = $this->normalize_status( $order->get_status() );
-		$order_code = $order->get_order_number();
+		// The tracking code comes from a group reply and goes into HTML, so it must be escaped.
+		$order_code = $this->tg_esc( $order->get_order_number() );
+		$code_html  = '<code>' . $this->tg_esc( $code ) . '</code>';
 		$reply      = $complete
-			? "✅ کد رهگیری <code>{$code}</code> برای سفارش #{$order_code} ثبت شد، وضعیت تکمیل گردید و اطلاع‌رسانی به مشتری انجام شد."
-			: "✅ کد رهگیری <code>{$code}</code> برای سفارش #{$order_code} ثبت شد و اطلاع‌رسانی به مشتری انجام شد.";
+			? "✅ کد رهگیری {$code_html} برای سفارش #{$order_code} ثبت شد، وضعیت تکمیل گردید و اطلاع‌رسانی به مشتری انجام شد."
+			: "✅ کد رهگیری {$code_html} برای سفارش #{$order_code} ثبت شد و اطلاع‌رسانی به مشتری انجام شد.";
 
 		return array(
 			'orderId'         => $order_id,
