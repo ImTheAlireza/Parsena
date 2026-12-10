@@ -6202,6 +6202,7 @@
     }
 
     siteThemeProbe.probing = true;
+    setTrackingPreviewLoading(true);
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
@@ -6209,6 +6210,7 @@
 
     const cleanup = () => {
       siteThemeProbe.probing = false;
+      setTrackingPreviewLoading(false);
       if (frame.parentNode) frame.parentNode.removeChild(frame);
     };
 
@@ -6353,6 +6355,13 @@
 
     frame.src = targetUrl;
     document.body.appendChild(frame);
+  }
+
+  // The live preview stays blurred until the site's own styles have been read,
+  // so the unstyled fallback is never shown to the admin.
+  function setTrackingPreviewLoading(on) {
+    const card = $('#trkLivePreviewCard');
+    if (card) card.classList.toggle('is-loading', !!on);
   }
 
   function renderTrackingLivePreview() {

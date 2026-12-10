@@ -898,7 +898,9 @@ if ( '' === $currency_sym ) {
 
           <!-- Left Column: Live Interactive Customer Preview -->
           <aside class="trk-preview-pane">
-            <section class="card stg-card trk-preview-card" id="trkLivePreviewCard">
+            <section class="card stg-card trk-preview-card rh-loadable" id="trkLivePreviewCard">
+              <div class="rh-loader-bar" aria-hidden="true"></div>
+              <div class="rh-loader-pill" aria-hidden="true"><span class="rh-spin"></span><span class="rh-loader-txt">در حال بارگذاری استایل سایت…</span></div>
               <div class="stg-card-head" style="justify-content:space-between">
                 <h3>پیش‌نمایش زنده مشتری</h3>
                 <div class="trk-prev-tabs" role="tablist">
