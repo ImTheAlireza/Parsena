@@ -2115,7 +2115,12 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 .rasadkhaneh-root .msg-tabs{
   display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;
   padding:14px 20px;background:var(--surface-2);border-bottom:1px solid var(--border-soft);
+  /* The bento card uses overflow:visible, so this band must follow the card's
+     top corners itself; otherwise its square corners stick out past the card. */
+  border-radius:var(--r-card) var(--r-card) 0 0;
 }
+/* Dark mode: the band was near-black (surface-2). Use the grey surface-3 instead. */
+.rasadkhaneh-root[data-theme="dark"] .msg-tabs{background:var(--surface-3)}
 .rasadkhaneh-root .msg-tab{
   display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;
   padding:9px 10px;border-radius:11px;border:1px solid var(--border);
