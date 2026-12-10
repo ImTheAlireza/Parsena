@@ -738,8 +738,13 @@ export default {
       const platform = isBaleWebhook ? 'bale' : 'tg';
       const telegramSecret = isTgWebhook && env.TG_WEBHOOK_SECRET;
       const key = url.searchParams.get('key');
-      if ((telegramSecret && request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== telegramSecret) ||
-          (key !== null && (!env.HUB_SECRET || key !== await webhookKey(platform, env.HUB_SECRET)))) {
+      // Fail closed: every webhook request must prove it comes from Telegram/Bale
+      // (secret token header) or from the hub-issued ?key= for this platform.
+      const headerOk = !!telegramSecret &&
+        request.headers.get('X-Telegram-Bot-Api-Secret-Token') === telegramSecret;
+      const keyOk = !!env.HUB_SECRET && key !== null &&
+        key === await webhookKey(platform, env.HUB_SECRET);
+      if ((telegramSecret && !headerOk) || (key !== null && !keyOk) || (!headerOk && !keyOk)) {
         return new Response('Forbidden', { status: 403 });
       }
       const update = await request.json();
@@ -748,7 +753,7 @@ export default {
         botToken: isBaleWebhook ? env.BALE_BOT_TOKEN : env.BOT_TOKEN,
         label: isBaleWebhook ? 'بله' : 'تلگرام',
         tokenPrefix: isBaleWebhook ? 'SBB1' : 'SBT1',
-        verifiedWebhook: !!(telegramSecret || key),
+        verifiedWebhook: true,
         origin: url.origin
       });
       return Response.json({ ok: true });
