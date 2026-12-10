@@ -99,9 +99,7 @@ class Rasadkhaneh_API {
 	}
 
 	private function normalize_digits( $str ) {
-		$fa = array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩' );
-		$en = array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
-		return str_replace( $fa, $en, (string) $str );
+		return Rasadkhaneh_Date::to_en_digits( $str );
 	}
 
 	private function normalize_status( $status ) {
@@ -125,7 +123,7 @@ class Rasadkhaneh_API {
 		if ( 'trash' === $status ) {
 			return __( 'زباله‌دان', 'rasadkhaneh' );
 		}
-		$statuses = wc_get_order_statuses();
+		$statuses = Rasadkhaneh_Admin::order_statuses();
 		$key      = 'wc-' . $status;
 		if ( isset( $statuses[ $key ] ) ) {
 			return wp_strip_all_tags( $statuses[ $key ] );
@@ -134,91 +132,18 @@ class Rasadkhaneh_API {
 	}
 
 	private function get_timezone() {
-		if ( function_exists( 'wp_timezone' ) ) {
-			return wp_timezone();
-		}
-		$tz_string = get_option( 'timezone_string' );
-		if ( $tz_string ) {
-			try {
-				return new DateTimeZone( $tz_string );
-			} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-			}
-		}
-		$offset  = (float) get_option( 'gmt_offset', 0 );
-		$hours   = (int) $offset;
-		$minutes = abs( ( $offset - $hours ) * 60 );
-		$sign    = $offset < 0 ? '-' : '+';
-		return new DateTimeZone( sprintf( '%s%02d:%02d', $sign, abs( $hours ), $minutes ) );
+		return Rasadkhaneh_Date::timezone();
 	}
 
 	/**
 	 * Pure Gregorian to Jalali (Shamsi) conversion — immune to third-party date plugin double-conversion.
 	 */
 	public static function gregorian_to_jalali( $gy, $gm, $gd ) {
-		$gy  = (int) $gy;
-		$gm  = (int) $gm;
-		$gd  = (int) $gd;
-		$g_d_m = array( 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 );
-		$gy2   = ( $gm > 2 ) ? ( $gy + 1 ) : $gy;
-		$days  = 355666 + ( 365 * $gy ) + intdiv( $gy2 + 3, 4 ) - intdiv( $gy2 + 99, 100 ) + intdiv( $gy2 + 399, 400 ) + $gd + $g_d_m[ $gm - 1 ];
-		$jy    = -1595 + ( 33 * intdiv( $days, 12053 ) );
-		$days %= 12053;
-		$jy   += 4 * intdiv( $days, 1461 );
-		$days %= 1461;
-		if ( $days > 365 ) {
-			$jy   += intdiv( $days - 1, 365 );
-			$days  = ( $days - 1 ) % 365;
-		}
-		if ( $days < 186 ) {
-			$jm = 1 + intdiv( $days, 31 );
-			$jd = 1 + ( $days % 31 );
-		} else {
-			$jm = 7 + intdiv( $days - 186, 30 );
-			$jd = 1 + ( ( $days - 186 ) % 30 );
-		}
-		return array( $jy, $jm, $jd );
+		return Rasadkhaneh_Date::gregorian_to_jalali( $gy, $gm, $gd );
 	}
 
 	private function format_jalali_ts( $ts, $mode = 'date' ) {
-		$dt = ( new DateTimeImmutable( '@' . (int) $ts ) )->setTimezone( $this->get_timezone() );
-		$gy = (int) $dt->format( 'Y' );
-		$gm = (int) $dt->format( 'n' );
-		$gd = (int) $dt->format( 'j' );
-		list( $jy, $jm, $jd ) = self::gregorian_to_jalali( $gy, $gm, $gd );
-
-		$months = array(
-			1 => 'فروردین', 2 => 'اردیبهشت', 3 => 'خرداد', 4 => 'تیر',
-			5 => 'مرداد', 6 => 'شهریور', 7 => 'مهر', 8 => 'آبان',
-			9 => 'آذر', 10 => 'دی', 11 => 'بهمن', 12 => 'اسفند',
-		);
-		$weekdays = array(
-			'Sat' => 'شنبه', 'Sun' => 'یکشنبه', 'Mon' => 'دوشنبه',
-			'Tue' => 'سه‌شنبه', 'Wed' => 'چهارشنبه', 'Thu' => 'پنج‌شنبه', 'Fri' => 'جمعه',
-		);
-
-		$m_name = $months[ $jm ] ?? '';
-		$en     = array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
-		$fa     = array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹' );
-		$to_fa  = function( $v ) use ( $en, $fa ) {
-			return str_replace( $en, $fa, (string) $v );
-		};
-
-		if ( 'weekday' === $mode ) {
-			return $weekdays[ $dt->format( 'D' ) ] ?? '';
-		}
-		if ( 'short' === $mode ) {
-			return $to_fa( $jd ) . ' ' . $m_name;
-		}
-		if ( 'month' === $mode ) {
-			return $m_name . ' ' . $to_fa( $jy );
-		}
-		if ( 'time' === $mode ) {
-			return $to_fa( $dt->format( 'H:i' ) );
-		}
-		if ( 'full' === $mode ) {
-			return $to_fa( $jd ) . ' ' . $m_name . ' ' . $to_fa( $jy ) . ' — ' . $to_fa( $dt->format( 'H:i' ) );
-		}
-		return $to_fa( $jd ) . ' ' . $m_name . ' ' . $to_fa( $jy );
+		return Rasadkhaneh_Date::format( $ts, $mode, true );
 	}
 
 	private function get_local_day_bounds_utc( $days_ago = 0 ) {
@@ -810,7 +735,7 @@ class Rasadkhaneh_API {
 
 	private function compute_all_status_counts() {
 		$status_counts = array( 'all' => 0, 'trash' => 0 );
-		$all_statuses  = wc_get_order_statuses();
+		$all_statuses  = Rasadkhaneh_Admin::order_statuses();
 		$total_all     = 0;
 
 		foreach ( $all_statuses as $k => $label ) {
@@ -848,7 +773,7 @@ class Rasadkhaneh_API {
 		$latest = wc_get_orders(
 			array(
 				'type'    => 'shop_order',
-				'status'  => array_keys( wc_get_order_statuses() ),
+				'status'  => array_keys( Rasadkhaneh_Admin::order_statuses() ),
 				'limit'   => 1,
 				'orderby' => 'ID',
 				'order'   => 'DESC',
@@ -908,7 +833,7 @@ class Rasadkhaneh_API {
 				}
 			}
 
-			$search_statuses = ( 'trash' === $status_context ) ? 'trash' : array_keys( wc_get_order_statuses() );
+			$search_statuses = ( 'trash' === $status_context ) ? 'trash' : array_keys( Rasadkhaneh_Admin::order_statuses() );
 			$phone_args      = array(
 				'type'   => 'shop_order',
 				'status' => $search_statuses,
@@ -991,7 +916,7 @@ class Rasadkhaneh_API {
 				'orderby'      => 'date',
 				'order'        => 'DESC',
 				'date_created' => $days60_b['start_utc'] . '...' . $today_b['end_utc'],
-				'status'       => array_keys( wc_get_order_statuses() ),
+				'status'       => array_keys( Rasadkhaneh_Admin::order_statuses() ),
 			)
 		);
 
@@ -1298,7 +1223,7 @@ class Rasadkhaneh_API {
 			);
 		}
 		$bucket = $wpdb->prepare( "$bucket END", $bounds );
-		$statuses = array_keys( wc_get_order_statuses() );
+		$statuses = array_keys( Rasadkhaneh_Admin::order_statuses() );
 		$paid = array_values( array_intersect( $statuses, array_map( static function ( $s ) { return 'wc-' . $s; }, wc_get_is_paid_statuses() ) ) );
 		$list = static function ( $values ) use ( $wpdb ) {
 			return $values ? $wpdb->prepare( implode( ',', array_fill( 0, count( $values ), '%s' ) ), $values ) : 'NULL';
@@ -1465,7 +1390,7 @@ class Rasadkhaneh_API {
 			$wc_st          = $this->wc_status( $status );
 			$args['status'] = $this->is_hpos_enabled() ? array( 'wc-' . $wc_st, $wc_st ) : array( 'wc-' . $wc_st );
 		} else {
-			$args['status'] = array_keys( wc_get_order_statuses() );
+			$args['status'] = array_keys( Rasadkhaneh_Admin::order_statuses() );
 		}
 
 		// Delayed filter (+24h in pending/on-hold/processing)
@@ -1716,7 +1641,7 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => __( 'سفارش یافت نشد.', 'rasadkhaneh' ) ), 404 );
 		}
 		$wc_status = $this->wc_status( $status );
-		$allowed   = array_keys( wc_get_order_statuses() );
+		$allowed   = array_keys( Rasadkhaneh_Admin::order_statuses() );
 		if ( ! in_array( 'wc-' . $wc_status, $allowed, true ) ) {
 			wp_send_json_error( array( 'message' => __( 'وضعیت انتخاب‌شده معتبر نیست.', 'rasadkhaneh' ) ), 400 );
 		}
@@ -1965,7 +1890,7 @@ class Rasadkhaneh_API {
 		}
 
 		$wc_status = $this->wc_status( $status );
-		$allowed   = array_keys( wc_get_order_statuses() );
+		$allowed   = array_keys( Rasadkhaneh_Admin::order_statuses() );
 		if ( ! in_array( 'wc-' . $wc_status, $allowed, true ) ) {
 			$wc_status = 'processing';
 		}
@@ -2176,7 +2101,7 @@ class Rasadkhaneh_API {
 		if ( 'status' === $bulk ) {
 			$status    = sanitize_text_field( wp_unslash( $_POST['status'] ?? 'processing' ) );
 			$wc_status = $this->wc_status( $status );
-			$allowed   = array_keys( wc_get_order_statuses() );
+			$allowed   = array_keys( Rasadkhaneh_Admin::order_statuses() );
 			if ( ! in_array( 'wc-' . $wc_status, $allowed, true ) ) {
 				wp_send_json_error( array( 'message' => __( 'وضعیت نامعتبر است.', 'rasadkhaneh' ) ), 400 );
 			}
@@ -2457,7 +2382,7 @@ class Rasadkhaneh_API {
 	 */
 	private function customer_orders_sql( $where = '' ) {
 		global $wpdb;
-		$statuses = array_values( array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ) );
+		$statuses = array_values( array_diff( array_keys( Rasadkhaneh_Admin::order_statuses() ), array( 'wc-checkout-draft' ) ) );
 		$in       = $statuses ? $wpdb->prepare( implode( ',', array_fill( 0, count( $statuses ), '%s' ) ), $statuses ) : "''";
 		if ( $this->is_hpos_enabled() ) {
 			$addr = "{$wpdb->prefix}wc_order_addresses";

@@ -9,6 +9,8 @@ class Rasadkhaneh_Admin {
 
 	private static $instance = null;
 	private $page_hook       = '';
+	private static $settings_memo     = null;
+	private static $settings_memo_key = '';
 
 	public static function instance() {
 		if ( null === self::$instance ) {
@@ -82,7 +84,30 @@ class Rasadkhaneh_Admin {
 		);
 	}
 
+	/**
+	 * Sanitized settings for the current request.
+	 *
+	 * The result is memoized per request. The memo key is a hash of the raw
+	 * stored option, so any write to 'rasadkhaneh_settings' (from this plugin
+	 * or elsewhere) invalidates it without extra hooks. Callers receive a copy
+	 * of the array, so modifying it does not affect the memo.
+	 *
+	 * @return array
+	 */
 	public function get_saved_settings() {
+		$raw = get_option( 'rasadkhaneh_settings', array() );
+		if ( ! is_array( $raw ) ) {
+			$raw = array();
+		}
+		$memo_key = md5( serialize( $raw ) );
+		if ( null === self::$settings_memo || self::$settings_memo_key !== $memo_key ) {
+			self::$settings_memo     = $this->build_saved_settings( $raw );
+			self::$settings_memo_key = $memo_key;
+		}
+		return self::$settings_memo;
+	}
+
+	private function build_saved_settings( $opts ) {
 		$defaults = array(
 			'per_page'               => 8,
 			'order_click_mode'       => 'drawer',
@@ -116,10 +141,6 @@ class Rasadkhaneh_Admin {
 		);
 		if ( class_exists( 'Rasadkhaneh_Telegram' ) ) {
 			$defaults = array_merge( $defaults, Rasadkhaneh_Telegram::get_default_settings() );
-		}
-		$opts = get_option( 'rasadkhaneh_settings', array() );
-		if ( ! is_array( $opts ) ) {
-			$opts = array();
 		}
 		$opts = wp_parse_args( $opts, $defaults );
 		$opts['per_page']               = in_array( (int) $opts['per_page'], array( 8, 12, 20, 50 ), true ) ? (int) $opts['per_page'] : 8;
@@ -391,11 +412,29 @@ class Rasadkhaneh_Admin {
 			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled();
 	}
 
-	private function get_statuses() {
+	/**
+	 * WooCommerce order statuses, memoized for the request once 'init' has run
+	 * (so statuses registered late in init are included).
+	 *
+	 * @return array slug => label
+	 */
+	public static function order_statuses() {
+		static $memo = null;
 		if ( ! function_exists( 'wc_get_order_statuses' ) ) {
 			return array();
 		}
-		$wc_statuses = wc_get_order_statuses();
+		if ( null !== $memo ) {
+			return $memo;
+		}
+		$statuses = wc_get_order_statuses();
+		if ( did_action( 'init' ) ) {
+			$memo = $statuses;
+		}
+		return $statuses;
+	}
+
+	private function get_statuses() {
+		$wc_statuses = self::order_statuses();
 		$out         = array();
 		foreach ( $wc_statuses as $key => $label ) {
 			$slug         = preg_replace( '/^wc-/', '', $key );

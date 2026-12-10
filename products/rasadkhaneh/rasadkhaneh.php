@@ -49,6 +49,7 @@ function rasadkhaneh_init() {
 		return;
 	}
 
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-date.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-admin.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-api.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-tracking.php';

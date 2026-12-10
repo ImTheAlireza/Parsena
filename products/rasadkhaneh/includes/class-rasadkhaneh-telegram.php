@@ -189,45 +189,21 @@ class Rasadkhaneh_Telegram {
 	}
 
 	private function get_timezone() {
-		if ( function_exists( 'wp_timezone' ) ) {
-			return wp_timezone();
-		}
-		$tz_string = get_option( 'timezone_string' );
-		if ( $tz_string ) {
-			try {
-				return new DateTimeZone( $tz_string );
-			} catch ( Exception $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-			}
-		}
-		return new DateTimeZone( '+03:30' );
+		return Rasadkhaneh_Date::timezone();
 	}
 
 	private function to_fa_digits( $str ) {
-		return str_replace(
-			array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' ),
-			array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹' ),
-			(string) $str
-		);
+		return Rasadkhaneh_Date::to_fa_digits( $str );
 	}
 
 	private function format_jalali_now( $ts = null ) {
 		$ts = $ts ? (int) $ts : time();
-		$dt = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( $this->get_timezone() );
-		list( $jy, $jm, $jd ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $dt->format( 'Y' ), (int) $dt->format( 'n' ), (int) $dt->format( 'j' ) );
-		$months = array(
-			1 => 'فروردین', 2 => 'اردیبهشت', 3 => 'خرداد', 4 => 'تیر',
-			5 => 'مرداد', 6 => 'شهریور', 7 => 'مهر', 8 => 'آبان',
-			9 => 'آذر', 10 => 'دی', 11 => 'بهمن', 12 => 'اسفند',
-		);
-		return $this->to_fa_digits( $jd . ' ' . ( $months[ $jm ] ?? '' ) . ' ' . $jy . ' — ' . $dt->format( 'H:i' ) );
+		return Rasadkhaneh_Date::format( $ts, 'full', true );
 	}
 
 	private function format_jalali_ymd_hm( $ts = null ) {
 		$ts = $ts ? (int) $ts : time();
-		$dt = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( $this->get_timezone() );
-		list( $jy, $jm, $jd ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $dt->format( 'Y' ), (int) $dt->format( 'n' ), (int) $dt->format( 'j' ) );
-		$formatted = sprintf( '%04d-%02d-%02d %s', $jy, $jm, $jd, $dt->format( 'H:i' ) );
-		return $this->to_fa_digits( $formatted );
+		return Rasadkhaneh_Date::format( $ts, 'ymd_hm', true );
 	}
 
 	private function tg_esc( $str ) {
@@ -256,7 +232,7 @@ class Rasadkhaneh_Telegram {
 
 	private function status_label( $status ) {
 		$wc_slug  = ( 'onhold' === $status ) ? 'on-hold' : preg_replace( '/^wc-/', '', (string) $status );
-		$statuses = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_statuses() : array();
+		$statuses = Rasadkhaneh_Admin::order_statuses();
 		$key      = 'wc-' . $wc_slug;
 		return isset( $statuses[ $key ] ) ? wp_strip_all_tags( $statuses[ $key ] ) : $wc_slug;
 	}
@@ -623,7 +599,7 @@ class Rasadkhaneh_Telegram {
 	public static function receipt_approve_status( $status ) {
 		$status = is_string( $status ) ? preg_replace( '/^wc-/', '', sanitize_key( $status ) ) : '';
 		$status = 'onhold' === $status ? 'on-hold' : $status;
-		return isset( wc_get_order_statuses()[ 'wc-' . $status ] ) ? $status : 'processing';
+		return isset( Rasadkhaneh_Admin::order_statuses()[ 'wc-' . $status ] ) ? $status : 'processing';
 	}
 
 	public function queue_receipt_dispatch( $order_id ) {
@@ -1300,7 +1276,7 @@ class Rasadkhaneh_Telegram {
 			$sent_meta = array();
 		}
 
-		list( $jy, $jm, $jd ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $now_dt->format( 'Y' ), (int) $now_dt->format( 'n' ), (int) $now_dt->format( 'j' ) );
+		list( $jy, $jm, $jd ) = Rasadkhaneh_Date::gregorian_to_jalali( (int) $now_dt->format( 'Y' ), (int) $now_dt->format( 'n' ), (int) $now_dt->format( 'j' ) );
 
 		// 1. Daily report
 		if ( ! empty( $settings['tg_rep_daily'] ) && ( $sent_meta['daily'] ?? '' ) !== $ymd_key ) {
@@ -1321,7 +1297,7 @@ class Rasadkhaneh_Telegram {
 		$today_jd = (int) $jd;
 		if ( ! empty( $settings['tg_rep_monthly'] ) && $today_jd <= 3 ) {
 			$ended_dt = $now_dt->modify( '-' . $today_jd . ' days' );
-			list( $ejy, $ejm ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $ended_dt->format( 'Y' ), (int) $ended_dt->format( 'n' ), (int) $ended_dt->format( 'j' ) );
+			list( $ejy, $ejm ) = Rasadkhaneh_Date::gregorian_to_jalali( (int) $ended_dt->format( 'Y' ), (int) $ended_dt->format( 'n' ), (int) $ended_dt->format( 'j' ) );
 			$month_key = $ejy . '-' . $ejm;
 			if ( ( $sent_meta['monthly'] ?? '' ) !== $month_key ) {
 				if ( $this->dispatch_period_report( 'monthly', $settings, false ) ) {
@@ -1376,7 +1352,7 @@ class Rasadkhaneh_Telegram {
 					'order'        => 'ASC',
 					'return'       => 'objects',
 					'date_created' => $start->getTimestamp() . '...' . $end->getTimestamp(),
-					'status'       => array_keys( wc_get_order_statuses() ),
+					'status'       => array_keys( Rasadkhaneh_Admin::order_statuses() ),
 				)
 			);
 			foreach ( (array) $orders as $o ) {
@@ -1734,7 +1710,7 @@ class Rasadkhaneh_Telegram {
 					'limit'   => 1,
 					'orderby' => 'ID',
 					'order'   => 'DESC',
-					'status'  => array_keys( wc_get_order_statuses() ),
+					'status'  => array_keys( Rasadkhaneh_Admin::order_statuses() ),
 				)
 			);
 			$order = ( is_array( $latest ) && ! empty( $latest ) ) ? $latest[0] : false;
@@ -1926,7 +1902,7 @@ class Rasadkhaneh_Telegram {
 		}
 
 		if ( 'order' === $cmd ) {
-			$clean_id = absint( preg_replace( '/[^0-9]/', '', str_replace( array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹' ), array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' ), (string) $arg ) ) );
+			$clean_id = absint( preg_replace( '/[^0-9]/', '', Rasadkhaneh_Date::to_en_digits( (string) $arg ) ) );
 			$ord      = $clean_id ? wc_get_order( $clean_id ) : false;
 			if ( ! ( $ord instanceof WC_Order ) || ( $ord instanceof WC_Order_Refund ) ) {
 				return array(

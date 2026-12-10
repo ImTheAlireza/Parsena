@@ -107,10 +107,7 @@ class Rasadkhaneh_Tracking {
 	 * Convert Persian & Arabic-Indic digits to English ASCII digits.
 	 */
 	public static function normalize_digits( $str ) {
-		$persian = array( '۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹' );
-		$arabic  = array( '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩' );
-		$english = array( '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
-		return str_replace( $arabic, $english, str_replace( $persian, $english, (string) $str ) );
+		return Rasadkhaneh_Date::to_en_digits( $str );
 	}
 
 	/**
@@ -278,34 +275,9 @@ class Rasadkhaneh_Tracking {
 	}
 
 	private function format_jalali_datetime( $timestamp ) {
-		$tz = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'Asia/Tehran' );
-		$dt = new DateTimeImmutable( '@' . (int) $timestamp );
-		$dt = $dt->setTimezone( $tz );
-
-		list( $jy, $jm, $jd ) = Rasadkhaneh_API::gregorian_to_jalali(
-			(int) $dt->format( 'Y' ),
-			(int) $dt->format( 'n' ),
-			(int) $dt->format( 'j' )
-		);
-
-		$months = array(
-			1  => 'فروردین',
-			2  => 'اردیبهشت',
-			3  => 'خرداد',
-			4  => 'تیر',
-			5  => 'مرداد',
-			6  => 'شهریور',
-			7  => 'مهر',
-			8  => 'آبان',
-			9  => 'آذر',
-			10 => 'دی',
-			11 => 'بهمن',
-			12 => 'اسفند',
-		);
-
 		return array(
-			'date' => sprintf( '%d %s %d', $jd, $months[ $jm ] ?? '', $jy ),
-			'time' => $dt->format( 'H:i' ),
+			'date' => Rasadkhaneh_Date::format( $timestamp, 'date', false ),
+			'time' => Rasadkhaneh_Date::format( $timestamp, 'time', false ),
 		);
 	}
 
@@ -326,7 +298,7 @@ class Rasadkhaneh_Tracking {
 			'failed'     => __( 'پرداخت ناموفق', 'rasadkhaneh' ),
 		);
 
-		$wc_statuses  = function_exists( 'wc_get_order_statuses' ) ? wc_get_order_statuses() : array();
+		$wc_statuses  = Rasadkhaneh_Admin::order_statuses();
 		$status_label = $status_labels[ $norm_st ] ?? ( isset( $wc_statuses[ 'wc-' . $raw_status ] ) ? wp_strip_all_tags( $wc_statuses[ 'wc-' . $raw_status ] ) : $raw_status );
 
 		$created    = $order->get_date_created();

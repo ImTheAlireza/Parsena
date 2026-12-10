@@ -101,7 +101,7 @@ function rasadkhaneh_migrate_legacy_orders_batch() {
 			'return'  => 'ids',
 			'orderby' => 'ID',
 			'order'   => 'ASC',
-			'status'  => array_keys( wc_get_order_statuses() ),
+			'status'  => array_keys( Rasadkhaneh_Admin::order_statuses() ),
 			'type'    => 'shop_order',
 		)
 	);
