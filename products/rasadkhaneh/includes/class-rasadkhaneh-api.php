@@ -3542,7 +3542,10 @@ class Rasadkhaneh_API {
 				continue;
 			}
 			$is_variable = $product->is_type( 'variable' );
-			$targets     = array( $product );
+			// Stock operations apply to each variation. A variable parent has no stock of its own (WooCommerce
+			// derives it from its variations), so the parent is excluded for stock operations.
+			$is_stock_op = in_array( $op, array( 'stock_set', 'stock_instock', 'stock_outofstock' ), true );
+			$targets     = ( $is_variable && $is_stock_op ) ? array() : array( $product );
 			if ( in_array( $op, $price_ops, true ) && $is_variable ) {
 				$child_ids = (array) $product->get_children();
 				if ( $child_ids && function_exists( '_prime_post_caches' ) ) {
