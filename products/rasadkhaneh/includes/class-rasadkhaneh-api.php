@@ -2940,20 +2940,18 @@ class Rasadkhaneh_API {
 
 		$top = array();
 		if ( $valid_ids ) {
-			$top = $wpdb->get_results(
-				"SELECT x.pid AS id, MAX(x.name) AS name, SUM(x.qty) AS qty, SUM(x.total) AS total
-				 FROM (SELECT MAX(i.order_item_name) AS name,
-				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_product_id' THEN m.meta_value END), 0) AS UNSIGNED) AS pid,
-				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_qty' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS qty,
-				              CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_line_total' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS total
-				       FROM {$wpdb->prefix}woocommerce_order_items i
-				       LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta m ON m.order_item_id = i.order_item_id AND m.meta_key IN ('_product_id', '_qty', '_line_total')
-				       WHERE i.order_item_type = 'line_item' AND i.order_id IN (" . implode( ',', $valid_ids ) . ')
-				       GROUP BY i.order_item_id) x
-				 GROUP BY x.pid, CASE WHEN x.pid = 0 THEN x.name ELSE \'\' END
-				 ORDER BY SUM(x.qty) DESC, SUM(x.total) DESC LIMIT 5',
-				ARRAY_A
-			);
+			$top_sql = "SELECT x.pid AS id, MAX(x.name) AS name, SUM(x.qty) AS qty, SUM(x.total) AS total
+				FROM (SELECT MAX(i.order_item_name) AS name,
+				             CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_product_id' THEN m.meta_value END), 0) AS UNSIGNED) AS pid,
+				             CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_qty' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS qty,
+				             CAST(COALESCE(MAX(CASE WHEN m.meta_key = '_line_total' THEN m.meta_value END), 0) AS DECIMAL(26,8)) AS total
+				      FROM {$wpdb->prefix}woocommerce_order_items i
+				      LEFT JOIN {$wpdb->prefix}woocommerce_order_itemmeta m ON m.order_item_id = i.order_item_id AND m.meta_key IN ('_product_id', '_qty', '_line_total')
+				      WHERE i.order_item_type = 'line_item' AND i.order_id IN (" . implode( ',', $valid_ids ) . ")
+				      GROUP BY i.order_item_id) x
+				GROUP BY x.pid, CASE WHEN x.pid = 0 THEN x.name ELSE '' END
+				ORDER BY SUM(x.qty) DESC, SUM(x.total) DESC LIMIT 5";
+			$top = $wpdb->get_results( $top_sql, ARRAY_A );
 			$top = array_map(
 				static function ( $t ) {
 					return array( 'id' => (int) $t['id'], 'name' => $t['name'], 'qty' => (float) $t['qty'], 'total' => round( (float) $t['total'], 2 ) );
