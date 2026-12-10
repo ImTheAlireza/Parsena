@@ -1842,20 +1842,44 @@ class Rasadkhaneh_Telegram {
 					'type'   => array( 'simple', 'variable' ),
 				)
 			);
+			// Low variations of all variable products in one query. Loading each variation as a product object
+			// (up to 40 per product, 80 products) made this command very slow.
+			global $wpdb;
+			$parent_ids = array();
+			foreach ( (array) $prods as $p ) {
+				if ( is_object( $p ) && 'variable' === $p->get_type() ) {
+					$parent_ids[] = absint( $p->get_id() );
+				}
+			}
+			$low_variations = array();
+			$parent_ids     = array_filter( array_unique( $parent_ids ) );
+			if ( $parent_ids ) {
+				$var_rows = $wpdb->get_results(
+					"SELECT v.ID AS vid, v.post_parent AS pid, l.stock_quantity AS qty
+					 FROM {$wpdb->posts} v
+					 JOIN {$wpdb->prefix}wc_product_meta_lookup l ON l.product_id = v.ID
+					 JOIN {$wpdb->postmeta} vm ON vm.post_id = v.ID AND vm.meta_key = '_manage_stock' AND vm.meta_value = 'yes'
+					 WHERE v.post_type = 'product_variation' AND v.post_status NOT IN ('trash', 'auto-draft')
+					 AND v.post_parent IN (" . implode( ',', $parent_ids ) . ")
+					 AND l.stock_quantity < " . (int) $threshold . '
+					 ORDER BY v.post_parent, v.menu_order, v.ID',
+					ARRAY_A
+				);
+				foreach ( (array) $var_rows as $vr ) {
+					$low_variations[ (int) $vr['pid'] ][] = $vr;
+				}
+			}
+
 			$alerts = array();
 			foreach ( $prods as $p ) {
 				if ( ! is_object( $p ) ) {
 					continue;
 				}
 				if ( 'variable' === $p->get_type() && method_exists( $p, 'get_children' ) ) {
-					foreach ( array_slice( (array) $p->get_children(), 0, 40 ) as $vid ) {
-						$vp = wc_get_product( $vid );
-						if ( $vp && $vp->managing_stock() ) {
-							$vq = (int) $vp->get_stock_quantity();
-							if ( $vq < $threshold ) {
-								$alerts[] = ( $vq <= 0 ? '🚨 ' : '⚠️ ' ) . $this->tg_esc( $p->get_name() . ' (#' . $vid . ')' ) . ' — موجودی: <b>' . $vq . '</b>';
-							}
-						}
+					foreach ( $low_variations[ (int) $p->get_id() ] ?? array() as $vr ) {
+						$vid = (int) $vr['vid'];
+						$vq  = (int) $vr['qty'];
+						$alerts[] = ( $vq <= 0 ? '🚨 ' : '⚠️ ' ) . $this->tg_esc( $p->get_name() . ' (#' . $vid . ')' ) . ' — موجودی: <b>' . $vq . '</b>';
 					}
 				} elseif ( $p->managing_stock() ) {
 					$pq = (int) $p->get_stock_quantity();
