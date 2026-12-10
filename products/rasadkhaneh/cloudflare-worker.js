@@ -747,7 +747,12 @@ export default {
       if ((telegramSecret && !headerOk) || (key !== null && !keyOk) || (!headerOk && !keyOk)) {
         return new Response('Forbidden', { status: 403 });
       }
-      const update = await request.json();
+      let update;
+      try {
+        update = await request.json();
+      } catch {
+        return Response.json({ ok: false, error: 'Bad request' }, { status: 400 });
+      }
       await handleWebhookUpdate(update, env, {
         platform,
         botToken: isBaleWebhook ? env.BALE_BOT_TOKEN : env.BOT_TOKEN,
