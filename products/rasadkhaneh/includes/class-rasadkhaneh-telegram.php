@@ -1902,12 +1902,24 @@ class Rasadkhaneh_Telegram {
 			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_RASADKHANEH_SIGNATURE'] ) )
 			: '';
 
-		$secret   = $this->get_site_secret();
-		$expected = hash_hmac( 'sha256', $raw_body, $secret );
+		$timestamp = isset( $_SERVER['HTTP_X_RASADKHANEH_TIMESTAMP'] )
+			? sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_RASADKHANEH_TIMESTAMP'] ) )
+			: '';
 
-		if ( '' === $sig_header || ! hash_equals( $expected, $sig_header ) ) {
+		// The signature covers "<timestamp>.<body>". Requests older than 5 minutes are refused.
+		$secret   = $this->get_site_secret();
+		$expected = hash_hmac( 'sha256', $timestamp . '.' . $raw_body, $secret );
+
+		if ( '' === $sig_header || ! ctype_digit( $timestamp ) || abs( time() - (int) $timestamp ) > 300 || ! hash_equals( $expected, $sig_header ) ) {
 			wp_send_json_error( array( 'message' => 'Invalid webhook signature.' ), 403 );
 		}
+
+		// Each signed request is accepted once, which stops replay within the freshness window.
+		$replay_key = 'rh_cb_' . md5( $sig_header );
+		if ( get_transient( $replay_key ) ) {
+			wp_send_json_error( array( 'message' => 'Replayed webhook request.' ), 409 );
+		}
+		set_transient( $replay_key, 1, 10 * MINUTE_IN_SECONDS );
 
 		$data = json_decode( $raw_body, true );
 		if ( ! empty( $data['cmd'] ) ) {

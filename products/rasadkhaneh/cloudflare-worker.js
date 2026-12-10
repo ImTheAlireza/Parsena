@@ -219,6 +219,7 @@ function messengerActor(from, label) {
 
 async function postSiteCallback(site, payload) {
   const body = JSON.stringify(payload);
+  const ts = String(Math.floor(Date.now() / 1000));
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 20000);
   try {
@@ -227,7 +228,9 @@ async function postSiteCallback(site, payload) {
       headers: {
         'Content-Type': 'application/json',
         'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
-        'X-Rasadkhaneh-Signature': await hmacHex(body, site.sec)
+        'X-Rasadkhaneh-Timestamp': ts,
+        // The timestamp is signed too, so WordPress can reject old or replayed requests.
+        'X-Rasadkhaneh-Signature': await hmacHex(`${ts}.${body}`, site.sec)
       },
       body,
       redirect: 'manual',
@@ -469,7 +472,8 @@ async function handleWebhookUpdate(update, env, ctx) {
         }
 
         const reqBody = JSON.stringify({ cmd, arg, platform });
-        const sig = await hmacHex(reqBody, site.sec);
+        const ts = String(Math.floor(Date.now() / 1000));
+        const sig = await hmacHex(`${ts}.${reqBody}`, site.sec);
 
         let wpJson = null;
         let httpInfo = '';
@@ -481,6 +485,7 @@ async function handleWebhookUpdate(update, env, ctx) {
             headers: {
               'Content-Type': 'application/json',
               'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
+              'X-Rasadkhaneh-Timestamp': ts,
               'X-Rasadkhaneh-Signature': sig
             },
             body: reqBody,
