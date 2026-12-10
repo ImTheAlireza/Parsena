@@ -295,7 +295,10 @@ add_action(
 					continue;
 				}
 				add_action( 'wp_ajax_' . $action, array( $tg, $method ) );
-				add_action( 'wp_ajax_nopriv_' . $action, array( $tg, $method ) );
+				// Only the Worker's signed callback is reachable without a login; the others are admin actions.
+				if ( 'ajax_handle_bot_callback' === $method ) {
+					add_action( 'wp_ajax_nopriv_' . $action, array( $tg, $method ) );
+				}
 			}
 		}
 
