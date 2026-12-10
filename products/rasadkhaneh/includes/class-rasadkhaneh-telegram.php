@@ -273,6 +273,10 @@ class Rasadkhaneh_Telegram {
 		if ( '' === $hub_url ) {
 			return new WP_Error( 'missing_hub', __( 'آدرس سرور ربات مرکزی تنظیم نشده است.', 'rasadkhaneh' ) );
 		}
+		// The request carries callback_secret and the group token, so the hub must be reached over TLS only.
+		if ( 'https' !== strtolower( (string) wp_parse_url( $hub_url, PHP_URL_SCHEME ) ) ) {
+			return new WP_Error( 'insecure_hub', __( 'آدرس سرور ربات مرکزی باید با https شروع شود.', 'rasadkhaneh' ) );
+		}
 
 		$body_arr = array_merge(
 			array(
