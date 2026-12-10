@@ -71,6 +71,9 @@ class Rasadkhaneh_Telegram {
 		// 5. Public HMAC-authenticated Webhook for Inline Keyboard button callbacks from Central Bot (Telegram & Bale)
 		add_action( 'wp_ajax_nopriv_rasadkhaneh_tg_callback', array( $this, 'ajax_handle_bot_callback' ) );
 		add_action( 'wp_ajax_rasadkhaneh_tg_callback', array( $this, 'ajax_handle_bot_callback' ) );
+
+		// Deferred order alerts (see maybe_dispatch_order_alert).
+		add_action( self::ORDER_ALERT_HOOK, array( $this, 'run_order_alert' ), 10, 2 );
 	}
 
 	public static function get_default_settings() {
@@ -801,10 +804,30 @@ class Rasadkhaneh_Telegram {
 		$order->update_meta_data( '_rasadkhaneh_tg_last_status', $norm_new );
 		$order->save();
 
-		$html    = $this->build_order_telegram_html( $order, $norm_new, $settings );
-		$plain   = $this->build_order_plain_text( $order, $norm_new, $settings );
-		$buttons = ! empty( $settings['tg_inline_buttons'] ) ? $this->build_order_inline_buttons( $order, $norm_new ) : array();
-		$topic   = absint( $settings['tg_topic_orders'] ?? 0 );
+		// Sending blocks on the Telegram/Bale API, so it runs after the status-change request has finished.
+		// With WP-Cron disabled nothing would run it in time, so the send stays inline in that case.
+		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+			return $this->run_order_alert( $order->get_id(), $norm_new );
+		}
+		wp_schedule_single_event( time(), self::ORDER_ALERT_HOOK, array( $order->get_id(), $norm_new ) );
+		spawn_cron();
+		return true;
+	}
+
+	/**
+	 * Builds and sends one order alert. Runs from the scheduled event or inline when cron is disabled.
+	 */
+	public function run_order_alert( $order_id, $norm_new ) {
+		$order = wc_get_order( absint( $order_id ) );
+		if ( ! ( $order instanceof WC_Order ) || ( $order instanceof WC_Order_Refund ) ) {
+			return false;
+		}
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		$norm_new = (string) $norm_new;
+		$html     = $this->build_order_telegram_html( $order, $norm_new, $settings );
+		$plain    = $this->build_order_plain_text( $order, $norm_new, $settings );
+		$buttons  = ! empty( $settings['tg_inline_buttons'] ) ? $this->build_order_inline_buttons( $order, $norm_new ) : array();
+		$topic    = absint( $settings['tg_topic_orders'] ?? 0 );
 
 		$res = $this->dispatch_to_channels(
 			array(
@@ -2035,6 +2058,7 @@ class Rasadkhaneh_Telegram {
 
 	/* ==================== Reply-to-message tracking ==================== */
 
+	const ORDER_ALERT_HOOK    = 'rasadkhaneh_send_order_alert';
 	const BOT_MSG_MAP_OPTION = 'rasadkhaneh_bot_msg_map';
 	const BOT_MSG_MAP_LIMIT  = 1000;
 
