@@ -578,8 +578,12 @@ if ( '' === $currency_sym ) {
           <span class="num" id="prodBulkCount">۰ مورد انتخاب شده</span>
           <div class="select prod-select">
             <select id="prodBulkOpSelect" aria-label="عملیات گروهی">
-              <option value="price_pct">تغییر قیمت (٪)</option>
-              <option value="sale_pct_off">تخفیف (٪)</option>
+              <option value="price_set">تنظیم قیمت ثابت (تومان)</option>
+              <option value="price_add">افزایش مبلغی قیمت (+ تومان)</option>
+              <option value="price_sub">کاهش مبلغی قیمت (− تومان)</option>
+              <option value="price_pct_up">افزایش درصدی قیمت (+ ٪)</option>
+              <option value="price_pct_down">کاهش درصدی قیمت (− ٪)</option>
+              <option value="sale_pct_off">اعمال تخفیف (٪)</option>
               <option value="clear_sale">حذف تخفیف</option>
               <option value="stock_set">تنظیم موجودی</option>
               <option value="stock_instock">موجود</option>
@@ -1122,6 +1126,44 @@ if ( '' === $currency_sym ) {
                   <div class="stg-info-inline"><b>ارسال نشانی کامل و کد پستی</b></div>
                   <label class="rh-switch"><input type="checkbox" id="setTgOrderShowAddress" checked><span></span></label>
                 </div>
+
+                <div class="stg-row">
+                  <div class="stg-info-inline">
+                    <b id="tgReplyTrackingLabel">ثبت کد رهگیری با Reply در گروه</b>
+                    <span class="rh-tip" tabindex="0" data-tip="در پاسخ به پیام سفارش، کد رهگیری یا تصویر بارکد آن را بفرستید.">؟</span>
+                  </div>
+                  <label class="rh-switch"><input type="checkbox" id="setTgReplyTracking" aria-labelledby="tgReplyTrackingLabel" checked><span></span></label>
+                </div>
+
+                <div class="stg-row">
+                  <div class="stg-info-inline"><b id="tgReplyCompleteLabel">تکمیل خودکار سفارش پس از Reply کد رهگیری</b></div>
+                  <label class="rh-switch"><input type="checkbox" id="setTgReplyComplete" aria-labelledby="tgReplyCompleteLabel" checked><span></span></label>
+                </div>
+
+                <div class="stg-row">
+                  <div class="stg-info-inline">
+                    <b id="tgReceiptEnabledLabel">ارسال فیش کارت‌به‌کارت به گروه با دکمه تایید/رد</b>
+                    <span class="rh-tip" tabindex="0" data-tip="فیش و اطلاعات پرداخت به گروه متصل تلگرام ارسال می‌شود. با خاموش کردن این گزینه همچنان می‌توانید فیش را از کشوی سفارش بررسی کنید.">؟</span>
+                  </div>
+                  <label class="rh-switch"><input type="checkbox" id="setTgReceiptEnabled" aria-labelledby="tgReceiptEnabledLabel" checked><span></span></label>
+                </div>
+
+                <div class="stg-row">
+                  <div class="stg-info-inline"><b id="tgReceiptUploaderLabel">فرم آپلود فیش در صفحه تکمیل خرید</b></div>
+                  <label class="rh-switch"><input type="checkbox" id="setTgReceiptUploader" aria-labelledby="tgReceiptUploaderLabel"><span></span></label>
+                </div>
+
+                <div class="stg-row">
+                  <label class="stg-lbl" for="setTgReceiptApproveStatus">وضعیت سفارش پس از تایید فیش</label>
+                  <div class="select">
+                    <select id="setTgReceiptApproveStatus">
+                      <?php foreach ( wc_get_order_statuses() as $status => $label ) : ?>
+                        <option value="<?php echo esc_attr( substr( $status, 3 ) ); ?>" <?php selected( 'wc-processing', $status ); ?>><?php echo esc_html( $label ); ?></option>
+                      <?php endforeach; ?>
+                    </select>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -1227,6 +1269,59 @@ if ( '' === $currency_sym ) {
                       <?php endfor; ?>
                     </select>
                   </div>
+                </div>
+              </div>
+            </section>
+            <section class="card stg-card">
+              <div class="stg-card-head">
+                <div class="stg-ic" data-tone="indigo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 8h8m-8 4h5"/></svg>
+                </div>
+                <h3>پیامک خودکار به مشتری (کد رهگیری و فیش)</h3>
+              </div>
+              <div class="stg-body">
+                <div class="stg-row">
+                  <label class="stg-lbl" for="setSmsDriver">سرویس پیامک</label>
+                  <div class="select">
+                    <select id="setSmsDriver">
+                      <option value="none">غیرفعال</option>
+                      <option value="pwoosms">پیامک ووکامرس فارسی</option>
+                      <option value="ippanel">IPPanel</option>
+                      <option value="kavenegar">کاوه‌نگار</option>
+                      <option value="melipayamak">ملی‌پیامک</option>
+                      <option value="webhook">وب‌هوک HTTPS</option>
+                    </select>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                  </div>
+                </div>
+                <div class="stg-grid-2" id="smsProviderFields" hidden>
+                  <?php
+                  $sms_fields = array(
+                    'sms_api_key'               => array( 'setSmsApiKey', 'کلید API', 'password', 'ippanel kavenegar webhook' ),
+                    'sms_username'              => array( 'setSmsUsername', 'نام کاربری', 'text', 'melipayamak' ),
+                    'sms_password'              => array( 'setSmsPassword', 'رمز عبور', 'password', 'melipayamak' ),
+                    'sms_webhook_url'           => array( 'setSmsWebhookUrl', 'نشانی وب‌هوک HTTPS', 'url', 'webhook' ),
+                    'sms_sender'                => array( 'setSmsSender', 'خط فرستنده', 'text', 'ippanel kavenegar melipayamak webhook' ),
+                    'sms_pattern_tracking'      => array( 'setSmsPatternTracking', 'الگوی کد رهگیری', 'text', 'ippanel kavenegar melipayamak webhook' ),
+                    'sms_pattern_receipt_ok'    => array( 'setSmsPatternReceiptOk', 'الگوی تایید فیش', 'text', 'ippanel kavenegar melipayamak webhook' ),
+                    'sms_pattern_receipt_reject' => array( 'setSmsPatternReceiptReject', 'الگوی رد فیش', 'text', 'ippanel kavenegar melipayamak webhook' ),
+                  );
+                  foreach ( $sms_fields as $key => list( $id, $label, $type, $drivers ) ) :
+                    ?>
+                    <label data-sms-drivers="<?php echo esc_attr( $drivers ); ?>" hidden>
+                      <span class="stg-lbl"><?php echo esc_html( $label ); ?></span>
+                      <input class="rh-ctl-input" dir="ltr" id="<?php echo esc_attr( $id ); ?>" type="<?php echo esc_attr( $type ); ?>" data-sms-key="<?php echo esc_attr( $key ); ?>"
+                        <?php if ( in_array( $key, Rasadkhaneh_Admin::SMS_SECRETS, true ) ) : ?> data-sms-secret autocomplete="new-password" placeholder="خالی = حفظ مقدار همین سرویس"<?php endif; ?> disabled>
+                    </label>
+                  <?php endforeach; ?>
+                </div>
+                <div class="stg-block" id="smsTestTools" hidden>
+                  <label class="stg-lbl" for="testSmsPhone">شماره گیرنده آزمایشی</label>
+                  <div class="stg-inline-bar">
+                    <input type="tel" id="testSmsPhone" class="rh-ctl-input num" dir="ltr" placeholder="09123456789">
+                    <button type="button" class="btn" id="testSmsBtn">ارسال پیامک آزمایشی</button>
+                  </div>
+                  <small class="stg-hint">ابتدا تنظیمات را ذخیره کنید. پیامک آزمایشی با تنظیمات ذخیره‌شده ارسال می‌شود.</small>
                 </div>
               </div>
             </section>

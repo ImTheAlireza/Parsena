@@ -108,11 +108,12 @@ function htmlToBaleMarkdown(html) {
   return decodeHtmlEntities(md);
 }
 
+function botApiOrigin(platform) {
+  return platform === 'bale' ? 'https://tapi.bale.ai' : 'https://api.telegram.org';
+}
+
 async function callBotApi(platform, botToken, method, body) {
-  const base = platform === 'bale'
-    ? `https://tapi.bale.ai/bot${botToken}`
-    : `https://api.telegram.org/bot${botToken}`;
-  const res = await fetch(`${base}/${method}`, {
+  const res = await fetch(`${botApiOrigin(platform)}/bot${botToken}/${method}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
@@ -126,29 +127,39 @@ async function callBotApi(platform, botToken, method, body) {
 }
 
 async function sendOrEditMessage(platform, botToken, method, payload) {
-  // Bale does not parse parse_mode=HTML (silently renders literal <b>/<code> tags),
-  // and natively formats Markdown (*bold*, `code`, [label](url)). Convert proactively!
+  const field = method === 'sendPhoto' || method === 'editMessageCaption' ? 'caption' : 'text';
+  // Bale renders HTML tags literally and formats Markdown natively.
   if (platform === 'bale') {
-    const baleBody = { ...payload, text: htmlToBaleMarkdown(payload.text) };
+    const baleBody = { ...payload, [field]: htmlToBaleMarkdown(payload[field]) };
     delete baleBody.parse_mode;
     delete baleBody.disable_web_page_preview;
-    let res = await callBotApi('bale', botToken, method, baleBody);
-    if (res && res.ok) return res;
+    const res = await callBotApi('bale', botToken, method, baleBody);
+    if (res?.ok) return res;
 
-    const plainBody = { ...baleBody, text: htmlToPlainText(payload.text) };
-    return callBotApi('bale', botToken, method, plainBody);
+    return callBotApi('bale', botToken, method, { ...baleBody, [field]: htmlToPlainText(payload[field]) });
   }
 
-  let res = await callBotApi(platform, botToken, method, payload);
-  if (res && res.ok) return res;
+  const res = await callBotApi(platform, botToken, method, payload);
+  if (res?.ok) return res;
 
-  // Telegram fallback if HTML entity parsing fails
-  if (res && res.description && /entit|can't parse|unsupported start tag|can't find end tag/i.test(res.description)) {
-    const plainBody = { ...payload, text: htmlToPlainText(payload.text) };
+  // Telegram fallback if HTML entity parsing fails.
+  if (res?.description && /entit|can't parse|unsupported start tag|can't find end tag/i.test(res.description)) {
+    const plainBody = { ...payload, [field]: htmlToPlainText(payload[field]) };
     delete plainBody.parse_mode;
     return callBotApi(platform, botToken, method, plainBody);
   }
   return res;
+}
+
+function editOrderMessage(platform, botToken, chatId, message, text, replyMarkup) {
+  const hasPhoto = message.photo?.length > 0;
+  return sendOrEditMessage(platform, botToken, hasPhoto ? 'editMessageCaption' : 'editMessageText', {
+    chat_id: chatId,
+    message_id: message.message_id,
+    parse_mode: 'HTML',
+    reply_markup: replyMarkup,
+    ...(hasPhoto ? { caption: text } : { text, disable_web_page_preview: true })
+  });
 }
 
 function isLocalSiteUrl(siteUrl) {
@@ -164,8 +175,55 @@ async function getChatSiteRecord(kv, platform, chatId) {
   return null;
 }
 
+function parseSiteRecord(raw) {
+  try { return JSON.parse(raw); } catch { return null; }
+}
+
+function messengerActor(from, label) {
+  return from?.username ? `@${from.username}` : (from?.first_name || label);
+}
+
+async function postSiteCallback(site, payload) {
+  const body = JSON.stringify(payload);
+  return fetch(site.url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
+      'X-Rasadkhaneh-Signature': await hmacHex(body, site.sec)
+    },
+    body,
+    redirect: 'error',
+    signal: AbortSignal.timeout(20000)
+  });
+}
+
+function webhookKey(platform, secret) {
+  return hmacHex(`webhook:${platform}`, secret);
+}
+
+function trackingPhotoKey(platform, path, expires, secret) {
+  return hmacHex(`tracking-photo:${platform}:${expires}:${path}`, secret);
+}
+
+async function getTrackingPhotoUrl(photos, { platform, botToken, origin }, secret) {
+  const size = photo => photo.width * photo.height || photo.file_size || 0;
+  const largest = photos.reduce((best, photo) =>
+    photo?.file_id && (!best || size(photo) >= size(best)) ? photo : best, null);
+  if (!largest) return '';
+
+  const file = await callBotApi(platform, botToken, 'getFile', { file_id: largest.file_id });
+  const path = file?.ok && file.result?.file_path;
+  if (typeof path !== 'string' || !path) return '';
+
+  // WordPress receives a short-lived link, never the shared bot token.
+  const expires = String(Date.now() + 5 * 60_000);
+  const key = await trackingPhotoKey(platform, path, expires, secret);
+  return `${origin}/tracking-photo?${new URLSearchParams({ platform, path, expires, key })}`;
+}
+
 async function handleWebhookUpdate(update, env, ctx) {
-  const { platform, botToken, label, tokenPrefix } = ctx;
+  const { platform, botToken, label, tokenPrefix, verifiedWebhook } = ctx;
   if (!botToken) return;
 
   const msg = update.message;
@@ -214,9 +272,8 @@ async function handleWebhookUpdate(update, env, ctx) {
       return;
     }
 
-    // Interactive Group Slash Commands (/help, /today, /pending, /lowstock, /order 123)
     if (chatType === 'group' || chatType === 'supergroup') {
-      const replyToGroup = async (text, buttons) => {
+      const replyToGroup = (text, buttons, replyId) => {
         const body = {
           chat_id: msg.chat.id,
           text,
@@ -224,10 +281,62 @@ async function handleWebhookUpdate(update, env, ctx) {
           disable_web_page_preview: true
         };
         if (threadId > 0) body.message_thread_id = threadId;
+        if (replyId) body.reply_to_message_id = replyId;
         if (Array.isArray(buttons) && buttons.length) body.reply_markup = { inline_keyboard: buttons };
         return sendOrEditMessage(platform, botToken, 'sendMessage', body);
       };
 
+      const replied = msg.reply_to_message;
+      const rawText = String(msg.text || msg.caption || '').trim();
+      if (verifiedWebhook && replied && !rawText.startsWith('/') && env.RASADKHANEH_KV) {
+        const normText = rawText.replace(/[۰-۹٠-٩]/g, digit => '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10);
+        const trackingCode = (
+          normText.match(/\b((?:TPX|CHP|TIPAX|CHAPAR)[A-Z0-9-]{6,26}|\d{15,30})\b/i)?.[1]
+          || normText.replace(/(?<=\d)[\s-]+(?=\d)/g, '').match(/\b(\d{15,30})\b/)?.[1]
+          || ''
+        ).toUpperCase();
+        const photos = Array.isArray(msg.photo) ? msg.photo : [];
+        if (trackingCode || photos.length) {
+          const site = parseSiteRecord(await getChatSiteRecord(env.RASADKHANEH_KV, platform, msg.chat.id));
+          if (!site?.url || !site.sec || isLocalSiteUrl(site.url)) return;
+
+          const photoUrl = photos.length && env.HUB_SECRET
+            ? await getTrackingPhotoUrl(photos, ctx, env.HUB_SECRET).catch(() => '')
+            : '';
+          if (!trackingCode && !photoUrl) return;
+
+          let wpJson;
+          try {
+            const wpRes = await postSiteCallback(site, {
+              action: 'reply_tracking',
+              tracking_code: trackingCode,
+              raw_text: rawText,
+              photo_url: photoUrl,
+              reply_to_message_id: replied.message_id,
+              reply_message_id: replied.message_id,
+              replied_text: String(replied.text || replied.caption || '').slice(0, 800),
+              actor: messengerActor(msg.from, label),
+              platform,
+              platform_label: label
+            });
+            wpJson = await wpRes.json();
+          } catch {
+            return;
+          }
+
+          const data = wpJson?.data;
+          if (wpJson?.success && data) {
+            if (data.replyText) await replyToGroup(data.replyText, null, msg.message_id).catch(() => {});
+            if (data.updatedOrderText) {
+              const markup = Array.isArray(data.buttons) ? { inline_keyboard: data.buttons } : replied.reply_markup;
+              await editOrderMessage(platform, botToken, msg.chat.id, replied, data.updatedOrderText, markup).catch(() => {});
+            }
+          }
+          return;
+        }
+      }
+
+      // Interactive Group Slash Commands (/help, /today, /pending, /lowstock, /order 123)
       if (/^\/help(@\S+)?$/i.test(txt)) {
         await replyToGroup(
           `🤖 <b>دستورات هوشمند ربات رصدخانه در گروه (${label}):</b>\n` +
@@ -264,9 +373,8 @@ async function handleWebhookUpdate(update, env, ctx) {
           return;
         }
 
-        let site = null;
-        try { site = JSON.parse(rawChatSite); } catch { site = null; }
-        if (!site || !site.url || !site.sec) {
+        const site = parseSiteRecord(rawChatSite);
+        if (!site?.url || !site.sec) {
           await replyToGroup(
             '⚠️ <b>اطلاعات اتصال این گروه در حافظه KV ناقص است.</b>\n\n' +
             'یک‌بار دکمه «سینک و ارسال پیام تست» را در پنل رصدخانه بزنید تا دوباره ذخیره شود.'
@@ -346,109 +454,98 @@ async function handleWebhookUpdate(update, env, ctx) {
 
   // Handle Inline Keyboard Button Clicks
   const cb = update.callback_query;
-  if (cb && cb.data && cb.data.startsWith('sb_noop:')) {
-    const curLbl = cb.data.slice(8);
-    await callBotApi(platform, botToken, 'answerCallbackQuery', {
-      callback_query_id: cb.id,
-      text: `این سفارش هم‌اکنون در وضعیت «${curLbl}» قرار دارد.`
-    });
+  const callbackData = typeof cb?.data === 'string' ? cb.data : '';
+  const answerCallback = (text, showAlert = false) => callBotApi(platform, botToken, 'answerCallbackQuery', {
+    callback_query_id: cb.id,
+    text,
+    show_alert: showAlert
+  });
+
+  if (callbackData.startsWith('sb_noop:')) {
+    await answerCallback(`این سفارش هم‌اکنون در وضعیت «${callbackData.slice(8)}» قرار دارد.`);
     return;
   }
 
-  if (cb && cb.data && cb.data.startsWith('sb:')) {
-    const [, siteId, orderId, nextStatus] = cb.data.split(':');
+  const isReceipt = callbackData.startsWith('sb_rcpt:');
+  if (isReceipt || callbackData.startsWith('sb:')) {
+    if (isReceipt && !verifiedWebhook) return;
+
+    const [, siteId, orderId, value, extra] = callbackData.split(':');
+    const id = Number(orderId);
+    const messageId = cb.message?.message_id;
+    if (isReceipt && (!siteId || !/^\d+$/.test(orderId) || !Number.isSafeInteger(id) || id < 1 ||
+        !Number.isSafeInteger(messageId) || messageId < 1 ||
+        (value !== 'approve' && value !== 'reject') || extra !== undefined)) {
+      await answerCallback('دکمه رسید نامعتبر است.', true);
+      return;
+    }
+
     if (!env.RASADKHANEH_KV) {
-      await callBotApi(platform, botToken, 'answerCallbackQuery', {
-        callback_query_id: cb.id,
-        text: 'برای فعال‌سازی دکمه‌های شیشه‌ای، فضای KV را در کلودفلر متصل کنید.',
-        show_alert: true
-      });
+      await answerCallback('برای فعال‌سازی دکمه‌های شیشه‌ای، فضای KV را در کلودفلر متصل کنید.', true);
       return;
     }
 
     const rawSite = await env.RASADKHANEH_KV.get(`site:${siteId}`);
     if (!rawSite) {
-      await callBotApi(platform, botToken, 'answerCallbackQuery', {
-        callback_query_id: cb.id,
-        text: 'این فروشگاه در حافظه KV پیدا نشد. یک‌بار دکمه «سینک و ارسال پیام تست» را در پنل رصدخانه بزنید.',
-        show_alert: true
-      });
+      await answerCallback('این فروشگاه در حافظه KV پیدا نشد. یک‌بار دکمه «سینک و ارسال پیام تست» را در پنل رصدخانه بزنید.', true);
       return;
     }
 
-    let site = null;
-    try { site = JSON.parse(rawSite); } catch { site = null; }
-    if (!site || !site.url || !site.sec) {
-      await callBotApi(platform, botToken, 'answerCallbackQuery', {
-        callback_query_id: cb.id,
-        text: 'اطلاعات اتصال فروشگاه ناقص است. یک‌بار دکمه سینک را بزنید.',
-        show_alert: true
-      });
+    const site = parseSiteRecord(rawSite);
+    if (!site?.url || !site.sec) {
+      await answerCallback('اطلاعات اتصال فروشگاه ناقص است. یک‌بار دکمه سینک را بزنید.', true);
       return;
     }
 
     if (isLocalSiteUrl(site.url)) {
-      await callBotApi(platform, botToken, 'answerCallbackQuery', {
-        callback_query_id: cb.id,
-        text: '⚠️ سایت شما روی لوکال‌هاست (Local) است و از اینترنت قابل دسترس نیست. روی هاست آنلاین این دکمه وضعیت سفارش را درجا تغییر می‌دهد!',
-        show_alert: true
-      });
+      await answerCallback('⚠️ سایت شما روی لوکال‌هاست (Local) است و از اینترنت قابل دسترس نیست.', true);
       return;
     }
 
-    const actor = cb.from?.username ? `@${cb.from.username}` : (cb.from?.first_name || label);
-    const reqBody = JSON.stringify({
-      order_id: Number(orderId),
-      status: nextStatus,
-      actor,
-      platform,
-      platform_label: label
-    });
-    const sig = await hmacHex(reqBody, site.sec);
-
-    try {
-      const wpRes = await fetch(site.url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': 'Mozilla/5.0 (compatible; RasadkhanehBot/2.0)',
-          'X-Rasadkhaneh-Signature': sig
-        },
-        body: reqBody
-      });
-      const wpJson = await wpRes.json();
-
-      if (wpJson && wpJson.success && wpJson.data) {
-        if (cb.message && wpJson.data.updatedText) {
-          await sendOrEditMessage(platform, botToken, 'editMessageText', {
-            chat_id: cb.message.chat.id,
-            message_id: cb.message.message_id,
-            text: wpJson.data.updatedText,
-            parse_mode: 'HTML',
-            disable_web_page_preview: true,
-            reply_markup: Array.isArray(wpJson.data.buttons) && wpJson.data.buttons.length
-              ? { inline_keyboard: wpJson.data.buttons }
-              : undefined
-          });
-        }
-        await callBotApi(platform, botToken, 'answerCallbackQuery', {
-          callback_query_id: cb.id,
-          text: `✅ وضعیت سفارش #${orderId} به «${wpJson.data.statusLabel}» تغییر کرد.`
-        });
-      } else {
-        await callBotApi(platform, botToken, 'answerCallbackQuery', {
-          callback_query_id: cb.id,
-          text: 'خطا در تغییر وضعیت سفارش در سایت.',
-          show_alert: true
-        });
+    if (isReceipt) {
+      const chatId = cb.message?.chat?.id;
+      const chatSite = chatId && parseSiteRecord(await getChatSiteRecord(env.RASADKHANEH_KV, platform, chatId));
+      if (chatSite?.url !== site.url || chatSite?.sec !== site.sec) {
+        await answerCallback('این گروه به فروشگاه این رسید متصل نیست.', true);
+        return;
       }
-    } catch {
-      await callBotApi(platform, botToken, 'answerCallbackQuery', {
-        callback_query_id: cb.id,
-        text: 'عدم دسترسی موقت به وب‌سایت فروشگاه.',
-        show_alert: true
-      });
     }
+
+    let wpJson;
+    try {
+      const wpRes = await postSiteCallback(site, {
+        ...(isReceipt ? {
+          action: 'receipt_decision',
+          decision: value,
+          message_id: String(messageId),
+          chat_id: String(cb.message.chat.id)
+        } : { status: value }),
+        order_id: id,
+        actor: messengerActor(cb.from, label),
+        platform,
+        platform_label: label
+      });
+      wpJson = await wpRes.json();
+    } catch {
+      await answerCallback('عدم دسترسی موقت به وب‌سایت فروشگاه.', true);
+      return;
+    }
+
+    const data = wpJson?.data;
+    const toast = isReceipt && typeof data?.toast === 'string' ? data.toast : '';
+    if (!wpJson?.success || !data) {
+      await answerCallback(toast || (isReceipt ? 'خطا در ثبت تصمیم رسید در سایت.' : 'خطا در تغییر وضعیت سفارش در سایت.'), true);
+      return;
+    }
+
+    if (cb.message?.chat && data.updatedText) {
+      const buttons = Array.isArray(data.buttons) ? data.buttons : [];
+      const markup = isReceipt || buttons.length ? { inline_keyboard: buttons } : undefined;
+      await editOrderMessage(platform, botToken, cb.message.chat.id, cb.message, data.updatedText, markup).catch(() => {});
+    }
+    await answerCallback(toast || (isReceipt
+      ? '✅ تصمیم رسید ثبت شد.'
+      : `✅ وضعیت سفارش #${orderId} به «${data.statusLabel}» تغییر کرد.`));
   }
 }
 
@@ -471,12 +568,16 @@ export default {
           url: `${url.origin}/webhook`,
           allowed_updates: ['message', 'callback_query', 'my_chat_member']
         };
-        if (env.TG_WEBHOOK_SECRET) tgPayload.secret_token = env.TG_WEBHOOK_SECRET;
+        if (env.TG_WEBHOOK_SECRET) {
+          tgPayload.secret_token = env.TG_WEBHOOK_SECRET;
+        } else {
+          tgPayload.url += `?key=${await webhookKey('tg', env.HUB_SECRET)}`;
+        }
         out.telegram = await callBotApi('tg', env.BOT_TOKEN, 'setWebhook', tgPayload);
       }
       if (env.BALE_BOT_TOKEN) {
         out.bale = await callBotApi('bale', env.BALE_BOT_TOKEN, 'setWebhook', {
-          url: `${url.origin}/bale-webhook`
+          url: `${url.origin}/bale-webhook?key=${await webhookKey('bale', env.HUB_SECRET)}`
         });
       }
       return Response.json(out);
@@ -539,8 +640,18 @@ export default {
         msgPayload.reply_markup = { inline_keyboard: body.buttons };
       }
 
-      const sendRes = await sendOrEditMessage(platform, botToken, 'sendMessage', msgPayload);
-      if (!sendRes || !sendRes.ok) {
+      const mediaUrl = typeof body.media_url === 'string' ? body.media_url.trim() : '';
+      let sendRes;
+      if (mediaUrl) {
+        const { text: caption, disable_web_page_preview, ...photoPayload } = msgPayload;
+        sendRes = await sendOrEditMessage(platform, botToken, 'sendPhoto', {
+          ...photoPayload,
+          photo: mediaUrl,
+          caption
+        }).catch(() => null);
+      }
+      if (!sendRes?.ok) sendRes = await sendOrEditMessage(platform, botToken, 'sendMessage', msgPayload);
+      if (!sendRes?.ok) {
         return Response.json({
           ok: false,
           error: `خطای ${platLbl}: ${(sendRes && sendRes.description) || `ارسال پیام به گروه ${platLbl} ناموفق بود (مطمئن شوید ربات هنوز عضو و ادمین گروه است).`}`
@@ -555,32 +666,57 @@ export default {
       });
     }
 
-    // 2A. Telegram Bot Webhook (/webhook)
-    if (request.method === 'POST' && (url.pathname === '/webhook' || url.pathname === '/tg-webhook')) {
-      if (env.TG_WEBHOOK_SECRET) {
-        const hdr = request.headers.get('X-Telegram-Bot-Api-Secret-Token');
-        if (hdr !== env.TG_WEBHOOK_SECRET) {
-          return new Response('Forbidden', { status: 403 });
-        }
+    if (request.method === 'GET' && url.pathname === '/tracking-photo') {
+      const platform = url.searchParams.get('platform');
+      const path = url.searchParams.get('path');
+      const expires = url.searchParams.get('expires');
+      const key = url.searchParams.get('key');
+      if (!env.HUB_SECRET || (platform !== 'tg' && platform !== 'bale') || !path || !key ||
+          !/^\d+$/.test(expires || '') || Number(expires) <= Date.now() ||
+          key !== await trackingPhotoKey(platform, path, expires, env.HUB_SECRET)) {
+        return new Response('Forbidden', { status: 403 });
+      }
+
+      const segments = path.split('/');
+      if (segments.some(segment => !segment || segment === '.' || segment === '..')) {
+        return new Response('Forbidden', { status: 403 });
+      }
+      const botToken = platform === 'bale' ? env.BALE_BOT_TOKEN : env.BOT_TOKEN;
+      if (botToken) {
+        const fileUrl = `${botApiOrigin(platform)}/file/bot${botToken}/${segments.map(encodeURIComponent).join('/')}`;
+        try {
+          const photo = await fetch(fileUrl, { redirect: 'error' });
+          if (photo.ok) {
+            return new Response(photo.body, { headers: {
+              'Content-Type': photo.headers.get('Content-Type') || 'application/octet-stream',
+              'Cache-Control': 'private, no-store',
+              'X-Content-Type-Options': 'nosniff'
+            } });
+          }
+        } catch { /* Do not expose the upstream URL in the error. */ }
+      }
+      return new Response('Photo unavailable', { status: 502 });
+    }
+
+    // 2. Bot webhooks: legacy URLs still handle commands and status buttons.
+    const isTgWebhook = url.pathname === '/webhook' || url.pathname === '/tg-webhook';
+    const isBaleWebhook = url.pathname === '/bale-webhook';
+    if (request.method === 'POST' && (isTgWebhook || isBaleWebhook)) {
+      const platform = isBaleWebhook ? 'bale' : 'tg';
+      const telegramSecret = isTgWebhook && env.TG_WEBHOOK_SECRET;
+      const key = url.searchParams.get('key');
+      if ((telegramSecret && request.headers.get('X-Telegram-Bot-Api-Secret-Token') !== telegramSecret) ||
+          (key !== null && (!env.HUB_SECRET || key !== await webhookKey(platform, env.HUB_SECRET)))) {
+        return new Response('Forbidden', { status: 403 });
       }
       const update = await request.json();
       await handleWebhookUpdate(update, env, {
-        platform: 'tg',
-        botToken: env.BOT_TOKEN,
-        label: 'تلگرام',
-        tokenPrefix: 'SBT1'
-      });
-      return Response.json({ ok: true });
-    }
-
-    // 2B. Bale Bot Webhook (/bale-webhook)
-    if (request.method === 'POST' && url.pathname === '/bale-webhook') {
-      const update = await request.json();
-      await handleWebhookUpdate(update, env, {
-        platform: 'bale',
-        botToken: env.BALE_BOT_TOKEN,
-        label: 'بله',
-        tokenPrefix: 'SBB1'
+        platform,
+        botToken: isBaleWebhook ? env.BALE_BOT_TOKEN : env.BOT_TOKEN,
+        label: isBaleWebhook ? 'بله' : 'تلگرام',
+        tokenPrefix: isBaleWebhook ? 'SBB1' : 'SBT1',
+        verifiedWebhook: !!(telegramSecret || key),
+        origin: url.origin
       });
       return Response.json({ ok: true });
     }

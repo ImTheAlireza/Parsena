@@ -344,7 +344,7 @@
     }
     if (!res.ok || !json || !json.success) {
       const msg = (json && json.data && json.data.message) ? json.data.message : (i18n.error || 'خطا در ارتباط با سرور');
-      throw new Error(msg);
+      throw Object.assign(new Error(msg), { status: res.status });
     }
     return json.data;
   }
@@ -1123,6 +1123,33 @@
     inp.focus();
   }
 
+  function renderDrawerReceipt(o) {
+    if (!/^https?:\/\//i.test(o.receiptUrl || '')) return '';
+    const url = esc(o.receiptUrl);
+    const [label, tone] = {
+      approved: ['واریز تایید شد', 'completed'],
+      rejected: ['فیش رد شد', 'cancelled'],
+      pending: ['در انتظار بررسی', 'pending'],
+    }[o.receiptStatus] || ['غیرقابل بررسی', ''];
+    return `
+      <section class="d-sec">
+        <div class="od-receipt-card">
+          <a class="od-receipt-thumb" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="باز کردن تصویر فیش در زبانه جدید">
+            <img src="${url}" alt="تصویر فیش واریز" loading="lazy" referrerpolicy="no-referrer">
+          </a>
+          <div class="od-receipt-info">
+            <b>فیش کارت‌به‌کارت</b>
+            <span class="badge" data-status="${tone}">${label}</span>
+            ${o.receiptStatus === 'pending' && o.receiptRevision ? `
+              <div class="od-receipt-actions">
+                <button class="btn primary" type="button" data-receipt-decision="approve">✅ تایید واریز</button>
+                <button class="btn" type="button" data-receipt-decision="reject">❌ رد فیش</button>
+              </div>` : ''}
+          </div>
+        </div>
+      </section>`;
+  }
+
   function renderDrawer(o) {
     state.openId = o.id;
     state.openDetail = o;
@@ -1194,6 +1221,8 @@
             </button>
           </div>
         </section>
+
+        ${renderDrawerReceipt(o)}
 
         <section class="d-sec">
           <div class="d-label">
@@ -2361,6 +2390,31 @@
     }
   }
 
+  async function reviewDrawerReceipt(button) {
+    const order = state.openDetail;
+    if (order?.receiptStatus !== 'pending' || !order.receiptRevision || button.disabled) return;
+    const buttons = button.closest('.od-receipt-card').querySelectorAll('[data-receipt-decision]');
+    buttons.forEach(el => { el.disabled = true; });
+    button.classList.add('is-busy');
+    try {
+      const data = await api('rasadkhaneh_receipt_action', {
+        order_id: order.id,
+        receipt_revision: order.receiptRevision,
+        decision: button.dataset.receiptDecision,
+      });
+      refreshActiveOrderViews(order.id, data.order);
+      toast(data.toast);
+      fetchOrders();
+      fetchStats();
+    } catch (err) {
+      toast(err.message || 'خطا در بررسی فیش');
+      if (err.status === 409 && state.openId === +order.id) openOrder(order.id);
+    } finally {
+      button.classList.remove('is-busy');
+      buttons.forEach(el => { el.disabled = false; });
+    }
+  }
+
   async function setStatus(id, key) {
     const inlineBadge = document.querySelector(`[data-inline-status="${id}"]`);
     const saveStBtn = $('#odSaveStatusBtn');
@@ -3362,8 +3416,10 @@
           </td>
           <td class="num" style="font-weight:600">${shortMoney(c.total || 0)}</td>
           <td class="col-actions">
-            <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:11.5px" data-open-cust="${esc(c.key)}">پروفایل</button>
-            <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:11.5px" data-view-cust-orders="${esc(searchVal)}">سفارش‌ها</button>
+            <div class="row-act-btns">
+              <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:11.5px" data-open-cust="${esc(c.key)}">پروفایل</button>
+              <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:11.5px" data-view-cust-orders="${esc(searchVal)}">سفارش‌ها</button>
+            </div>
           </td>
         </tr>`;
     }).join('');
@@ -3518,12 +3574,12 @@
             <h4>برچسب‌ها و یادداشت CRM</h4>
             <div class="cd-crm-box">
               <div class="cd-tag-chips" id="cdTagChips"></div>
-              <div style="display:flex;gap:6px">
-                <input type="text" id="cdTagInput" class="rh-ctl-input" style="height:30px;font-size:12px" placeholder="برچسب جدید…" maxlength="40">
-                <button type="button" class="btn" id="cdAddTagBtn" style="height:30px;padding:0 10px;font-size:11.5px;flex:none">افزودن</button>
+              <div style="display:flex;gap:6px;align-items:center">
+                <input type="text" id="cdTagInput" class="rh-ctl-input" style="height:32px;font-size:12px" placeholder="برچسب جدید…" maxlength="40">
+                <button type="button" class="btn" id="cdAddTagBtn" style="height:32px;padding:0 12px;font-size:11.5px;flex:none">افزودن</button>
               </div>
               <textarea id="cdNoteInput" maxlength="5000" placeholder="یادداشت داخلی درباره این مشتری…">${esc(crm.note || '')}</textarea>
-              <button type="button" class="btn primary" id="cdSaveCrmBtn" style="height:32px;padding:0 14px;font-size:12px">ذخیره CRM</button>
+              <button type="button" class="btn primary" id="cdSaveCrmBtn">ذخیره برچسب‌ها و یادداشت</button>
             </div>
           </div>
         </div>
@@ -3880,12 +3936,52 @@
   function productVariationCard(p, v) {
     const label = v.label || ('#' + v.id);
     const stock = v.stockStatus === 'outofstock' ? 'ناموجود' : (v.stock == null ? 'موجود' : `موجودی: ${fa(v.stock)}`);
-    return `<div class="var-sub-card">
-      <div><b>${esc(label)}</b><span class="muted num">${esc(stock)}${v.sku ? ` · SKU: ${esc(v.sku)}` : ''}</span></div>
-      <label>قیمت عادی <input class="var-mini-inp" type="number" min="0" step="any" data-var-price value="${esc(v.regularPrice ?? v.price ?? '')}"></label>
-      <label>موجودی مستقل <input class="var-mini-inp" type="number" min="0" step="1" data-var-stock value="${esc(v.stock ?? '')}"></label>
-      <button type="button" class="var-mini-save" data-var-quick-save="${v.id}" data-parent-id="${p.id}" aria-label="ذخیره ${esc(label)}">ذخیره</button>
+    return `<div class="var-sub-card" data-var-search="${esc(`${label} ${v.sku || ''}`.toLocaleLowerCase())}">
+      <div class="var-sub-head">
+        <b>${esc(label)}</b>
+        <span class="muted num">${esc(stock)}${v.sku ? ` · ${esc(v.sku)}` : ''}</span>
+      </div>
+      <div class="var-sub-fields">
+        <label>قیمت (${esc(CURRENCY)}) <input class="var-mini-inp" type="number" min="0" step="any" data-var-price value="${esc(v.regularPrice ?? v.price ?? '')}"></label>
+        <label>موجودی <input class="var-mini-inp" type="number" min="0" step="1" data-var-stock value="${esc(v.stock ?? '')}"></label>
+        <button type="button" class="var-mini-save" data-var-quick-save="${v.id}" data-parent-id="${p.id}" aria-label="ذخیره ${esc(label)}">ذخیره</button>
+      </div>
     </div>`;
+  }
+
+  function renderProductStockCell(p) {
+    const isVar = p.type === 'variable';
+    const vars = Array.isArray(p.variations) ? p.variations : [];
+    const lowTag = p.isLowStock ? '<span class="prod-low-tag">رو به اتمام</span>' : '';
+
+    if (!isVar && p.manageStock) {
+      const qty = Math.max(0, Number(p.stock) || 0);
+      const isPending = pendingStockTimers.has(+p.id);
+      const valHtml = qty <= 0 || p.stockStatus === 'outofstock'
+        ? `<span class="badge" data-status="cancelled">ناموجود</span>`
+        : `${fa(qty)} عدد`;
+      return `<span class="prod-stock-ctrl${isPending ? ' is-pending' : ''}">
+        <button type="button" class="prod-step-btn" data-prod-stock-step="-1" aria-label="کاهش موجودی" ${qty > 0 ? '' : 'disabled'}>−</button>
+        <button type="button" class="prod-stock-val num" data-prod-stock-edit="${p.id}" title="کلیک برای تعیین مستقیم موجودی">${valHtml}</button>
+        <button type="button" class="prod-step-btn" data-prod-stock-step="1" aria-label="افزایش موجودی">+</button>
+      </span>${lowTag}`;
+    }
+
+    let stockHtml = '';
+    if (p.stockStatus === 'outofstock') {
+      stockHtml = `<span class="badge" data-status="cancelled">ناموجود</span>`;
+    } else if (isVar && vars.length) {
+      if (p.stock !== null) {
+        stockHtml = `<span class="num" style="font-weight:600">${fa(p.stock)} عدد</span> <span class="muted num" style="font-size:11px">(${fa(p.inStockVariations ?? vars.length)}/${fa(vars.length)} متغیر)</span>`;
+      } else {
+        stockHtml = `<span class="muted num">${fa(p.inStockVariations ?? vars.length)} از ${fa(vars.length)} متغیر موجود</span>`;
+      }
+    } else if (p.stock !== null) {
+      stockHtml = `<span class="num" style="font-weight:600">${fa(p.stock)} عدد</span>`;
+    } else {
+      stockHtml = `<span class="muted">موجود</span>`;
+    }
+    return stockHtml + lowTag;
   }
 
   function renderProducts() {
@@ -3917,32 +4013,11 @@
         priceHtml = `<span style="font-size:12px">${fa(Math.round(p.minPrice))} تا ${shortMoney(p.maxPrice)}</span>`;
       }
 
-      let stockHtml = '';
-      if (p.stockStatus === 'outofstock') {
-        stockHtml = `<span class="badge" data-status="cancelled">ناموجود</span>`;
-      } else if (isVar && vars.length) {
-        if (p.stock !== null) {
-          stockHtml = `<span class="num" style="font-weight:600">${fa(p.stock)} عدد</span> <span class="muted num" style="font-size:11px">(${fa(p.inStockVariations ?? vars.length)}/${fa(vars.length)} متغیر)</span>`;
-        } else {
-          stockHtml = `<span class="muted num">${fa(p.inStockVariations ?? vars.length)} از ${fa(vars.length)} متغیر موجود</span>`;
-        }
-      } else if (p.stock !== null) {
-        stockHtml = `<span class="num" style="font-weight:600">${fa(p.stock)} عدد</span>`;
-      } else {
-        stockHtml = `<span class="muted">موجود</span>`;
-      }
+      const stockHtml = renderProductStockCell(p);
 
       if (p.discountPct > 0) {
         priceHtml += `<span class="prod-disc-pill">٪${fa(p.discountPct)}-</span><del class="prod-strike">${money(p.regularPrice)}</del>`;
       }
-      if (!isVar && p.manageStock) {
-        stockHtml = `<span class="prod-stock-ctrl">
-          <button type="button" class="prod-step-btn" data-prod-stock-step="-1" aria-label="کاهش موجودی" ${p.stock > 0 ? '' : 'disabled'}>−</button>
-          ${stockHtml}
-          <button type="button" class="prod-step-btn" data-prod-stock-step="1" aria-label="افزایش موجودی">+</button>
-        </span>`;
-      }
-      if (p.isLowStock) stockHtml += '<span class="prod-low-tag">رو به اتمام</span>';
 
       const varBadge = isVar
         ? `<button type="button" class="var-toggle-btn num" data-toggle-vars="${p.id}" aria-expanded="${isExpanded}" title="مشاهده متغیرهای این محصول">
@@ -3955,10 +4030,12 @@
 
       let subRowHtml = '';
       if (isVar && isExpanded && vars.length) {
+        const variationCount = Number(p.variationsCount) || vars.length;
+        const summary = variationCount > 12 ? `<button type="button" class="var-sub-summary" data-view-all-vars="${p.id}">مشاهده و ویرایش همه ${fa(variationCount)} متغیر در کشو ←</button>` : '';
         subRowHtml = `
           <tr class="var-sub-row">
             <td colspan="8" style="padding:10px 18px">
-              <div class="var-sub-grid">${vars.map(v => productVariationCard(p, v)).join('')}</div>
+              <div class="var-sub-grid">${vars.slice(0, 12).map(v => productVariationCard(p, v)).join('')}${summary}</div>
             </td>
           </tr>
         `;
@@ -3978,7 +4055,7 @@
           </td>
           <td>${(p.categories || []).slice(0, 2).map(c => `<span class="prod-cat-chip">${esc(c.name)}</span>`).join(' ') || '—'}</td>
           <td class="num prod-price-col">${priceHtml}</td>
-          <td>${stockHtml}</td>
+          <td data-prod-stock-cell="${p.id}">${stockHtml}</td>
           <td><span class="badge" data-status="${p.status === 'publish' ? 'completed' : 'onhold'}">${esc(pubLabel)}</span></td>
           <td class="num">${fa(p.total_sales || 0)} فروش</td>
           <td class="col-actions">
@@ -4000,11 +4077,11 @@
     const controller = pdAbortCtrl = new AbortController();
     activeProduct = p;
     const isVar = p.type === 'variable';
-    const vars = isVar ? (p.variations || []) : [];
+    let vars = isVar ? (p.variations || []) : [];
     const available = vars.filter(v => v.stockStatus !== 'outofstock');
     const canOrder = p.status === 'publish' && (isVar ? available.length > 0 : p.type === 'simple' && p.stockStatus !== 'outofstock');
     const field = (label, name, value, attrs = '') => `<label>${label}<input class="rh-ctl-input" name="${name}" value="${esc(value ?? '')}" ${attrs}></label>`;
-    const select = (label, name, value, choices, disabled = false) => `<label>${label}<select class="rh-ctl-input" name="${name}" ${disabled ? 'disabled' : ''}>${Object.entries(choices).map(([key, text]) => `<option value="${key}" ${key === value ? 'selected' : ''}>${text}</option>`).join('')}</select></label>`;
+    const select = (label, name, value, choices, disabled = false) => `<label>${label}<div class="select"><select name="${name}" ${disabled ? 'disabled' : ''}>${Object.entries(choices).map(([key, text]) => `<option value="${key}" ${key === value ? 'selected' : ''}>${text}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></label>`;
     const prices = 'type="number" min="0" step="any"' + (isVar ? ' disabled' : '');
     drawer.innerHTML = `
       <div class="d-head">
@@ -4040,24 +4117,117 @@
           ${select('وضعیت انبار', 'stock_status', p.stockStatus, { instock: 'موجود', outofstock: 'ناموجود', onbackorder: 'پیش‌سفارش' }, isVar)}
           <label><input type="checkbox" name="manage_stock" ${p.manageStock ? 'checked' : ''} ${isVar ? 'disabled' : ''}> مدیریت عددی موجودی</label>
         </form>
-        ${vars.length ? `<section class="d-sec"><div class="d-label">ویرایش متغیرها</div><div class="var-sub-grid">${vars.map(v => productVariationCard(p, v)).join('')}</div></section>` : ''}
+        ${vars.length ? `<section class="d-sec">
+          <div class="d-label" id="pdVarTitle">ویرایش متغیرها (${fa(vars.length)} مورد)</div>
+          ${vars.length > 4 ? `<div id="pdVarTools" class="pd-var-tools">
+            <input id="pdVarSearch" type="search" placeholder="جست‌وجوی نام یا SKU متغیر" aria-label="جست‌وجوی متغیرها">
+            <div id="pdVarBulkBar" class="pd-var-bulk">
+              <div class="select">
+                <select id="pdVarBulkOp" aria-label="عملیات گروهی متغیرها">
+                  <option value="price_set">قیمت ثابت (تومان)</option>
+                  <option value="price_add">افزایش مبلغی (+ تومان)</option>
+                  <option value="price_sub">کاهش مبلغی (− تومان)</option>
+                  <option value="price_pct_up">افزایش درصدی (+ ٪)</option>
+                  <option value="price_pct_down">کاهش درصدی (− ٪)</option>
+                  <option value="stock_set">تنظیم موجودی</option>
+                </select>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </div>
+              <input id="pdVarBulkValue" type="number" min="0" step="any" placeholder="مقدار…" aria-label="مقدار عملیات">
+              <button type="button" class="btn primary" id="pdVarBulkApply">اعمال به ${fa(vars.length)} متغیر فیلترشده</button>
+            </div>
+          </div>` : ''}
+          <div id="pdVarCards" class="pd-vars-scroll"><div class="var-sub-grid"></div></div>
+          <button type="button" class="btn pd-var-more" id="pdVarMoreBtn" hidden></button>
+        </section>` : ''}
         <section class="d-sec">
           <div class="d-label">سفارش‌های اخیر</div>
           <div id="pdRecentOrders" class="pd-orders-list" aria-live="polite" aria-busy="true">
             <div class="rh-skel pill" aria-hidden="true"></div><div class="muted">در حال دریافت سفارش‌ها…</div>
           </div>
         </section>
-        ${isVar && canOrder ? `<label>متغیر سفارش سریع <select id="pdOrderVariation" class="rh-ctl-input"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select></label>` : ''}
+        ${isVar && canOrder ? `<label>متغیر سفارش سریع <div class="select"><select id="pdOrderVariation"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></label>` : ''}
       </div>
-      <div class="d-foot" style="flex-wrap:wrap">
-        <button type="submit" form="pdQuickForm" class="btn primary">ذخیره تغییرات</button>
-        <button type="button" class="btn" data-pd-add-to-qo ${canOrder ? '' : 'disabled'}>سفارش سریع با این محصول</button>
-        <button type="button" class="btn" data-pd-duplicate>تکثیر</button>
-        ${p.editUrl ? `<a class="btn" href="${esc(p.editUrl)}" target="_blank" rel="noopener">ویرایش ووکامرس</a>` : ''}
+      <div class="d-foot pd-foot">
+        <button type="submit" form="pdQuickForm" class="btn primary pd-foot-save">ذخیره تغییرات</button>
+        <div class="pd-foot-sub">
+          <button type="button" class="btn" data-pd-add-to-qo ${canOrder ? '' : 'disabled'}>سفارش سریع</button>
+          <button type="button" class="btn" data-pd-duplicate>تکثیر</button>
+          ${p.editUrl ? `<a class="btn" href="${esc(p.editUrl)}" target="_blank" rel="noopener">ووکامرس ↗</a>` : ''}
+        </div>
       </div>`;
     drawer.classList.add('drawer-wide', 'open');
     $('#productScrim')?.classList.add('show');
     drawer.querySelector('[data-close-product]').focus();
+
+    let varsShown = 20;
+    let variationsLoaded = false;
+    const varSearch = $('#pdVarSearch');
+    const varCards = $('#pdVarCards .var-sub-grid');
+    const varMore = $('#pdVarMoreBtn');
+    const varBulkOp = $('#pdVarBulkOp');
+    const varBulkValue = $('#pdVarBulkValue');
+    const varBulkApply = $('#pdVarBulkApply');
+    const filteredVars = () => {
+      const query = (varSearch?.value || '').trim().toLocaleLowerCase();
+      return vars.filter(v => !query || `${v.label || '#' + v.id} ${v.sku || ''}`.toLocaleLowerCase().includes(query));
+    };
+    const renderPdVars = (reset = false) => {
+      if (!varCards) return;
+      if (reset) varsShown = 20;
+      const matches = filteredVars();
+      varCards.innerHTML = matches.slice(0, varsShown).map(v => productVariationCard(p, v)).join('');
+      if (varMore) {
+        const remaining = Math.max(0, matches.length - varsShown);
+        varMore.hidden = !remaining;
+        varMore.textContent = `نمایش ۲۰ متغیر بعدی (باقی‌مانده: ${fa(remaining)})`;
+      }
+      if (varBulkApply) {
+        varBulkApply.textContent = `اعمال به ${fa(matches.length)} متغیر فیلترشده`;
+        varBulkApply.disabled = !variationsLoaded || !matches.length;
+      }
+    };
+    varSearch?.addEventListener('input', () => renderPdVars(true));
+    varMore?.addEventListener('click', () => { varsShown += 20; renderPdVars(); });
+    const syncVarBulkVal = () => {
+      if (!varBulkOp || !varBulkValue) return;
+      const op = varBulkOp.value;
+      varBulkValue.min = '0';
+      if (op === 'price_pct_down') varBulkValue.max = '100';
+      else varBulkValue.removeAttribute('max');
+      const ph = {
+        price_set: 'مثلاً 40000',
+        price_add: 'مثلاً 40000',
+        price_sub: 'مثلاً 40000',
+        price_pct_up: 'مثلاً 40',
+        price_pct_down: 'مثلاً 40',
+        stock_set: 'تعداد'
+      };
+      varBulkValue.placeholder = ph[op] || 'مقدار…';
+    };
+    varBulkOp?.addEventListener('change', syncVarBulkVal);
+    syncVarBulkVal();
+    varBulkApply?.addEventListener('click', async () => {
+      const matches = filteredVars();
+      if (!matches.length || !varBulkValue?.reportValidity() || varBulkValue.value === '') return toast('مقدار عملیات را وارد کنید');
+      varBulkApply.disabled = true;
+      try {
+        const result = await api('rasadkhaneh_bulk_variations', {
+          product_id: p.id, variation_ids: matches.map(v => v.id), op: varBulkOp.value, value: varBulkValue.value
+        });
+        if (controller.signal.aborted) return;
+        vars = result.variations || vars;
+        p.variations = vars;
+        renderPdVars(true);
+        toast(`${fa(result.updated || 0)} متغیر به‌روز شد`);
+        await loadProducts(true);
+      } catch (err) {
+        toast(err.message || 'خطا در ویرایش گروهی متغیرها');
+      } finally {
+        if (!controller.signal.aborted) renderPdVars();
+      }
+    });
+    renderPdVars();
 
     const form = $('#pdQuickForm');
     const values = () => {
@@ -4085,6 +4255,15 @@
     try {
       const detail = await api('rasadkhaneh_get_product_detail', { product_id: id }, { signal: controller.signal });
       if (controller.signal.aborted) return;
+      if (Array.isArray(detail.variations)) {
+        vars = p.variations = detail.variations;
+        variationsLoaded = true;
+        const varTitle = $('#pdVarTitle');
+        if (varTitle) varTitle.textContent = `ویرایش متغیرها (${fa(vars.length)} مورد)`;
+        renderPdVars(true);
+        const orderSelect = $('#pdOrderVariation');
+        if (orderSelect) orderSelect.replaceChildren(new Option('انتخاب متغیر…', ''), ...vars.filter(v => v.stockStatus !== 'outofstock').map(v => new Option(v.label || `#${v.id}`, v.id)));
+      }
       $('#pdRevenue30d').textContent = money(detail.revenue30d || 0);
       $('#pdUnits30d').textContent = fa(detail.units30d || 0);
       const series = (detail.series || []).map(s => ({ t: s.label, v: s.units }));
@@ -4169,16 +4348,37 @@
   function syncProdBulkValue() {
     if (!prodBulkOp || !prodBulkVal) return;
     const op = prodBulkOp.value;
-    prodBulkVal.hidden = prodBulkVal.disabled = op === 'clear_sale' || op.startsWith('status_') || op === 'stock_instock' || op === 'stock_outofstock';
+    const valueless = op === 'clear_sale' || op.startsWith('status_') || op === 'stock_instock' || op === 'stock_outofstock';
+    prodBulkVal.hidden = prodBulkVal.disabled = valueless;
+    if (!valueless) {
+      prodBulkVal.min = '0';
+      if (op === 'price_pct_down' || op === 'sale_pct_off') prodBulkVal.max = '100';
+      else prodBulkVal.removeAttribute('max');
+      const ph = {
+        price_set: `قیمت ثابت (${CURRENCY}) مثلاً 40000`,
+        price_add: `مبلغ افزایش (${CURRENCY}) مثلاً 40000`,
+        price_sub: `مبلغ کاهش (${CURRENCY}) مثلاً 40000`,
+        price_pct_up: 'درصد افزایش مثلاً 40',
+        price_pct_down: 'درصد کاهش مثلاً 40',
+        sale_pct_off: 'درصد تخفیف مثلاً 20',
+        stock_set: 'تعداد موجودی مثلاً 10'
+      };
+      prodBulkVal.placeholder = ph[op] || 'مقدار…';
+    }
   }
   prodBulkOp?.addEventListener('change', syncProdBulkValue);
   syncProdBulkValue();
   $('#prodBulkApplyBtn')?.addEventListener('click', async e => {
     const btn = e.currentTarget;
     if (btn.disabled || !prodBulkOp || !prodBulkVal || !state.selectedProducts.size) return;
-    const value = prodBulkVal.disabled ? undefined : prodBulkVal.value;
-    if (value === '') {
-      toast('مقدار عملیات را وارد کنید');
+    const rawVal = prodBulkVal.disabled ? undefined : enDigits(prodBulkVal.value).trim();
+    if (!prodBulkVal.disabled && (rawVal === '' || isNaN(Number(rawVal)) || Number(rawVal) < 0)) {
+      toast('مقدار معتبر وارد کنید');
+      prodBulkVal.focus();
+      return;
+    }
+    if ((prodBulkOp.value === 'price_pct_down' || prodBulkOp.value === 'sale_pct_off') && Number(rawVal) > 100) {
+      toast('درصد کاهش نمی‌تواند بیشتر از ۱۰۰ باشد');
       prodBulkVal.focus();
       return;
     }
@@ -4187,7 +4387,7 @@
       const data = await api('rasadkhaneh_bulk_products', {
         ids: [...state.selectedProducts],
         bulk_op: prodBulkOp.value,
-        value
+        value: rawVal
       });
       state.selectedProducts.clear();
       syncProdBulkBar();
@@ -4216,6 +4416,63 @@
     loadProducts();
   });
   const pendingProdEdits = new Set();
+  const pendingStockTimers = new Map();
+  const committedStockOrigin = new Map();
+
+  function refreshProductStockRowUi(p) {
+    const cell = $(`#productsBody td[data-prod-stock-cell="${p.id}"]`);
+    if (cell) cell.innerHTML = renderProductStockCell(p);
+  }
+
+  function applyOptimisticStock(p, qty) {
+    const cleanQty = Math.max(0, Math.round(Number(qty) || 0));
+    p.stock = cleanQty;
+    p.stockStatus = cleanQty > 0 ? 'instock' : 'outofstock';
+    p.isLowStock = cleanQty > 0 && cleanQty <= 5;
+    refreshProductStockRowUi(p);
+  }
+
+  async function commitInlineStock(p, targetQty) {
+    const id = +p.id;
+    const prevQty = committedStockOrigin.has(id) ? committedStockOrigin.get(id) : Number(p.stock);
+    try {
+      const data = await api('rasadkhaneh_quick_update_product', {
+        product_id: id,
+        stock_qty: targetQty,
+        manage_stock: 1
+      });
+      committedStockOrigin.delete(id);
+      if (!pendingStockTimers.has(id)) {
+        Object.assign(p, data);
+        if (!p.manageStock) p.stock = null;
+        p.isLowStock = p.stockStatus !== 'outofstock' && p.stock > 0 && p.stock <= 5;
+        refreshProductStockRowUi(p);
+      }
+      toast(`موجودی «${p.name}» روی ${fa(targetQty)} ثبت شد ✓`);
+    } catch (err) {
+      if (!pendingStockTimers.has(id)) {
+        committedStockOrigin.delete(id);
+        applyOptimisticStock(p, prevQty);
+      }
+      toast(err.message || 'خطا در به‌روزرسانی موجودی');
+    }
+  }
+
+  function scheduleDebouncedStockSave(p) {
+    const id = +p.id;
+    if (!committedStockOrigin.has(id)) {
+      committedStockOrigin.set(id, Number(p.stock));
+    }
+    const existing = pendingStockTimers.get(id);
+    if (existing) clearTimeout(existing);
+    const tid = setTimeout(() => {
+      pendingStockTimers.delete(id);
+      refreshProductStockRowUi(p);
+      commitInlineStock(p, Number(p.stock) || 0);
+    }, 3000);
+    pendingStockTimers.set(id, tid);
+  }
+
   async function updateProduct(payload, btn) {
     const id = +payload.product_id;
     if (pendingProdEdits.has(id)) return;
@@ -4272,6 +4529,12 @@
   }
 
   $('#productsBody')?.addEventListener('click', e => {
+    const allVars = e.target.closest('[data-view-all-vars]');
+    if (allVars) {
+      e.preventDefault();
+      e.stopPropagation();
+      return openProductModal(allVars.dataset.viewAllVars).then(() => $('#pdVarSearch')?.focus());
+    }
     const copy = e.target.closest('[data-prod-copy]');
     if (copy) {
       e.stopPropagation();
@@ -4282,13 +4545,74 @@
       e.stopPropagation();
       return saveProductVariation(variation);
     }
+    const stockEdit = e.target.closest('[data-prod-stock-edit]');
+    if (stockEdit) {
+      e.stopPropagation();
+      const pid = +stockEdit.dataset.prodStockEdit;
+      const p = state.products.find(x => +x.id === pid);
+      if (!p || !p.manageStock) return;
+      const ctrl = stockEdit.closest('.prod-stock-ctrl');
+      if (!ctrl || ctrl.querySelector('.prod-stock-inline-inp')) return;
+
+      const startQty = Math.max(0, Number(p.stock) || 0);
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.min = '0';
+      inp.step = '1';
+      inp.className = 'prod-stock-inline-inp';
+      inp.value = String(startQty);
+      inp.setAttribute('aria-label', 'مقدار جدید موجودی');
+      stockEdit.replaceWith(inp);
+      inp.focus();
+      inp.select();
+
+      let closed = false;
+      const finish = (save) => {
+        if (closed) return;
+        closed = true;
+        if (!save) {
+          refreshProductStockRowUi(p);
+          return;
+        }
+        const raw = enDigits(inp.value).trim();
+        const parsed = raw === '' ? NaN : Math.max(0, Math.round(Number(raw)));
+        if (Number.isNaN(parsed)) {
+          toast('عدد موجودی معتبر نیست');
+          refreshProductStockRowUi(p);
+          return;
+        }
+        const existingTimer = pendingStockTimers.get(pid);
+        if (existingTimer) {
+          clearTimeout(existingTimer);
+          pendingStockTimers.delete(pid);
+        }
+        if (parsed === startQty && !committedStockOrigin.has(pid)) {
+          refreshProductStockRowUi(p);
+          return;
+        }
+        if (!committedStockOrigin.has(pid)) committedStockOrigin.set(pid, startQty);
+        applyOptimisticStock(p, parsed);
+        commitInlineStock(p, parsed);
+      };
+
+      inp.addEventListener('click', ev => ev.stopPropagation());
+      inp.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter') { ev.preventDefault(); finish(true); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); finish(false); }
+      });
+      inp.addEventListener('blur', () => finish(true));
+      return;
+    }
     const step = e.target.closest('[data-prod-stock-step]');
     if (step) {
       e.stopPropagation();
-      const p = state.products.find(p => +p.id === +step.closest('tr').dataset.productId);
+      const pid = +step.closest('tr').dataset.productId;
+      const p = state.products.find(x => +x.id === pid);
       if (!step.disabled && p?.manageStock) {
-        const newQty = Math.max(0, Number(p.stock) + Number(step.dataset.prodStockStep));
-        return updateProduct({ product_id: p.id, stock_qty: newQty, manage_stock: 1 }, step);
+        if (!committedStockOrigin.has(pid)) committedStockOrigin.set(pid, Math.max(0, Number(p.stock) || 0));
+        const newQty = Math.max(0, (Number(p.stock) || 0) + Number(step.dataset.prodStockStep));
+        scheduleDebouncedStockSave(p);
+        applyOptimisticStock(p, newQty);
       }
       return;
     }
@@ -5082,6 +5406,9 @@
   if (drawer) {
     drawer.addEventListener('click', e => {
       if (e.target.closest('[data-close]')) { closeDrawer(); return; }
+
+      const receiptBtn = e.target.closest('[data-receipt-decision]');
+      if (receiptBtn) { reviewDrawerReceipt(receiptBtn); return; }
 
       const fullPageBtn = e.target.closest('[data-open-full-page]');
       if (fullPageBtn) {
@@ -6202,6 +6529,28 @@
     }
   });
 
+  const automationSwitches = {
+    tg_reply_tracking_enabled: ['#setTgReplyTracking', 1],
+    tg_reply_complete_order: ['#setTgReplyComplete', 1],
+    tg_receipt_enabled: ['#setTgReceiptEnabled', 1],
+    tg_receipt_uploader: ['#setTgReceiptUploader', 0],
+  };
+
+  function syncSmsProviderFields() {
+    const driver = $('#setSmsDriver')?.value || 'none';
+    let hasFields = false;
+    $$('[data-sms-drivers]').forEach(field => {
+      const visible = field.dataset.smsDrivers.split(' ').includes(driver);
+      field.hidden = !visible;
+      field.querySelector('input').disabled = !visible;
+      hasFields = hasFields || visible;
+    });
+    const fields = $('#smsProviderFields');
+    if (fields) fields.hidden = !hasFields;
+    const testTools = $('#smsTestTools');
+    if (testTools) testTools.hidden = driver === 'none';
+  }
+
   function applySettings(s, updatePerPageNow = false) {
     if (!s) return;
     if (updatePerPageNow && s.per_page && [8, 12, 20, 50].includes(+s.per_page)) {
@@ -6299,6 +6648,19 @@
     if ($('#setTgRepWeekly')) $('#setTgRepWeekly').checked = !!s.tg_rep_weekly;
     if ($('#setTgRepMonthly')) $('#setTgRepMonthly').checked = !!s.tg_rep_monthly;
     if ($('#setTgRepHour') && s.tg_rep_hour !== undefined) $('#setTgRepHour').value = String(s.tg_rep_hour ?? 22);
+    Object.entries(automationSwitches).forEach(([key, [selector, fallback]]) => {
+      const input = $(selector);
+      if (input) input.checked = !!Number(s[key] ?? fallback);
+    });
+    const approveStatus = $('#setTgReceiptApproveStatus');
+    if (approveStatus) approveStatus.value = s.tg_receipt_approve_status || 'processing';
+    const smsDriver = $('#setSmsDriver');
+    if (smsDriver && s.sms_driver !== undefined) smsDriver.value = s.sms_driver;
+    $$('[data-sms-key]:not([data-sms-secret])').forEach(input => {
+      const value = s[input.dataset.smsKey];
+      if (value !== undefined) input.value = value;
+    });
+    syncSmsProviderFields();
     syncTelegramStatusBanner(s);
 
     syncTrackingPageStatusUi(trackingPageUrl);
@@ -6308,7 +6670,19 @@
   function collectAllSettingsPayload() {
     const colorMode = $('#setTrackingColorMode')?.value || 'auto';
     const pickedTgStatuses = $$('[data-tg-st-chk]:checked').map(c => c.value);
+    const botSettings = { tg_receipt_approve_status: $('#setTgReceiptApproveStatus')?.value || undefined };
+    Object.entries(automationSwitches).forEach(([key, [selector]]) => {
+      const input = $(selector);
+      if (input) botSettings[key] = input.checked ? 1 : 0;
+    });
+    const smsSettings = { sms_driver: $('#setSmsDriver')?.value };
+    $$('[data-sms-key]:enabled').forEach(input => {
+      const value = input.value.trim();
+      if (value || !input.hasAttribute('data-sms-secret')) smsSettings[input.dataset.smsKey] = value;
+    });
     return {
+      ...botSettings,
+      ...smsSettings,
       per_page: $('#setPerPage')?.value || 8,
       order_click_mode: $('#setOrderClickMode')?.value || 'drawer',
       auto_refresh: $('#setAutoRefresh')?.checked ? 1 : 0,
@@ -6364,6 +6738,7 @@
     try {
       const payload = collectAllSettingsPayload();
       const data = await api('rasadkhaneh_save_settings', payload);
+      $$('[data-sms-secret]').forEach(input => { input.value = ''; });
       if (data.trackingPageUrl !== undefined) trackingPageUrl = data.trackingPageUrl;
       localStorage.removeItem('woo-density');
       localStorage.setItem('rh-sound-alert', payload.sound_alert ? '1' : '0');
@@ -6393,6 +6768,29 @@
   $('#rhTelegramSettingsForm')?.addEventListener('submit', e => {
     e.preventDefault();
     submitUnifiedSettings('#rhTelegramSettingsMsg', 'تنظیمات پیام‌رسان‌ها ذخیره شد ✓');
+  });
+
+  $('#setSmsDriver')?.addEventListener('change', syncSmsProviderFields);
+  $('#testSmsBtn')?.addEventListener('click', async e => {
+    const button = e.currentTarget;
+    const input = $('#testSmsPhone');
+    const phone = input.value.trim();
+    if (!phone) {
+      toast('شماره گیرنده آزمایشی را وارد کنید');
+      input.focus();
+      return;
+    }
+    button.disabled = true;
+    button.classList.add('is-busy');
+    try {
+      const data = await api('rasadkhaneh_test_sms', { phone });
+      toast(data.message);
+    } catch (err) {
+      toast(err.message || 'خطا در ارسال پیامک آزمایشی');
+    } finally {
+      button.disabled = false;
+      button.classList.remove('is-busy');
+    }
   });
 
   // Restore theme & density on boot

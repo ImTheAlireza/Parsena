@@ -10,6 +10,7 @@ class Rasadkhaneh_Tracking {
 
 	private static $instance       = null;
 	private $assets_enqueued       = false;
+	private $receipt_forms         = array();
 	private static $rate_limit_max = 15;
 	private static $rate_limit_ttl = 600; // 10 minutes
 
@@ -31,6 +32,10 @@ class Rasadkhaneh_Tracking {
 		// Native WooCommerce "My Account -> Orders & View Order" integration
 		add_action( 'woocommerce_order_details_before_order_table', array( $this, 'render_myaccount_tracking_box' ), 5 );
 		add_filter( 'woocommerce_my_account_my_orders_actions', array( $this, 'add_myaccount_orders_list_actions' ), 15, 2 );
+		add_action( 'woocommerce_thankyou', array( $this, 'render_receipt_uploader' ), 20 );
+		add_action( 'woocommerce_order_details_after_order_table', array( $this, 'render_receipt_uploader' ) );
+		add_action( 'wp_ajax_rasadkhaneh_upload_receipt', array( $this, 'ajax_upload_receipt' ) );
+		add_action( 'wp_ajax_nopriv_rasadkhaneh_upload_receipt', array( $this, 'ajax_upload_receipt' ) );
 	}
 
 	public function register_shortcodes_and_block() {
@@ -660,6 +665,142 @@ class Rasadkhaneh_Tracking {
 			<div class="rh-myaccount-host"></div>
 		</div>
 		<?php
+	}
+
+	private function receipt_order_key_matches( $order, $key ) {
+		$owner    = (int) $order->get_customer_id();
+		$expected = $order->get_order_key();
+		return is_string( $key ) && '' !== $expected && hash_equals( $expected, $key )
+			&& ( ! $owner || $owner === get_current_user_id() );
+	}
+
+	private function can_upload_receipt( $order ) {
+		$url  = Rasadkhaneh_Telegram::get_order_receipt_url( $order );
+		$sent = $order->get_meta( '_rasadkhaneh_tg_receipt_sent', true );
+		return '' === $url || ( $order->get_meta( '_rasadkhaneh_receipt_rejected', true ) && ( $sent['hash'] ?? '' ) === hash( 'sha256', $url ) );
+	}
+
+	public function render_receipt_uploader( $order ) {
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		if ( empty( $settings['tg_receipt_uploader'] ) ) {
+			return;
+		}
+		$order = is_numeric( $order ) ? wc_get_order( $order ) : $order;
+		if ( ! Rasadkhaneh_Telegram::order_accepts_receipts( $order ) ) {
+			return;
+		}
+		$id  = $order->get_id();
+		$key = $order->get_customer_id() ? $order->get_order_key() : wp_unslash( $_GET['key'] ?? '' );
+		if ( isset( $this->receipt_forms[ $id ] ) || ! $this->receipt_order_key_matches( $order, $key ) || ! $this->can_upload_receipt( $order ) ) {
+			return;
+		}
+		$this->receipt_forms[ $id ] = true;
+		wp_enqueue_style( 'rasadkhaneh-tracking' );
+		?>
+		<section class="rh-track-wrap" dir="rtl">
+			<form class="trk-card" action="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" method="post" enctype="multipart/form-data" data-network-error="<?php esc_attr_e( 'ارسال انجام نشد. لطفاً دوباره تلاش کنید.', 'rasadkhaneh' ); ?>">
+				<h2><?php esc_html_e( 'ارسال فیش کارت‌به‌کارت', 'rasadkhaneh' ); ?></h2>
+				<fieldset style="border:0;margin:0;padding:0;min-inline-size:0">
+					<input type="hidden" name="action" value="rasadkhaneh_upload_receipt">
+					<input type="hidden" name="order_id" value="<?php echo esc_attr( $id ); ?>">
+					<input type="hidden" name="order_key" value="<?php echo esc_attr( $order->get_order_key() ); ?>">
+					<?php wp_nonce_field( 'rasadkhaneh_upload_receipt_' . $id, '_wpnonce', false ); ?>
+					<p><label><?php esc_html_e( 'تصویر فیش (JPEG، PNG یا WebP، حداکثر ۵ مگابایت)', 'rasadkhaneh' ); ?><br>
+						<input type="file" name="receipt" accept="image/jpeg,image/png,image/webp" style="max-width:100%" required>
+					</label></p>
+					<button type="submit" class="button"><?php esc_html_e( 'ارسال فیش', 'rasadkhaneh' ); ?></button>
+				</fieldset>
+				<div role="status"></div>
+			</form>
+			<script>
+			(() => {
+				const form = document.currentScript.previousElementSibling;
+				const button = form.querySelector('button');
+				const status = form.querySelector('[role="status"]');
+				form.addEventListener('submit', async (event) => {
+					event.preventDefault();
+					button.disabled = true;
+					status.textContent = '';
+					try {
+						const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+						const result = await response.json();
+						status.textContent = result.data?.message || form.dataset.networkError;
+						if (result.success) form.querySelector('fieldset').hidden = true;
+					} catch {
+						status.textContent = form.dataset.networkError;
+					} finally {
+						button.disabled = false;
+					}
+				});
+			})();
+			</script>
+		</section>
+		<?php
+	}
+
+	public function ajax_upload_receipt() {
+		$order_id = filter_var( $_POST['order_id'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		if ( ! $order_id || empty( $settings['tg_receipt_uploader'] ) || ! check_ajax_referer( 'rasadkhaneh_upload_receipt_' . $order_id, '_wpnonce', false ) ) {
+			wp_send_json_error( array( 'message' => __( 'درخواست بارگذاری فیش معتبر نیست.', 'rasadkhaneh' ) ), 403 );
+		}
+
+		$key      = wp_unslash( $_POST['order_key'] ?? '' );
+		$telegram = Rasadkhaneh_Telegram::instance();
+		$result   = $telegram->with_receipt_lock( $order_id, function ( $order ) use ( $key ) {
+			if ( ! $this->receipt_order_key_matches( $order, $key ) ) {
+				return new WP_Error( 'receipt_order_key', __( 'دسترسی به این سفارش مجاز نیست.', 'rasadkhaneh' ), 403 );
+			}
+			if ( ! $this->can_upload_receipt( $order ) ) {
+				return new WP_Error( 'receipt_exists', __( 'برای این سفارش قبلاً فیش ثبت شده است.', 'rasadkhaneh' ), 409 );
+			}
+			$url = $this->store_receipt_image( (array) ( $_FILES['receipt'] ?? array() ) );
+			if ( is_wp_error( $url ) ) {
+				return $url;
+			}
+			$order->update_meta_data( '_rasadkhaneh_receipt_url', $url );
+			$order->delete_meta_data( '_rasadkhaneh_receipt_rejected' );
+			$order->save_meta_data();
+			return $order;
+		} );
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+		}
+
+		$sent = $telegram->send_receipt_to_group( $result, Rasadkhaneh_Telegram::get_order_receipt_url( $result ) );
+		wp_send_json_success( array(
+			'message' => is_wp_error( $sent )
+				? __( 'فیش ثبت شد، اما ارسال آن به گروه انجام نشد.', 'rasadkhaneh' )
+				: __( 'فیش واریزی ثبت شد.', 'rasadkhaneh' ),
+		) );
+	}
+
+	private function store_receipt_image( array $file ) {
+		$extensions = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' );
+		$tmp        = $file['tmp_name'] ?? '';
+		$size       = UPLOAD_ERR_OK === ( $file['error'] ?? null ) && is_string( $tmp ) && is_uploaded_file( $tmp ) ? filesize( $tmp ) : false;
+		$mime       = $size > 0 && $size <= 5 * MB_IN_BYTES ? wp_get_image_mime( $tmp ) : '';
+		if ( ! isset( $extensions[ $mime ] ) ) {
+			return new WP_Error( 'receipt_invalid_image', __( 'تصویر JPEG، PNG یا WebP تا ۵ مگابایت انتخاب کنید.', 'rasadkhaneh' ), 400 );
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		// Telegram needs a fetchable URL, so do not expose the customer's original filename.
+		$file['name'] = 'receipt-' . wp_generate_password( 32, false, false ) . '.' . $extensions[ $mime ];
+		$upload       = wp_handle_upload( $file, array( 'test_form' => false, 'mimes' => array_flip( $extensions ) ) );
+		if ( ! empty( $upload['error'] ) ) {
+			return new WP_Error( 'receipt_upload_failed', __( 'ذخیره تصویر فیش انجام نشد.', 'rasadkhaneh' ), 500 );
+		}
+		$attachment = wp_insert_attachment( array(
+			'post_mime_type' => $upload['type'],
+			'post_title'     => __( 'فیش واریز سفارش', 'rasadkhaneh' ),
+			'post_status'    => 'private',
+		), $upload['file'], 0, true );
+		if ( ! $attachment || is_wp_error( $attachment ) ) {
+			wp_delete_file( $upload['file'] );
+			return new WP_Error( 'receipt_attachment_failed', __( 'ثبت تصویر فیش انجام نشد.', 'rasadkhaneh' ), 500 );
+		}
+		return wp_get_attachment_url( $attachment ) ?: $upload['url'];
 	}
 
 	/**

@@ -35,11 +35,14 @@ class Rasadkhaneh_API {
 			'rasadkhaneh_get_products',
 			'rasadkhaneh_quick_update_product',
 			'rasadkhaneh_bulk_products',
+			'rasadkhaneh_bulk_variations',
 			'rasadkhaneh_get_product_detail',
 			'rasadkhaneh_duplicate_product',
 			'rasadkhaneh_export_products_csv',
 			'rasadkhaneh_get_settings',
 			'rasadkhaneh_save_settings',
+			'rasadkhaneh_receipt_action',
+			'rasadkhaneh_test_sms',
 			'rasadkhaneh_create_tracking_page',
 			'rasadkhaneh_modify_order_items',
 			'rasadkhaneh_get_customer_detail',
@@ -673,6 +676,11 @@ class Rasadkhaneh_API {
 		$row['billing']            = $billing_obj;
 		$row['shipping']           = $shipping_obj;
 		$row['transactionId']      = $order->get_transaction_id();
+		$row['receiptUrl']         = Rasadkhaneh_Telegram::get_order_receipt_url( $order );
+		$row['receiptRevision']    = '' !== $row['receiptUrl'] ? hash( 'sha256', $row['receiptUrl'] ) : '';
+		$receipt                  = Rasadkhaneh_Telegram::receipt_record( $order, $row['receiptRevision'] );
+		$review_labels            = array( 'approve' => 'approved', 'reject' => 'rejected' );
+		$row['receiptStatus']      = $review_labels[ $receipt['decision'] ?? '' ] ?? ( Rasadkhaneh_Telegram::order_accepts_receipts( $order ) ? 'pending' : 'unavailable' );
 		$row['datePaid']           = $date_paid;
 		$row['dateCompleted']      = $date_completed;
 		$row['customerIp']         = $customer_ip;
@@ -1683,6 +1691,19 @@ class Rasadkhaneh_API {
 		wp_send_json_success( array( 'orders' => $out ) );
 	}
 
+	public function rasadkhaneh_receipt_action() {
+		$this->verify();
+		$id       = filter_var( $_POST['order_id'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+		$decision = sanitize_key( wp_unslash( $_POST['decision'] ?? '' ) );
+		$revision = sanitize_text_field( wp_unslash( $_POST['receipt_revision'] ?? '' ) );
+		$actor    = sanitize_text_field( wp_get_current_user()->display_name ) ?: __( 'مدیر فروشگاه', 'rasadkhaneh' );
+		$result   = Rasadkhaneh_Telegram::instance()->review_receipt( $id, $decision, $revision, $actor );
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+		}
+		wp_send_json_success( array( 'order' => $this->order_to_detail( $result['order'] ), 'toast' => $result['toast'] ) );
+	}
+
 	public function rasadkhaneh_update_status() {
 		$this->verify();
 		$id     = absint( $_POST['order_id'] ?? 0 );
@@ -1809,6 +1830,74 @@ class Rasadkhaneh_API {
 		);
 	}
 
+	/**
+	 * Guess carrier name from tracking code format.
+	 */
+	public static function detect_carrier( $code ) {
+		$code    = trim( (string) $code );
+		$carrier = 'پست';
+		if ( preg_match( '/^(tpx|tipax)/i', $code ) ) {
+			$carrier = 'تیپاکس';
+		} elseif ( preg_match( '/^(chp|chapar)/i', $code ) ) {
+			$carrier = 'چاپار';
+		} elseif ( preg_match( '/^\d{24}$/', $code ) ) {
+			$carrier = 'پست پیشتاز';
+		}
+		return (string) apply_filters( 'rasadkhaneh_detect_carrier', $carrier, $code );
+	}
+
+	/**
+	 * Save tracking code, add customer note, optionally complete order and notify customer via SMS.
+	 */
+	public static function save_order_tracking_and_notify( $order, $code, $carrier = '', $notify_customer = true, $mark_completed = true, $note_prefix = '' ) {
+		if ( ! ( $order instanceof WC_Order ) ) {
+			return false;
+		}
+		$code    = trim( (string) $code );
+		$carrier = trim( (string) $carrier );
+		if ( '' === $carrier && '' !== $code ) {
+			$carrier = self::detect_carrier( $code );
+		}
+
+		$order->update_meta_data( '_rasadkhaneh_tracking_code', $code );
+		$order->update_meta_data( '_rasadkhaneh_tracking_carrier', $carrier );
+		$order->update_meta_data( '_tracking_code', $code );
+		$order->save();
+
+		if ( '' !== $code ) {
+			$msg = sprintf(
+				/* translators: 1: carrier name, 2: tracking code */
+				__( 'مرسوله سفارش شما از طریق «%1$s» ارسال شد. کد رهگیری مرسوله: %2$s', 'rasadkhaneh' ),
+				$carrier ? $carrier : __( 'پست', 'rasadkhaneh' ),
+				$code
+			);
+			if ( '' !== (string) $note_prefix ) {
+				$order->add_order_note( sprintf( __( 'کد رهگیری توسط %s ثبت شد.', 'rasadkhaneh' ), $note_prefix ), 0, true );
+			}
+			$order->add_order_note( $msg, $notify_customer ? 1 : 0, true );
+		}
+
+		if ( $mark_completed && 'completed' !== $order->get_status() ) {
+			$order->update_status( 'completed', __( 'تکمیل خودکار سفارش پس از ثبت کد رهگیری در رصدخانه', 'rasadkhaneh' ), true );
+		}
+
+		if ( '' !== $code ) {
+			do_action( 'rasadkhaneh_tracking_saved', $order->get_id(), $code, $carrier, $order );
+			if ( $notify_customer && class_exists( 'Rasadkhaneh_Telegram' ) ) {
+				Rasadkhaneh_Telegram::instance()->send_customer_sms(
+					$order,
+					'tracking',
+					array(
+						'code'         => $code,
+						'carrier'      => $carrier,
+						'tracking_url' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_tracking_url( $order ) : '',
+					)
+				);
+			}
+		}
+		return true;
+	}
+
 	public function rasadkhaneh_save_tracking() {
 		$this->verify();
 		$id              = absint( $_POST['order_id'] ?? 0 );
@@ -1825,24 +1914,7 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => __( 'سفارش یافت نشد.', 'rasadkhaneh' ) ), 404 );
 		}
 
-		$order->update_meta_data( '_rasadkhaneh_tracking_code', $code );
-		$order->update_meta_data( '_rasadkhaneh_tracking_carrier', $carrier );
-		$order->update_meta_data( '_tracking_code', $code );
-		$order->save();
-
-		if ( '' !== $code ) {
-			$msg = sprintf(
-				/* translators: 1: carrier name, 2: tracking code */
-				__( 'مرسوله سفارش شما از طریق «%1$s» ارسال شد. کد رهگیری مرسوله: %2$s', 'rasadkhaneh' ),
-				$carrier ? $carrier : __( 'پست', 'rasadkhaneh' ),
-				$code
-			);
-			$order->add_order_note( $msg, $notify_customer ? 1 : 0, true );
-		}
-
-		if ( $mark_completed && 'completed' !== $order->get_status() ) {
-			$order->update_status( 'completed', __( 'تکمیل خودکار سفارش پس از ثبت کد رهگیری در رصدخانه', 'rasadkhaneh' ), true );
-		}
+		self::save_order_tracking_and_notify( $order, $code, $carrier, $notify_customer, $mark_completed );
 
 		wp_send_json_success(
 			array(
@@ -3197,7 +3269,9 @@ class Rasadkhaneh_API {
 					$min_price = (float) $product->get_variation_price( 'min', false );
 					$max_price = (float) $product->get_variation_price( 'max', false );
 				}
-				$child_ids = method_exists( $product, 'get_children' ) ? array_slice( (array) $product->get_children(), 0, 60 ) : array();
+				$all_child_ids = method_exists( $product, 'get_children' ) ? (array) $product->get_children() : array();
+					$variations_count = count( $all_child_ids );
+					$child_ids = array_slice( $all_child_ids, 0, 60 );
 				$var_stock_sum = 0;
 				$any_var_managed = false;
 				$computed_min = $computed_max = null;
@@ -3210,6 +3284,8 @@ class Rasadkhaneh_API {
 						continue;
 					}
 					$v_price = (float) $v_prod->get_price();
+						$reg_raw = $v_prod->get_regular_price();
+						$v_reg = '' !== (string) $reg_raw ? (float) $reg_raw : $v_price;
 					if ( $v_price > 0 ) {
 						$computed_min = null === $computed_min ? $v_price : min( $computed_min, $v_price );
 						$computed_max = null === $computed_max ? $v_price : max( $computed_max, $v_price );
@@ -3235,7 +3311,7 @@ class Rasadkhaneh_API {
 							}
 						}
 						$variation['sku'] = $v_prod->get_sku();
-						$variation['regularPrice'] = (float) $v_prod->get_regular_price();
+						$variation['regularPrice'] = $v_reg;
 						$variation['salePrice'] = '' !== (string) $v_prod->get_sale_price() ? (float) $v_prod->get_sale_price() : null;
 						$variation['img'] = $v_img;
 					}
@@ -3268,7 +3344,7 @@ class Rasadkhaneh_API {
 				'isLowStock' => 'outofstock' !== $stock_status && null !== $stock && $stock > 0 && $stock <= $low_threshold,
 				'categories' => $categories, 'discountPct' => $regular_price > $price ? (int) round( ( $regular_price - $price ) / $regular_price * 100 ) : 0,
 				'status' => $product->get_status(), 'total_sales' => (int) $product->get_total_sales(), 'img' => $img,
-				'variationsCount' => $is_variable ? count( $child_ids ) : 0, 'inStockVariations' => $in_stock_vars, 'variations' => $variations,
+				'variationsCount' => $is_variable ? $variations_count : 0, 'inStockVariations' => $in_stock_vars, 'variations' => $variations,
 				'editUrl' => get_edit_post_link( $product->get_id(), 'raw' ), 'viewUrl' => get_permalink( $product->get_id() ),
 			);
 		}
@@ -3373,7 +3449,22 @@ class Rasadkhaneh_API {
 		$raw = wp_unslash( $_POST );
 		$ids = isset( $raw['ids'] ) && is_array( $raw['ids'] ) ? array_values( array_unique( array_filter( array_map( static function ( $id ) { return is_scalar( $id ) ? absint( $id ) : 0; }, $raw['ids'] ) ) ) ) : array();
 		$op = isset( $raw['bulk_op'] ) && is_scalar( $raw['bulk_op'] ) ? sanitize_key( $raw['bulk_op'] ) : '';
-		$allowed = array( 'price_pct', 'price_fixed', 'sale_pct_off', 'clear_sale', 'stock_set', 'status_publish', 'status_draft', 'stock_instock', 'stock_outofstock' );
+		$allowed = array(
+			'price_set',
+			'price_add',
+			'price_sub',
+			'price_pct_up',
+			'price_pct_down',
+			'price_pct',
+			'price_fixed',
+			'sale_pct_off',
+			'clear_sale',
+			'stock_set',
+			'status_publish',
+			'status_draft',
+			'stock_instock',
+			'stock_outofstock',
+		);
 		if ( ! in_array( $op, $allowed, true ) ) {
 			wp_send_json_error( array( 'message' => __( 'عملیات گروهی معتبر نیست.', 'rasadkhaneh' ) ), 400 );
 		}
@@ -3388,24 +3479,27 @@ class Rasadkhaneh_API {
 			}
 			$value = (float) $value_raw;
 		}
-		if ( in_array( $op, array( 'price_fixed', 'sale_pct_off', 'stock_set' ), true ) && ( null === $value || $value < 0 ) ) {
+		$non_neg_ops = array( 'price_set', 'price_add', 'price_sub', 'price_pct_up', 'price_pct_down', 'price_fixed', 'sale_pct_off', 'stock_set' );
+		if ( in_array( $op, $non_neg_ops, true ) && ( null === $value || $value < 0 ) ) {
 			wp_send_json_error( array( 'message' => __( 'مقدار عملیات معتبر نیست.', 'rasadkhaneh' ) ), 400 );
 		}
 		if ( 'price_pct' === $op && ( null === $value || $value < -100 ) ) {
 			wp_send_json_error( array( 'message' => __( 'درصد قیمت معتبر نیست.', 'rasadkhaneh' ) ), 400 );
 		}
-		if ( 'sale_pct_off' === $op && $value > 100 ) {
-			wp_send_json_error( array( 'message' => __( 'درصد تخفیف معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		if ( in_array( $op, array( 'sale_pct_off', 'price_pct_down' ), true ) && $value > 100 ) {
+			wp_send_json_error( array( 'message' => __( 'درصد کاهش نمی‌تواند بیشتر از ۱۰۰ باشد.', 'rasadkhaneh' ) ), 400 );
 		}
 		$updated = 0;
-		$price_ops = array( 'price_pct', 'price_fixed', 'sale_pct_off', 'clear_sale', 'stock_set', 'stock_instock', 'stock_outofstock' );
+		$price_ops = array( 'price_set', 'price_add', 'price_sub', 'price_pct_up', 'price_pct_down', 'price_pct', 'price_fixed', 'sale_pct_off', 'clear_sale', 'stock_set', 'stock_instock', 'stock_outofstock' );
+		$decimals  = wc_get_price_decimals();
 		foreach ( $ids as $id ) {
 			$product = wc_get_product( $id );
 			if ( ! $product ) {
 				continue;
 			}
-			$targets = array( $product );
-			if ( in_array( $op, $price_ops, true ) && $product->is_type( 'variable' ) ) {
+			$is_variable = $product->is_type( 'variable' );
+			$targets     = array( $product );
+			if ( in_array( $op, $price_ops, true ) && $is_variable ) {
 				$child_ids = (array) $product->get_children();
 				if ( $child_ids && function_exists( '_prime_post_caches' ) ) {
 					_prime_post_caches( $child_ids );
@@ -3420,21 +3514,38 @@ class Rasadkhaneh_API {
 			$product_updated = false;
 			foreach ( $targets as $target ) {
 				try {
-					$regular = (float) $target->get_regular_price();
-					$sale = (float) $target->get_sale_price();
-					if ( 'price_pct' === $op ) {
-						$factor = 1 + $value / 100;
-						$target->set_regular_price( wc_format_decimal( round( $regular * $factor, wc_get_price_decimals() ) ) );
-						if ( '' !== (string) $target->get_sale_price() ) {
-							$target->set_sale_price( wc_format_decimal( round( $sale * $factor, wc_get_price_decimals() ) ) );
-						}
-					} elseif ( 'price_fixed' === $op ) {
+					$reg_raw  = $target->get_regular_price();
+					$regular  = '' !== (string) $reg_raw ? (float) $reg_raw : (float) $target->get_price();
+					$sale_raw = (string) $target->get_sale_price();
+					$sale     = '' !== $sale_raw ? (float) $sale_raw : 0.0;
+					if ( 'price_set' === $op || 'price_fixed' === $op ) {
 						$target->set_regular_price( wc_format_decimal( $value ) );
-						if ( '' !== (string) $target->get_sale_price() && $sale > $value ) {
+						if ( '' !== $sale_raw && $sale >= $value ) {
 							$target->set_sale_price( '' );
 						}
+					} elseif ( 'price_add' === $op ) {
+						$target->set_regular_price( wc_format_decimal( round( $regular + $value, $decimals ) ) );
+						if ( '' !== $sale_raw ) {
+							$target->set_sale_price( wc_format_decimal( round( $sale + $value, $decimals ) ) );
+						}
+					} elseif ( 'price_sub' === $op ) {
+						$new_reg = max( 0, round( $regular - $value, $decimals ) );
+						$target->set_regular_price( wc_format_decimal( $new_reg ) );
+						if ( '' !== $sale_raw ) {
+							$new_sale = max( 0, round( $sale - $value, $decimals ) );
+							$target->set_sale_price( $new_sale >= $new_reg ? '' : wc_format_decimal( $new_sale ) );
+						}
+					} elseif ( 'price_pct_up' === $op || 'price_pct_down' === $op || 'price_pct' === $op ) {
+						$pct    = 'price_pct_down' === $op ? -$value : $value;
+						$factor = max( 0, 1 + $pct / 100 );
+						$new_reg = round( $regular * $factor, $decimals );
+						$target->set_regular_price( wc_format_decimal( $new_reg ) );
+						if ( '' !== $sale_raw ) {
+							$new_sale = round( $sale * $factor, $decimals );
+							$target->set_sale_price( $new_sale >= $new_reg ? '' : wc_format_decimal( $new_sale ) );
+						}
 					} elseif ( 'sale_pct_off' === $op ) {
-						$target->set_sale_price( wc_format_decimal( round( $regular * ( 1 - $value / 100 ), wc_get_price_decimals() ) ) );
+						$target->set_sale_price( wc_format_decimal( round( $regular * ( 1 - $value / 100 ), $decimals ) ) );
 					} elseif ( 'clear_sale' === $op ) {
 						$target->set_sale_price( '' );
 					} elseif ( 'stock_set' === $op ) {
@@ -3457,6 +3568,9 @@ class Rasadkhaneh_API {
 				}
 			}
 			if ( $product_updated ) {
+				if ( $is_variable ) {
+					WC_Product_Variable::sync( $id );
+				}
 				wc_delete_product_transients( $id );
 				$updated++;
 			}
@@ -3467,13 +3581,130 @@ class Rasadkhaneh_API {
 		wp_send_json_success( array( 'updated' => $updated ) );
 	}
 
+	public function rasadkhaneh_bulk_variations() {
+		$this->verify();
+		$raw = wp_unslash( $_POST );
+		$product_id = isset( $raw['product_id'] ) && is_scalar( $raw['product_id'] ) ? absint( $raw['product_id'] ) : 0;
+		$product = $product_id ? wc_get_product( $product_id ) : false;
+		if ( ! $product || ! $product->is_type( 'variable' ) ) {
+			wp_send_json_error( array( 'message' => __( 'محصول متغیر معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		$ids = isset( $raw['variation_ids'] ) && is_array( $raw['variation_ids'] ) ? array_values( array_unique( array_filter( array_map( static function ( $id ) { return is_scalar( $id ) ? absint( $id ) : 0; }, $raw['variation_ids'] ) ) ) ) : array();
+		$op = isset( $raw['op'] ) && is_scalar( $raw['op'] ) ? sanitize_key( $raw['op'] ) : '';
+		$allowed = array( 'price_set', 'price_add', 'price_sub', 'price_pct_up', 'price_pct_down', 'price_pct', 'stock_set', 'stock_delta' );
+		if ( ! $ids || ! in_array( $op, $allowed, true ) || ! isset( $raw['value'] ) || ! is_scalar( $raw['value'] ) ) {
+			wp_send_json_error( array( 'message' => __( 'ورودی عملیات گروهی معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		$value_raw = trim( $this->normalize_digits( sanitize_text_field( (string) $raw['value'] ) ) );
+		if ( ! is_numeric( $value_raw ) ) {
+			wp_send_json_error( array( 'message' => __( 'مقدار عملیات معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		$value = (float) $value_raw;
+		if ( ( in_array( $op, array( 'price_set', 'price_add', 'price_sub', 'price_pct_up', 'price_pct_down', 'stock_set' ), true ) && $value < 0 )
+			|| ( 'price_pct' === $op && $value < -100 )
+			|| ( 'price_pct_down' === $op && $value > 100 ) ) {
+			wp_send_json_error( array( 'message' => __( 'مقدار عملیات معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		$children = array_fill_keys( array_map( 'intval', (array) $product->get_children() ), true );
+		$ids = array_values( array_filter( $ids, static function ( $id ) use ( $children ) { return isset( $children[ $id ] ); } ) );
+		if ( ! $ids ) {
+			wp_send_json_error( array( 'message' => __( 'متغیر معتبری برای به‌روزرسانی انتخاب نشده است.', 'rasadkhaneh' ) ), 400 );
+		}
+		if ( function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $ids );
+		}
+		$decimals = wc_get_price_decimals();
+		$updated  = 0;
+		foreach ( $ids as $id ) {
+			$variation = wc_get_product( $id );
+			if ( ! $variation || ! $variation->is_type( 'variation' ) || (int) $variation->get_parent_id() !== $product_id ) {
+				continue;
+			}
+			try {
+				$regular_raw = $variation->get_regular_price();
+				$regular     = '' !== (string) $regular_raw ? (float) $regular_raw : (float) $variation->get_price();
+				if ( 'price_set' === $op ) {
+					$variation->set_regular_price( wc_format_decimal( $value ) );
+				} elseif ( 'price_add' === $op ) {
+					$variation->set_regular_price( wc_format_decimal( round( $regular + $value, $decimals ) ) );
+				} elseif ( 'price_sub' === $op ) {
+					$variation->set_regular_price( wc_format_decimal( max( 0, round( $regular - $value, $decimals ) ) ) );
+				} elseif ( 'price_pct_up' === $op || 'price_pct_down' === $op || 'price_pct' === $op ) {
+					$pct = 'price_pct_down' === $op ? -$value : $value;
+					$variation->set_regular_price( wc_format_decimal( max( 0, round( $regular * ( 1 + $pct / 100 ), $decimals ) ) ) );
+				} else {
+					$quantity = 'stock_set' === $op ? $value : max( 0, (float) $variation->get_stock_quantity() + $value );
+					$variation->set_manage_stock( true );
+					$variation->set_stock_quantity( wc_stock_amount( $quantity ) );
+				}
+				$variation->save();
+				wc_delete_product_transients( $id );
+				$updated++;
+			} catch ( Throwable $error ) {
+				continue;
+			}
+		}
+		if ( $updated ) {
+			WC_Product_Variable::sync( $product_id );
+			wc_delete_product_transients( $product_id );
+			$this->invalidate_products_cache();
+		}
+		$product = wc_get_product( $product_id );
+		wp_send_json_success( array( 'updated' => $updated, 'variations' => $this->get_product_variations( $product ) ) );
+	}
+
+	private function get_product_variations( $product ) {
+		$variations = array();
+		if ( ! $product || ! $product->is_type( 'variable' ) ) {
+			return $variations;
+		}
+		$child_ids = (array) $product->get_children();
+		if ( $child_ids && function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $child_ids );
+		}
+		$parent_img = '';
+		$parent_image_id = $product->get_image_id();
+		if ( $parent_image_id ) {
+			$parent_src = wp_get_attachment_image_src( $parent_image_id, 'thumbnail' );
+			$parent_img = $parent_src ? $parent_src[0] : '';
+		}
+		foreach ( $child_ids as $child_id ) {
+			$variation = wc_get_product( $child_id );
+			if ( ! $variation || ! $variation->is_type( 'variation' ) ) {
+				continue;
+			}
+			$price = (float) $variation->get_price();
+			$regular_raw = $variation->get_regular_price();
+			$image = $parent_img;
+			$image_id = $variation->get_image_id();
+			if ( $image_id ) {
+				$image_src = wp_get_attachment_image_src( $image_id, 'thumbnail' );
+				$image = $image_src ? $image_src[0] : $parent_img;
+			}
+			$variations[] = array(
+				'id' => $variation->get_id(),
+				'label' => $this->format_variation_label( $variation, $product ),
+				'price' => $price,
+				'regularPrice' => '' !== (string) $regular_raw ? (float) $regular_raw : $price,
+				'salePrice' => '' !== (string) $variation->get_sale_price() ? (float) $variation->get_sale_price() : null,
+				'stock' => $variation->managing_stock() ? (int) $variation->get_stock_quantity() : null,
+				'stockStatus' => $variation->get_stock_status(),
+				'sku' => $variation->get_sku(),
+				'img' => $image,
+			);
+		}
+		return $variations;
+	}
+
 	public function rasadkhaneh_get_product_detail() {
 		$this->verify();
 		global $wpdb;
 		$product_id = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
-		if ( ! $product_id || ! wc_get_product( $product_id ) ) {
+		$product = $product_id ? wc_get_product( $product_id ) : false;
+		if ( ! $product ) {
 			wp_send_json_error( array( 'message' => __( 'محصول معتبر نیست.', 'rasadkhaneh' ) ), 404 );
 		}
+		$variations = $this->get_product_variations( $product );
 		$start_ts = time() - 30 * DAY_IN_SECONDS;
 		$since = gmdate( 'Y-m-d H:i:s', $start_ts );
 		if ( $this->is_hpos_enabled() ) {
@@ -3535,6 +3766,7 @@ class Rasadkhaneh_API {
 		wp_send_json_success( array(
 			'revenue30d' => round( (float) ( $totals['revenue'] ?? 0 ), 2 ),
 			'units30d' => (int) ( $totals['units'] ?? 0 ), 'series' => $series, 'recentOrders' => $recent,
+				'variations' => $variations, 'variationsCount' => count( $variations ),
 		) );
 	}
 
@@ -3641,7 +3873,7 @@ class Rasadkhaneh_API {
 		$opts = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		wp_send_json_success(
 			array(
-				'settings'        => $opts,
+				'settings'        => Rasadkhaneh_Admin::settings_for_browser( $opts ),
 				'trackingPageUrl' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_tracking_page_url() : '',
 			)
 		);
@@ -3729,6 +3961,7 @@ class Rasadkhaneh_API {
 		$tg_order_show_items    = isset( $_POST['tg_order_show_items'] ) ? ( ! empty( $_POST['tg_order_show_items'] ) && '0' !== (string) $_POST['tg_order_show_items'] ? 1 : 0 ) : (int) $current['tg_order_show_items'];
 		$tg_order_show_address  = isset( $_POST['tg_order_show_address'] ) ? ( ! empty( $_POST['tg_order_show_address'] ) && '0' !== (string) $_POST['tg_order_show_address'] ? 1 : 0 ) : (int) $current['tg_order_show_address'];
 		$tg_inline_buttons      = isset( $_POST['tg_inline_buttons'] ) ? ( ! empty( $_POST['tg_inline_buttons'] ) && '0' !== (string) $_POST['tg_inline_buttons'] ? 1 : 0 ) : (int) $current['tg_inline_buttons'];
+		$tg_receipt_status      = isset( $_POST['tg_receipt_approve_status'] ) ? wp_unslash( $_POST['tg_receipt_approve_status'] ) : ( $current['tg_receipt_approve_status'] ?? '' );
 		$tg_stock_alerts        = isset( $_POST['tg_stock_alerts'] ) ? ( ! empty( $_POST['tg_stock_alerts'] ) && '0' !== (string) $_POST['tg_stock_alerts'] ? 1 : 0 ) : (int) $current['tg_stock_alerts'];
 		$tg_alert_low_stock     = isset( $_POST['tg_alert_low_stock'] ) ? ( ! empty( $_POST['tg_alert_low_stock'] ) && '0' !== (string) $_POST['tg_alert_low_stock'] ? 1 : 0 ) : (int) $current['tg_alert_low_stock'];
 		$tg_alert_out_of_stock  = isset( $_POST['tg_alert_out_of_stock'] ) ? ( ! empty( $_POST['tg_alert_out_of_stock'] ) && '0' !== (string) $_POST['tg_alert_out_of_stock'] ? 1 : 0 ) : (int) $current['tg_alert_out_of_stock'];
@@ -3811,6 +4044,7 @@ class Rasadkhaneh_API {
 			'tg_order_show_items'    => $tg_order_show_items,
 			'tg_order_show_address'  => $tg_order_show_address,
 			'tg_inline_buttons'      => $tg_inline_buttons,
+			'tg_receipt_approve_status' => Rasadkhaneh_Telegram::receipt_approve_status( $tg_receipt_status ),
 			'tg_stock_alerts'        => $tg_stock_alerts,
 			'tg_alert_low_stock'     => $tg_alert_low_stock,
 			'tg_alert_out_of_stock'  => $tg_alert_out_of_stock,
@@ -3820,13 +4054,57 @@ class Rasadkhaneh_API {
 			'tg_rep_monthly'         => $tg_rep_monthly,
 			'tg_rep_hour'            => $tg_rep_hour,
 		);
-		update_option( 'rasadkhaneh_settings', $opts );
+		foreach ( array( 'tg_reply_tracking_enabled', 'tg_reply_complete_order', 'tg_receipt_enabled', 'tg_receipt_uploader' ) as $key ) {
+			$opts[ $key ] = isset( $_POST[ $key ] ) ? (int) ( '1' === $_POST[ $key ] ) : (int) $current[ $key ];
+		}
+		$sms_input = wp_unslash( array_filter( array_intersect_key( $_POST, Rasadkhaneh_Admin::sanitize_sms_settings( $current ) ), 'is_string' ) );
+		foreach ( Rasadkhaneh_Admin::SMS_SECRETS as $key ) {
+			if ( '' === trim( $sms_input[ $key ] ?? '' ) ) {
+				unset( $sms_input[ $key ] );
+			}
+		}
+		$sms = Rasadkhaneh_Admin::sanitize_sms_settings( $sms_input + $current );
+		if ( isset( $sms_input['sms_webhook_url'] ) && '' === $sms['sms_webhook_url'] ) {
+			wp_send_json_error( array( 'message' => __( 'نشانی وب‌هوک پیامک باید یک نشانی HTTPS معتبر باشد.', 'rasadkhaneh' ) ), 400 );
+		}
+		if ( $sms['sms_driver'] !== $current['sms_driver'] && 'none' !== $sms['sms_driver'] ) {
+			foreach ( Rasadkhaneh_Admin::SMS_SECRETS as $key ) {
+				if ( ! isset( $sms_input[ $key ] ) ) {
+					$sms[ $key ] = '';
+				}
+			}
+		}
+		// Do not forward an existing credential to a newly configured webhook.
+		if ( 'webhook' === $sms['sms_driver'] && $sms['sms_webhook_url'] !== $current['sms_webhook_url'] && ! isset( $sms_input['sms_api_key'] ) ) {
+			$sms['sms_api_key'] = '';
+		}
+		$opts += $sms;
+		update_option( 'rasadkhaneh_settings', $opts + $current );
 		wp_send_json_success(
 			array(
-				'settings'        => $opts,
+				'settings'        => Rasadkhaneh_Admin::settings_for_browser( $opts ),
 				'trackingPageUrl' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_tracking_page_url() : '',
 			)
 		);
+	}
+
+	public function rasadkhaneh_test_sms() {
+		$this->verify();
+		$phone = $this->normalize_digits( sanitize_text_field( wp_unslash( $_POST['phone'] ?? '' ) ) );
+		$phone = preg_replace( '/[\s().-]+/', '', $phone );
+		if ( ! preg_match( '/^\+?[0-9]{8,15}$/D', $phone ) ) {
+			wp_send_json_error( array( 'message' => __( 'شماره گیرنده پیامک آزمایشی معتبر نیست.', 'rasadkhaneh' ) ), 400 );
+		}
+		$limit = 'rasadkhaneh_test_sms_' . get_current_user_id();
+		if ( get_transient( $limit ) ) {
+			wp_send_json_error( array( 'message' => __( 'برای ارسال دوباره پیامک آزمایشی کمی صبر کنید.', 'rasadkhaneh' ) ), 429 );
+		}
+		set_transient( $limit, 1, 30 );
+		$result = Rasadkhaneh_Telegram::instance()->send_test_sms( ltrim( $phone, '+' ) );
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( array( 'message' => $result->get_error_message() ), $result->get_error_data() );
+		}
+		wp_send_json_success( array( 'message' => __( 'سرویس پیامک درخواست آزمایشی را پذیرفت.', 'rasadkhaneh' ) ) );
 	}
 
 	public function rasadkhaneh_create_tracking_page() {
@@ -3841,7 +4119,7 @@ class Rasadkhaneh_API {
 					'pageId'   => $existing_id,
 					'title'    => get_the_title( $existing_id ),
 					'url'      => get_permalink( $existing_id ),
-					'settings' => $opts,
+					'settings' => Rasadkhaneh_Admin::settings_for_browser( $opts ),
 					'reused'   => true,
 				)
 			);
@@ -3860,7 +4138,7 @@ class Rasadkhaneh_API {
 								'pageId'   => (int) $p->ID,
 								'title'    => $p->post_title ?: __( 'پیگیری سفارش', 'rasadkhaneh' ),
 								'url'      => get_permalink( $p->ID ),
-								'settings' => $opts,
+								'settings' => Rasadkhaneh_Admin::settings_for_browser( $opts ),
 								'reused'   => true,
 							)
 						);
@@ -3900,7 +4178,7 @@ class Rasadkhaneh_API {
 				'pageId'   => (int) $page_id,
 				'title'    => $page_title,
 				'url'      => get_permalink( $page_id ),
-				'settings' => $opts,
+				'settings' => Rasadkhaneh_Admin::settings_for_browser( $opts ),
 				'reused'   => false,
 			)
 		);

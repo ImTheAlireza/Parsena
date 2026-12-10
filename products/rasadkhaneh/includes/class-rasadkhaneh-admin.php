@@ -5,6 +5,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Rasadkhaneh_Admin {
 
+	public const SMS_SECRETS = array( 'sms_api_key', 'sms_password', 'sms_webhook_url' );
+
 	private static $instance = null;
 	private $page_hook       = '';
 
@@ -179,8 +181,30 @@ class Rasadkhaneh_Admin {
 		$opts['tg_rep_monthly']         = ! empty( $opts['tg_rep_monthly'] ) ? 1 : 0;
 		$rep_hr                         = isset( $opts['tg_rep_hour'] ) ? (int) $opts['tg_rep_hour'] : 22;
 		$opts['tg_rep_hour']            = ( $rep_hr >= 0 && $rep_hr <= 23 ) ? $rep_hr : 22;
+		$opts['tg_reply_tracking_enabled'] = isset( $opts['tg_reply_tracking_enabled'] ) ? ( ! empty( $opts['tg_reply_tracking_enabled'] ) ? 1 : 0 ) : 1;
+		$opts['tg_reply_complete_order']   = isset( $opts['tg_reply_complete_order'] ) ? ( ! empty( $opts['tg_reply_complete_order'] ) ? 1 : 0 ) : 1;
+		$opts['tg_receipt_enabled']        = ! empty( $opts['tg_receipt_enabled'] ?? 1 ) ? 1 : 0;
+		$opts['tg_receipt_uploader']       = ! empty( $opts['tg_receipt_uploader'] ) ? 1 : 0;
+		$opts['tg_receipt_approve_status'] = Rasadkhaneh_Telegram::receipt_approve_status( $opts['tg_receipt_approve_status'] ?? '' );
 
-		return $opts;
+		return array_replace( $opts, self::sanitize_sms_settings( $opts ) );
+	}
+
+	public static function sanitize_sms_settings( array $settings ) {
+		$driver = sanitize_key( $settings['sms_driver'] ?? '' );
+		$sms    = array( 'sms_driver' => in_array( $driver, array( 'none', 'pwoosms', 'ippanel', 'kavenegar', 'melipayamak', 'webhook' ), true ) ? $driver : 'none' );
+		foreach ( array( 'sms_api_key', 'sms_username', 'sms_password', 'sms_sender', 'sms_pattern_tracking', 'sms_pattern_receipt_ok', 'sms_pattern_receipt_reject' ) as $key ) {
+			$sms[ $key ] = sanitize_text_field( $settings[ $key ] ?? '' );
+		}
+		$raw_url = $settings['sms_webhook_url'] ?? '';
+		$url     = is_string( $raw_url ) ? esc_url_raw( trim( $raw_url ), array( 'https' ) ) : '';
+		$parts   = wp_parse_url( $url );
+		$sms['sms_webhook_url'] = 'https' === ( $parts['scheme'] ?? '' ) && ! empty( $parts['host'] ) && ! isset( $parts['user'] ) ? $url : '';
+		return $sms;
+	}
+
+	public static function settings_for_browser( array $settings ) {
+		return array_diff_key( $settings, array_flip( self::SMS_SECRETS ) );
 	}
 
 	public function get_store_info( $settings = null ) {
@@ -312,7 +336,7 @@ class Rasadkhaneh_Admin {
 				'store'           => $this->get_store_info( $settings ),
 				'currency'        => $currency,
 				'themeAccent'     => $this->detect_site_theme_accent(),
-				'initialSettings' => $settings,
+				'initialSettings' => self::settings_for_browser( $settings ),
 				'user'            => array(
 					'name'    => $current_user ? $current_user->display_name : '',
 					'initial' => ( $current_user && $current_user->display_name )
