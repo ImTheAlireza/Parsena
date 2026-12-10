@@ -1277,7 +1277,9 @@ class Rasadkhaneh_Telegram {
 		$now_dt      = ( new DateTimeImmutable( '@' . time() ) )->setTimezone( $this->get_timezone() );
 		$cur_hour    = (int) $now_dt->format( 'G' );
 		$target_hour = (int) ( $settings['tg_rep_hour'] ?? 22 );
-		if ( $cur_hour !== $target_hour ) {
+		// Catch-up: WP-Cron is hourly and runs on visits, so a tick may come after the target hour
+		// (or never at that exact hour). Any tick at or after the target hour sends that day's report once.
+		if ( $cur_hour < $target_hour ) {
 			return;
 		}
 
@@ -1303,14 +1305,17 @@ class Rasadkhaneh_Telegram {
 			}
 		}
 
-		// 3. Monthly report (1st day of new Jalali month, reporting last 30 days, OR 30th/29th end of month — let's trigger on 1st of Jalali month or last day!)
-		$tom_dt = $now_dt->modify( '+1 day' );
-		list( $tjy, $tjm, $tjd ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $tom_dt->format( 'Y' ), (int) $tom_dt->format( 'n' ), (int) $tom_dt->format( 'j' ) );
-		$is_last_day_of_jalali_month = ( 1 === (int) $tjd );
-
-		if ( ! empty( $settings['tg_rep_monthly'] ) && $is_last_day_of_jalali_month && ( $sent_meta['monthly'] ?? '' ) !== $ymd_key ) {
-			if ( $this->dispatch_period_report( 'monthly', $settings, false ) ) {
-				$sent_meta['monthly'] = $ymd_key;
+		// 3. Monthly report: for the Jalali month that just ended, sent on days 1–3 of the next month.
+		// The key is the ended month (not the day), so a missed day is caught up on the next days.
+		$today_jd = (int) $jd;
+		if ( ! empty( $settings['tg_rep_monthly'] ) && $today_jd <= 3 ) {
+			$ended_dt = $now_dt->modify( '-' . $today_jd . ' days' );
+			list( $ejy, $ejm ) = Rasadkhaneh_API::gregorian_to_jalali( (int) $ended_dt->format( 'Y' ), (int) $ended_dt->format( 'n' ), (int) $ended_dt->format( 'j' ) );
+			$month_key = $ejy . '-' . $ejm;
+			if ( ( $sent_meta['monthly'] ?? '' ) !== $month_key ) {
+				if ( $this->dispatch_period_report( 'monthly', $settings, false ) ) {
+					$sent_meta['monthly'] = $month_key;
+				}
 			}
 		}
 
