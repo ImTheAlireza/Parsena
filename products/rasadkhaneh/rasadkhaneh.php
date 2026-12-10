@@ -69,10 +69,3 @@ add_action(
 	}
 );
 
-/**
- * Activation: add capability flag for redirect flush if needed.
- */
-function rasadkhaneh_activate() {
-	set_transient( 'rasadkhaneh_activated', true, 30 );
-}
-register_activation_hook( __FILE__, 'rasadkhaneh_activate' );
