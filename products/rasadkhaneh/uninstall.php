@@ -23,6 +23,8 @@ $rasadkhaneh_options = array(
 	'rasadkhaneh_products_cache_ver',
 	'rasadkhaneh_customers_cache_ver',
 	'rasadkhaneh_legacy_migrated',
+	'rasadkhaneh_legacy_order_page',
+	'rasadkhaneh_legacy_product_page',
 );
 foreach ( $rasadkhaneh_options as $rasadkhaneh_option ) {
 	delete_option( $rasadkhaneh_option );
