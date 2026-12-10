@@ -239,8 +239,12 @@ function rasadkhaneh_migrate_legacy_cron() {
 	$legacy_hook = 'sefareshban_telegram_cron_tick';
 	$new_hook    = 'rasadkhaneh_telegram_cron_tick';
 
-	while ( $next = wp_next_scheduled( $legacy_hook ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition
-		wp_unschedule_event( $next, $legacy_hook );
+	// Bounded: if unscheduling fails, the old code kept finding the same event and looped on every init.
+	for ( $i = 0; $i < 10; $i++ ) {
+		$next = wp_next_scheduled( $legacy_hook );
+		if ( ! $next || ! wp_unschedule_event( $next, $legacy_hook ) ) {
+			break;
+		}
 	}
 	if ( ! wp_next_scheduled( $new_hook ) && function_exists( 'wp_schedule_event' ) ) {
 		wp_schedule_event( time() + 120, 'hourly', $new_hook );
