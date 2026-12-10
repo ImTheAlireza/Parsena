@@ -2156,6 +2156,8 @@ class Rasadkhaneh_API {
 		}
 
 		$updated = 0;
+		$failed  = 0;
+		$skipped = 0;
 		if ( 'status' === $bulk ) {
 			$status    = sanitize_text_field( wp_unslash( $_POST['status'] ?? 'processing' ) );
 			$wc_status = $this->wc_status( $status );
@@ -2165,13 +2167,19 @@ class Rasadkhaneh_API {
 			}
 			foreach ( $ids as $id ) {
 				$order = wc_get_order( $id );
-				if ( $this->is_real_order( $order ) ) {
+				if ( ! $this->is_real_order( $order ) ) {
+					$skipped++;
+					continue;
+				}
+				try {
 					if ( 'trash' === $order->get_status() ) {
 						$this->restore_order_item( $order );
 						$order = wc_get_order( $id );
 					}
 					$order->update_status( $wc_status, __( 'تغییر گروهی وضعیت از طریق رصدخانه', 'rasadkhaneh' ), true );
 					$updated++;
+				} catch ( Throwable $e ) {
+					$failed++;
 				}
 			}
 		} elseif ( 'trash' === $bulk ) {
@@ -2193,14 +2201,28 @@ class Rasadkhaneh_API {
 		} elseif ( 'delete_permanently' === $bulk ) {
 			foreach ( $ids as $id ) {
 				$order = wc_get_order( $id );
-				if ( $this->is_real_order( $order ) ) {
+				// Permanent deletion is only for orders already in the trash, as in WordPress itself.
+				// An active order is skipped even if the client sends its ID.
+				if ( ! $this->is_real_order( $order ) || 'trash' !== $order->get_status() ) {
+					$skipped++;
+					continue;
+				}
+				try {
 					$order->delete( true );
 					$updated++;
+				} catch ( Throwable $e ) {
+					$failed++;
 				}
 			}
 		}
 
-		wp_send_json_success( array( 'updated' => $updated ) );
+		wp_send_json_success(
+			array(
+				'updated' => $updated,
+				'failed'  => $failed,
+				'skipped' => $skipped,
+			)
+		);
 	}
 
 	private function escape_csv_cell( $val ) {
