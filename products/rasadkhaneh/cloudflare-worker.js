@@ -42,13 +42,25 @@ async function hmacHex(message, secret) {
   return [...new Uint8Array(sig)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function createGroupToken(chatId, threadId, groupTitle, secret, platform = 'tg') {
+// Each issued token carries a random nonce (n). Only the nonce stored in KV for the group is accepted,
+// so issuing a new token revokes every earlier one.
+function groupTokenRevKey(platform, chatId) {
+  return `grev:${platform}:${chatId}`;
+}
+
+function newTokenNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function createGroupToken(chatId, threadId, groupTitle, secret, platform = 'tg', nonce = '') {
   const prefix = platform === 'bale' ? 'SBB1' : 'SBT1';
   const payload = JSON.stringify({
     c: chatId,
     t: platform === 'tg' ? (threadId || 0) : 0,
     g: String(groupTitle || (platform === 'bale' ? 'گروه بله' : 'گروه تلگرام')).slice(0, 80),
-    p: platform
+    p: platform,
+    n: nonce
   });
   const b64 = toBase64Url(payload);
   const sig = (await hmacHex(b64, secret)).slice(0, 32);
@@ -297,7 +309,7 @@ async function sendGroupTokenPrompt(platform, botToken, chatId, threadId, label)
     chat_id: chatId,
     parse_mode: 'HTML',
     text: `🔑 <b>توکن اتصال این گروه ${label} به رصدخانه</b>\n\n` +
-      'فقط مدیران گروه می‌توانند با دکمه زیر توکن را دریافت کنند. توکن در پیوی همان مدیر ارسال می‌شود.',
+      'فقط مدیران گروه می‌توانند با دکمه زیر توکن را دریافت کنند. توکن در پیوی همان مدیر ارسال می‌شود. هر بار دریافت توکن جدید صادر می‌شود و توکن قبلی باطل می‌شود.',
     reply_markup: {
       inline_keyboard: [[{ text: '🔑 دریافت توکن (فقط مدیران)', callback_data: `gtok:${chatId}:${threadId || 0}` }]]
     }
@@ -575,20 +587,28 @@ async function handleWebhookUpdate(update, env, ctx) {
       await answerCallback('توکن اتصال در Worker تنظیم نشده است (HUB_SECRET).', true);
       return;
     }
-    const token = await createGroupToken(chatId, Number(threadPart) || 0, cb.message.chat.title, env.HUB_SECRET, platform);
+    if (!env.RASADKHANEH_KV) {
+      await answerCallback('برای صدور توکن، فضای KV باید به Worker متصل باشد (باطل‌سازی توکن قبلی به KV نیاز دارد).', true);
+      return;
+    }
+    const nonce = newTokenNonce();
+    const token = await createGroupToken(chatId, Number(threadPart) || 0, cb.message.chat.title, env.HUB_SECRET, platform, nonce);
     const dm = {
       chat_id: cb.from.id,
       parse_mode: 'HTML',
       text: `🔑 <b>توکن اتصال گروه «${escapeHtmlText(cb.message.chat.title || label)}» (${label}):</b>\n\n` +
-        `<code>${token}</code>\n\nآن را در پنل وردپرس، بخش سفارش‌ها ← پیام‌رسان‌ها ← تب ${label} قرار دهید.`
+        `<code>${token}</code>\n\nآن را در پنل وردپرس، بخش سفارش‌ها ← پیام‌رسان‌ها ← تب ${label} قرار دهید.\n` +
+        '⚠️ توکن قبلی این گروه باطل شد و دیگر کار نمی‌کند.'
     };
     // Telegram can copy this text with one tap from the button. Bale only supports tap-to-copy on the code block.
     if (platform === 'tg') dm.reply_markup = { inline_keyboard: [[{ text: '📋 کپی توکن', copy_text: { text: token } }]] };
     const sent = await sendOrEditMessage(platform, botToken, 'sendMessage', dm);
     if (!sent?.ok) {
+      // The old token stays valid: revocation is committed only after the new token has been delivered.
       await answerCallback('ابتدا ربات را در پیوی خود استارت کنید (/start) و دوباره دکمه را بزنید.', true);
       return;
     }
+    await env.RASADKHANEH_KV.put(groupTokenRevKey(platform, chatId), nonce);
     await answerCallback('توکن در پیوی شما ارسال شد ✓');
     return;
   }
@@ -742,6 +762,16 @@ export default {
       }
 
       const platform = decoded.platform === 'bale' ? 'bale' : 'tg';
+
+      // Revocation: only the newest token issued for this group is accepted.
+      // Tokens without a nonce were issued before rotation existed; they stop working once any token is re-issued.
+      const currentNonce = env.RASADKHANEH_KV ? await env.RASADKHANEH_KV.get(groupTokenRevKey(platform, decoded.c)) : null;
+      const revoked = decoded.n
+        ? !env.RASADKHANEH_KV || !currentNonce || !safeEqual(decoded.n, currentNonce)
+        : !!currentNonce;
+      if (revoked) {
+        return Response.json({ ok: false, error: 'این توکن باطل شده است. توکن جدید را با دستور /token در گروه دریافت و در وردپرس جایگزین کنید.' }, { status: 401 });
+      }
       const botToken = platform === 'bale' ? env.BALE_BOT_TOKEN : env.BOT_TOKEN;
       const platLbl = platform === 'bale' ? 'بله' : 'تلگرام';
 
