@@ -1945,8 +1945,23 @@ class Rasadkhaneh_API {
 		if ( ! is_array( $items_list ) || empty( $items_list ) ) {
 			wp_send_json_error( array( 'message' => __( 'لطفاً حداقل یک محصول به سفارش اضافه کنید.', 'rasadkhaneh' ) ), 400 );
 		}
+		if ( strlen( (string) $items_raw ) > 20000 || count( $items_list ) > 100 ) {
+			wp_send_json_error( array( 'message' => __( 'تعداد اقلام سفارش بیش از حد مجاز است (حداکثر ۱۰۰ قلم).', 'rasadkhaneh' ) ), 400 );
+		}
 		if ( '' === trim( $customer_name ) && '' === trim( $phone ) ) {
 			wp_send_json_error( array( 'message' => __( 'وارد کردن نام یا شماره موبایل مشتری الزامی است.', 'rasadkhaneh' ) ), 400 );
+		}
+
+		// A manual discount larger than the order would create an order with a negative total.
+		$estimated_subtotal = 0.0;
+		foreach ( $items_list as $it ) {
+			$est_prod = wc_get_product( absint( $it['product_id'] ?? 0 ) );
+			if ( $est_prod ) {
+				$estimated_subtotal += (float) $est_prod->get_price() * min( 9999, max( 1, absint( $it['qty'] ?? 1 ) ) );
+			}
+		}
+		if ( $discount_amount > $estimated_subtotal + $shipping_cost + 0.01 ) {
+			wp_send_json_error( array( 'message' => __( 'مبلغ تخفیف از مجموع سفارش بیشتر است.', 'rasadkhaneh' ) ), 400 );
 		}
 
 		$wc_status = $this->wc_status( $status );
@@ -1963,7 +1978,7 @@ class Rasadkhaneh_API {
 		$added_count = 0;
 		foreach ( $items_list as $it ) {
 			$pid = absint( $it['product_id'] ?? 0 );
-			$qty = max( 1, absint( $it['qty'] ?? 1 ) );
+			$qty = min( 9999, max( 1, absint( $it['qty'] ?? 1 ) ) );
 			if ( ! $pid ) {
 				continue;
 			}
