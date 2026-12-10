@@ -74,6 +74,7 @@ class Rasadkhaneh_Telegram {
 
 		// Deferred order alerts (see maybe_dispatch_order_alert).
 		add_action( self::ORDER_ALERT_HOOK, array( $this, 'run_order_alert' ), 10, 2 );
+		add_action( self::CUSTOMER_SMS_HOOK, array( $this, 'run_customer_sms' ), 10, 5 );
 	}
 
 	public static function get_default_settings() {
@@ -2071,6 +2072,7 @@ class Rasadkhaneh_Telegram {
 	/* ==================== Reply-to-message tracking ==================== */
 
 	const ORDER_ALERT_HOOK    = 'rasadkhaneh_send_order_alert';
+	const CUSTOMER_SMS_HOOK   = 'rasadkhaneh_send_customer_sms_job';
 	const BOT_MSG_MAP_OPTION = 'rasadkhaneh_bot_msg_map';
 	const BOT_MSG_MAP_LIMIT  = 1000;
 
@@ -2254,7 +2256,37 @@ class Rasadkhaneh_Telegram {
 			);
 		}
 		$text = (string) apply_filters( 'rasadkhaneh_customer_sms_text', $text, $event, $tokens, $order );
-		return ! is_wp_error( $this->dispatch_sms( $phone, $event, $text, $tokens, $settings, false ) );
+
+		// Send in the background so the request is not held up, then record the real outcome on the order.
+		if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+			return $this->run_customer_sms( $order->get_id(), $phone, $event, $text, $tokens );
+		}
+		wp_schedule_single_event( time(), self::CUSTOMER_SMS_HOOK, array( $order->get_id(), $phone, $event, $text, $tokens ) );
+		spawn_cron();
+		return true;
+	}
+
+	/**
+	 * Performs the SMS request and, on failure, leaves an order note so the store owner can see it.
+	 */
+	public function run_customer_sms( $order_id, $phone, $event, $text, $tokens ) {
+		$order    = wc_get_order( absint( $order_id ) );
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		$result   = $this->dispatch_sms( (string) $phone, (string) $event, (string) $text, (array) $tokens, $settings, true );
+		if ( is_wp_error( $result ) ) {
+			if ( $order instanceof WC_Order ) {
+				$order->add_order_note(
+					sprintf(
+						/* translators: 1: SMS event name, 2: error message */
+						__( 'ارسال پیامک «%1$s» به مشتری انجام نشد: %2$s', 'rasadkhaneh' ),
+						$event,
+						$result->get_error_message()
+					)
+				);
+			}
+			return false;
+		}
+		return true;
 	}
 
 	public function send_test_sms( $phone ) {
