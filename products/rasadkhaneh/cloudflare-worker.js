@@ -266,6 +266,33 @@ async function getTrackingPhotoUrl(photos, { platform, botToken, origin }, secre
   return `${origin}/tracking-photo?${new URLSearchParams({ platform, path, expires, key })}`;
 }
 
+function escapeHtmlText(value) {
+  return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function getChatRole(platform, botToken, chatId, userId) {
+  if (!userId) return '';
+  const res = await callBotApi(platform, botToken, 'getChatMember', { chat_id: chatId, user_id: userId }).catch(() => null);
+  return res?.ok ? (res.result?.status || '') : '';
+}
+
+const isGroupAdminRole = role => role === 'creator' || role === 'administrator';
+
+// Posts a group message with a button only admins can use. The token itself is never posted in the group.
+async function sendGroupTokenPrompt(platform, botToken, chatId, threadId, label) {
+  const body = {
+    chat_id: chatId,
+    parse_mode: 'HTML',
+    text: `🔑 <b>توکن اتصال این گروه ${label} به رصدخانه</b>\n\n` +
+      'فقط مدیران گروه می‌توانند با دکمه زیر توکن را دریافت کنند. توکن در پیوی همان مدیر ارسال می‌شود.',
+    reply_markup: {
+      inline_keyboard: [[{ text: '🔑 دریافت توکن (فقط مدیران)', callback_data: `gtok:${chatId}:${threadId || 0}` }]]
+    }
+  };
+  if (threadId > 0) body.message_thread_id = threadId;
+  return sendOrEditMessage(platform, botToken, 'sendMessage', body);
+}
+
 async function handleWebhookUpdate(update, env, ctx) {
   const { platform, botToken, label, tokenPrefix, verifiedWebhook } = ctx;
   if (!botToken) return;
@@ -296,38 +323,16 @@ async function handleWebhookUpdate(update, env, ctx) {
     const isTokenCmd = /^\/(token|connect|start)(@\S+)?$/i.test(txt);
 
     if ((chatType === 'group' || chatType === 'supergroup') && (isTokenCmd || isBotAdded)) {
-      // The group token lets its holder push messages into the chat, so only group admins may request it.
-      if (isTokenCmd && !isBotAdded) {
-        const memberRes = msg.from?.id
-          ? await callBotApi(platform, botToken, 'getChatMember', { chat_id: msg.chat.id, user_id: msg.from.id }).catch(() => null)
-          : null;
-        const role = memberRes?.ok ? memberRes.result?.status : '';
-        if (!['creator', 'administrator'].includes(role)) {
-          await sendOrEditMessage(platform, botToken, 'sendMessage', {
-            chat_id: msg.chat.id,
-            text: '⛔ فقط مدیران گروه می‌توانند توکن اتصال را دریافت کنند.',
-            ...(threadId > 0 ? { message_thread_id: threadId } : {})
-          });
-          return;
-        }
+      // Non-admins may not even trigger the prompt; the token itself is released only by the admin-only button.
+      if (isTokenCmd && !isBotAdded && !isGroupAdminRole(await getChatRole(platform, botToken, msg.chat.id, msg.from?.id))) {
+        await sendOrEditMessage(platform, botToken, 'sendMessage', {
+          chat_id: msg.chat.id,
+          text: '⛔ فقط مدیران گروه می‌توانند توکن اتصال را دریافت کنند.',
+          ...(threadId > 0 ? { message_thread_id: threadId } : {})
+        });
+        return;
       }
-      const groupToken = await createGroupToken(
-        msg.chat.id,
-        threadId,
-        msg.chat.title || `گروه ${label} فروشگاه`,
-        env.HUB_SECRET,
-        platform
-      );
-      const sendBody = {
-        chat_id: msg.chat.id,
-        parse_mode: 'HTML',
-        text:
-          `🔑 <b>توکن اختصاصی اتصال این گروه ${label} به رصدخانه:</b>\n\n` +
-          `<code>${groupToken}</code>\n\n` +
-          `☝️ کد بالا را کپی کرده و در پنل وردپرس خود در بخش <b>سفارش‌ها ← پیام‌رسان‌ها ← تب ${label}</b> قرار دهید و دکمه «سینک و ارسال پیام تست» را بزنید.`
-      };
-      if (threadId > 0) sendBody.message_thread_id = threadId;
-      await sendOrEditMessage(platform, botToken, 'sendMessage', sendBody);
+      await sendGroupTokenPrompt(platform, botToken, msg.chat.id, threadId, label);
       return;
     }
 
@@ -533,6 +538,39 @@ async function handleWebhookUpdate(update, env, ctx) {
     text,
     show_alert: showAlert
   });
+
+  if (callbackData.startsWith('gtok:')) {
+    const [, chatIdPart, threadPart] = callbackData.split(':');
+    const chatId = cb.message?.chat?.id;
+    if (!chatId || String(chatId) !== chatIdPart) {
+      await answerCallback('این دکمه معتبر نیست.', true);
+      return;
+    }
+    if (!isGroupAdminRole(await getChatRole(platform, botToken, chatId, cb.from?.id))) {
+      await answerCallback('فقط مدیران گروه می‌توانند توکن را دریافت کنند.', true);
+      return;
+    }
+    if (!env.HUB_SECRET) {
+      await answerCallback('توکن اتصال در Worker تنظیم نشده است (HUB_SECRET).', true);
+      return;
+    }
+    const token = await createGroupToken(chatId, Number(threadPart) || 0, cb.message.chat.title, env.HUB_SECRET, platform);
+    const dm = {
+      chat_id: cb.from.id,
+      parse_mode: 'HTML',
+      text: `🔑 <b>توکن اتصال گروه «${escapeHtmlText(cb.message.chat.title || label)}» (${label}):</b>\n\n` +
+        `<code>${token}</code>\n\nآن را در پنل وردپرس، بخش سفارش‌ها ← پیام‌رسان‌ها ← تب ${label} قرار دهید.`
+    };
+    // Telegram can copy this text with one tap from the button. Bale only supports tap-to-copy on the code block.
+    if (platform === 'tg') dm.reply_markup = { inline_keyboard: [[{ text: '📋 کپی توکن', copy_text: { text: token } }]] };
+    const sent = await sendOrEditMessage(platform, botToken, 'sendMessage', dm);
+    if (!sent?.ok) {
+      await answerCallback('ابتدا ربات را در پیوی خود استارت کنید (/start) و دوباره دکمه را بزنید.', true);
+      return;
+    }
+    await answerCallback('توکن در پیوی شما ارسال شد ✓');
+    return;
+  }
 
   if (callbackData.startsWith('sb_noop:')) {
     await answerCallback(`این سفارش هم‌اکنون در وضعیت «${callbackData.slice(8)}» قرار دارد.`);
