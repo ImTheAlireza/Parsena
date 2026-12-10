@@ -18,6 +18,28 @@ define( 'SFOG_VERSION', '1.0.0' );
 define( 'SFOG_OPTION', 'sfog_settings' );
 define( 'SFOG_CRON_HOOK', 'sfog_generate_fake_order_event' );
 
+/*
+ * Test-only guard. This tool creates fake orders and changes real order data, so it runs only on local or
+ * development sites, or when SFOG_ALLOW_FAKE_ORDERS is set to true in wp-config.php. On any other site no hook
+ * is registered and the plugin does nothing except show a notice.
+ */
+function sfog_is_test_environment() {
+	if ( defined( 'WP_ENVIRONMENT_TYPE' ) && in_array( WP_ENVIRONMENT_TYPE, array( 'local', 'development' ), true ) ) {
+		return true;
+	}
+	return defined( 'SFOG_ALLOW_FAKE_ORDERS' ) && true === SFOG_ALLOW_FAKE_ORDERS;
+}
+
+if ( ! sfog_is_test_environment() ) {
+	function sfog_disabled_notice() {
+		if ( current_user_can( 'manage_options' ) ) {
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'ابزار سفارش فیک فقط برای محیط تست فعال است. این افزونه را روی سایت واقعی نصب یا فعال نکنید، یا برای تست صریحاً SFOG_ALLOW_FAKE_ORDERS را true کنید.', 'rasadkhaneh-fake-orders' ) . '</p></div>';
+		}
+	}
+	add_action( 'admin_notices', 'sfog_disabled_notice' );
+	return;
+}
+
 register_activation_hook( __FILE__, 'sfog_activate' );
 register_deactivation_hook( __FILE__, 'sfog_deactivate' );
 
