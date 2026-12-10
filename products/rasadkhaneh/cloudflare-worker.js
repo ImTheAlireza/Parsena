@@ -55,12 +55,22 @@ async function createGroupToken(chatId, threadId, groupTitle, secret, platform =
   return `${prefix}.${b64}.${sig}`;
 }
 
+// Constant-time string comparison for secrets and MAC values.
+function safeEqual(a, b) {
+  const x = String(a ?? '');
+  const y = String(b ?? '');
+  if (x.length !== y.length) return false;
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
+  return diff === 0;
+}
+
 async function verifyGroupToken(token, secret) {
   if (!token || (!token.startsWith('SBT1.') && !token.startsWith('SBB1.'))) return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
   const expected = (await hmacHex(parts[1], secret)).slice(0, 32);
-  if (parts[2] !== expected) return null;
+  if (!safeEqual(parts[2], expected)) return null;
   try {
     const parsed = JSON.parse(fromBase64Url(parts[1]));
     if (!parsed || typeof parsed !== 'object') return null;
@@ -688,9 +698,12 @@ export default {
       return new Response(null, { status: 204 });
     }
 
-    // Helper endpoint to register Telegram & Bale Webhooks in 1 click: GET /setup-webhook?key=HUB_SECRET
-    if (request.method === 'GET' && url.pathname === '/setup-webhook') {
-      if (!env.HUB_SECRET || url.searchParams.get('key') !== env.HUB_SECRET) {
+    // Helper endpoint to register Telegram & Bale webhooks: POST /setup-webhook with header
+    // "Authorization: Bearer <HUB_SECRET>". The secret is not accepted in the URL, where it would end up in logs.
+    if (request.method === 'POST' && url.pathname === '/setup-webhook') {
+      const authHeader = request.headers.get('Authorization') || '';
+      const presented = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+      if (!env.HUB_SECRET || !safeEqual(presented, env.HUB_SECRET)) {
         return Response.json({ ok: false, error: 'Unauthorized' }, { status: 403 });
       }
       const out = { ok: true };
@@ -832,7 +845,7 @@ export default {
       const key = url.searchParams.get('key');
       if (!env.HUB_SECRET || (platform !== 'tg' && platform !== 'bale') || !path || !key ||
           !/^\d+$/.test(expires || '') || Number(expires) <= Date.now() ||
-          key !== await trackingPhotoKey(platform, path, expires, env.HUB_SECRET)) {
+          !safeEqual(key, await trackingPhotoKey(platform, path, expires, env.HUB_SECRET))) {
         return new Response('Forbidden', { status: 403 });
       }
 
@@ -869,7 +882,7 @@ export default {
       const headerOk = !!telegramSecret &&
         request.headers.get('X-Telegram-Bot-Api-Secret-Token') === telegramSecret;
       const keyOk = !!env.HUB_SECRET && key !== null &&
-        key === await webhookKey(platform, env.HUB_SECRET);
+        safeEqual(key, await webhookKey(platform, env.HUB_SECRET));
       if ((telegramSecret && !headerOk) || (key !== null && !keyOk) || (!headerOk && !keyOk)) {
         return new Response('Forbidden', { status: 403 });
       }
