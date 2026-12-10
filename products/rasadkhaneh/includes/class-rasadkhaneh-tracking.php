@@ -131,12 +131,29 @@ class Rasadkhaneh_Tracking {
 	}
 
 	/**
-	 * Generate a short HMAC token for direct 1-click customer tracking links.
+	 * Token for direct 1-click tracking links. Format: "<expiry>.<hmac>".
+	 * Links expire after TOKEN_TTL_DAYS. Older links had no expiry; they stay valid only for TOKEN_TTL_DAYS
+	 * after the order was created.
 	 */
+	const TOKEN_TTL_DAYS = 60;
+
 	public static function generate_token( $order ) {
 		if ( ! is_object( $order ) || ! method_exists( $order, 'get_id' ) ) {
 			return '';
 		}
+		$exp = time() + self::TOKEN_TTL_DAYS * DAY_IN_SECONDS;
+		$sig = self::sign_token( $order, $exp );
+		return '' === $sig ? '' : $exp . '.' . $sig;
+	}
+
+	private static function sign_token( $order, $exp ) {
+		$okey   = method_exists( $order, 'get_order_key' ) ? (string) $order->get_order_key() : '';
+		$secret = function_exists( 'wp_salt' ) ? wp_salt( 'auth' ) : ( defined( 'AUTH_KEY' ) ? AUTH_KEY : 'rasadkhaneh_key' );
+		$data   = $order->get_id() . '|' . $okey . '|' . (int) $exp . '|sb_track_v2';
+		return substr( hash_hmac( 'sha256', $data, $secret ), 0, 24 );
+	}
+
+	private static function legacy_token( $order ) {
 		$okey   = method_exists( $order, 'get_order_key' ) ? (string) $order->get_order_key() : '';
 		$secret = function_exists( 'wp_salt' ) ? wp_salt( 'auth' ) : ( defined( 'AUTH_KEY' ) ? AUTH_KEY : 'rasadkhaneh_key' );
 		$data   = $order->get_id() . '|' . $okey . '|sb_track_v1';
@@ -144,14 +161,30 @@ class Rasadkhaneh_Tracking {
 	}
 
 	/**
-	 * Verify HMAC token in constant time.
+	 * Verify a tracking token in constant time and check its expiry.
 	 */
 	public static function verify_token( $order, $token ) {
 		$token = sanitize_text_field( (string) $token );
-		if ( '' === $token || strlen( $token ) < 16 ) {
+		if ( '' === $token || strlen( $token ) < 16 || ! is_object( $order ) || ! method_exists( $order, 'get_id' ) ) {
 			return false;
 		}
-		$expected = self::generate_token( $order );
+
+		if ( false !== strpos( $token, '.' ) ) {
+			list( $exp_str, $sig ) = explode( '.', $token, 2 );
+			$exp = ctype_digit( $exp_str ) ? (int) $exp_str : 0;
+			if ( $exp < time() || $exp > time() + ( self::TOKEN_TTL_DAYS + 1 ) * DAY_IN_SECONDS ) {
+				return false;
+			}
+			$expected = self::sign_token( $order, $exp );
+			return '' !== $expected && hash_equals( $expected, $sig );
+		}
+
+		// Legacy token (no expiry in the token itself): honour it only for TOKEN_TTL_DAYS after the order was created.
+		$created = method_exists( $order, 'get_date_created' ) ? $order->get_date_created() : null;
+		if ( ! $created || $created->getTimestamp() + self::TOKEN_TTL_DAYS * DAY_IN_SECONDS < time() ) {
+			return false;
+		}
+		$expected = self::legacy_token( $order );
 		return '' !== $expected && hash_equals( $expected, $token );
 	}
 
@@ -476,6 +509,9 @@ class Rasadkhaneh_Tracking {
 
 	private function get_client_ip_hash() {
 		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '0.0.0.0';
+		// Behind a reverse proxy or CDN, REMOTE_ADDR is the proxy and every visitor shares one bucket.
+		// Sites behind Cloudflare can return the visitor address here, for example from CF-Connecting-IP.
+		$ip = (string) apply_filters( 'rasadkhaneh_client_ip', $ip, $_SERVER );
 		return 'sb_trk_rl_' . substr( md5( $ip ), 0, 16 );
 	}
 
@@ -498,6 +534,18 @@ class Rasadkhaneh_Tracking {
 
 		$order_input   = sanitize_text_field( wp_unslash( $_POST['order_number'] ?? '' ) );
 		$contact_input = trim( sanitize_text_field( wp_unslash( $_POST['contact'] ?? '' ) ) );
+
+		// Second bucket per order number: limits guessing the contact for one order from many IPs.
+		$ord_key  = 'sb_trk_ord_' . md5( strtolower( trim( $order_input ) ) );
+		$ord_hits = (int) get_transient( $ord_key );
+		if ( $ord_hits >= self::$rate_limit_max ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'تعداد تلاش‌های ناموفق برای این سفارش بیش از حد مجاز است. لطفاً چند دقیقه دیگر دوباره امتحان کنید.', 'rasadkhaneh' ),
+				),
+				429
+			);
+		}
 
 		if ( '' === trim( $order_input ) || '' === $contact_input ) {
 			wp_send_json_error(
@@ -536,6 +584,7 @@ class Rasadkhaneh_Tracking {
 
 		if ( ! $valid ) {
 			set_transient( $rl_key, $attempts + 1, self::$rate_limit_ttl );
+			set_transient( $ord_key, $ord_hits + 1, self::$rate_limit_ttl );
 			wp_send_json_error(
 				array(
 					'message' => __( 'سفارشی با این شماره سفارش و شماره موبایل پیدا نشد. لطفاً صحت اطلاعات واردشده را بررسی کنید.', 'rasadkhaneh' ),
@@ -546,6 +595,9 @@ class Rasadkhaneh_Tracking {
 
 		if ( $attempts > 0 && function_exists( 'delete_transient' ) ) {
 			delete_transient( $rl_key );
+		}
+		if ( $ord_hits > 0 && function_exists( 'delete_transient' ) ) {
+			delete_transient( $ord_key );
 		}
 
 		wp_send_json_success(
