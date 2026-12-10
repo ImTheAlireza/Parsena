@@ -84,6 +84,10 @@ if ( '' === $currency_sym ) {
         <button type="button" class="circle" id="themeBtn" title="حالت روشن / تاریک" aria-label="تغییر پوسته">
           <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z"/></svg>
         </button>
+        <button type="button" class="circle rh-snow-toggle" id="rh-snow-toggle" aria-label="حالت زمستانی و بارش برف" title="حالت زمستانی و بارش برف (روشن/خاموش)" aria-pressed="true">
+          <svg class="rh-snow-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 15h.01"/><path d="M8 19h.01"/><path d="M12 17h.01"/><path d="M12 21h.01"/><path d="M16 15h.01"/><path d="M16 19h.01"/></svg>
+          <span class="rh-snow-dot" aria-hidden="true"></span>
+        </button>
         <button type="button" class="circle" id="densityBtn" title="چگالی جدول (راحت / فشرده)" aria-label="چگالی جدول" aria-pressed="false">
           <svg id="densityIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>

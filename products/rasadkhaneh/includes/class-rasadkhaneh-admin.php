@@ -330,6 +330,15 @@ class Rasadkhaneh_Admin {
 		 */
 		wp_script_add_data( 'rasadkhaneh-admin', 'strategy', 'defer' );
 
+		wp_enqueue_script(
+			'rasadkhaneh-seasonal-snow',
+			RASADKHANEH_URL . 'assets/js/seasonal-snow.js',
+			array(),
+			self::asset_version( 'assets/js/seasonal-snow.js' ),
+			true
+		);
+		wp_script_add_data( 'rasadkhaneh-seasonal-snow', 'strategy', 'defer' );
+
 		$current_user     = wp_get_current_user();
 		$currency         = $this->get_currency_label();
 		$settings         = $this->get_saved_settings();
