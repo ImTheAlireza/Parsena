@@ -16,6 +16,7 @@ global $wpdb;
 
 $rasadkhaneh_options = array(
 	'rasadkhaneh_settings',
+	'rasadkhaneh_print_templates',
 	'rasadkhaneh_tg_webhook_secret',
 	'rasadkhaneh_site_id',
 	'rasadkhaneh_bot_msg_map',

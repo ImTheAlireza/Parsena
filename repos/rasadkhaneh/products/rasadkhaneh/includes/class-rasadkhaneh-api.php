@@ -439,7 +439,8 @@ class Rasadkhaneh_API {
 		$cache         = array();
 		$product_cache = array();
 		$row           = $this->order_to_row( $order, $cache, $product_cache );
-		$items = array();
+		$items        = array();
+		$total_weight = 0.0;
 		foreach ( $order->get_items() as $item_key => $item ) {
 			$product   = is_callable( array( $item, 'get_product' ) ) ? $item->get_product() : false;
 			$pid       = is_callable( array( $item, 'get_product_id' ) ) ? (int) $item->get_product_id() : 0;
@@ -449,9 +450,13 @@ class Rasadkhaneh_API {
 			$sku       = '';
 			$edit_prod = '';
 			$view_prod = '';
+			$unit_weight = 0.0;
 			if ( $product ) {
 				$sku    = $product->get_sku();
 				$img_id = $product->get_image_id();
+				if ( $product->has_weight() ) {
+					$unit_weight = (float) $product->get_weight();
+				}
 				if ( $img_id ) {
 					$src = wp_get_attachment_image_src( $img_id, 'thumbnail' );
 					$img = $src ? $src[0] : '';
@@ -477,8 +482,13 @@ class Rasadkhaneh_API {
 				}
 			}
 
-			$line_sub = (float) $order->get_item_subtotal( $item, false, false ) * max( 1, (int) $item->get_quantity() );
-			$line_tot = (float) $order->get_line_total( $item, false, false );
+			$qty       = max( 1, (int) $item->get_quantity() );
+			$line_sub  = (float) $order->get_item_subtotal( $item, false, false ) * $qty;
+			$line_tot  = (float) $order->get_line_total( $item, false, false );
+			$line_disc = max( 0.0, $line_sub - $line_tot );
+			if ( $unit_weight > 0 ) {
+				$total_weight += $unit_weight * $qty;
+			}
 
 			$items[] = array(
 				'itemId'      => $real_iid,
@@ -490,6 +500,8 @@ class Rasadkhaneh_API {
 				'p'           => (float) $order->get_item_subtotal( $item, false, false ),
 				'sub'         => $line_sub,
 				't'           => $line_tot,
+				'disc'        => $line_disc,
+				'weight'      => $unit_weight,
 				'img'         => $img,
 				'editUrl'     => $edit_prod,
 				'viewUrl'     => $view_prod,
@@ -631,6 +643,18 @@ class Rasadkhaneh_API {
 		$row['createdVia']          = (string) $order->get_created_via();
 		$row['isItemsEditable']     = $this->is_order_items_editable( $order );
 		$row['orderCount']          = $row['customerOrderCount'];
+		$raw_weight_unit            = (string) get_option( 'woocommerce_weight_unit', 'kg' );
+		$weight_unit_map            = array(
+			'kg'  => __( 'کیلوگرم', 'rasadkhaneh' ),
+			'g'   => __( 'گرم', 'rasadkhaneh' ),
+			'lbs' => __( 'پوند', 'rasadkhaneh' ),
+			'oz'  => __( 'اونس', 'rasadkhaneh' ),
+		);
+		$row['totalWeight']         = round( $total_weight, 3 );
+		$row['weightUnit']          = $weight_unit_map[ $raw_weight_unit ] ?? $raw_weight_unit;
+		$row['isPaid']              = method_exists( $order, 'is_paid' ) ? (bool) $order->is_paid() : false;
+		$printed_meta               = class_exists( 'Rasadkhaneh_Print' ) ? $order->get_meta( Rasadkhaneh_Print::PRINTED_META_KEY, true ) : array();
+		$row['printedTypes']        = is_array( $printed_meta ) ? $printed_meta : array();
 		return $row;
 	}
 

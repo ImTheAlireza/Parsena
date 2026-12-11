@@ -54,12 +54,14 @@ function rasadkhaneh_init() {
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-api.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-tracking.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-telegram.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-print.php';
 	require_once RASADKHANEH_PATH . 'includes/class-legacy-bridge.php';
 
 	Rasadkhaneh_Admin::instance();
 	Rasadkhaneh_API::instance();
 	Rasadkhaneh_Tracking::instance();
 	Rasadkhaneh_Telegram::instance();
+	Rasadkhaneh_Print::instance();
 }
 add_action( 'plugins_loaded', 'rasadkhaneh_init' );
 

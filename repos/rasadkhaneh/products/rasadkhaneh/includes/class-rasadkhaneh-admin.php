@@ -306,6 +306,8 @@ class Rasadkhaneh_Admin {
 		remove_action( 'admin_print_scripts', 'print_emoji_detection_script' );
 		remove_action( 'admin_print_styles', 'print_emoji_styles' );
 
+		wp_enqueue_media();
+
 		wp_enqueue_style(
 			'rasadkhaneh-admin',
 			RASADKHANEH_URL . 'assets/css/admin.css',
@@ -313,10 +315,44 @@ class Rasadkhaneh_Admin {
 			self::asset_version( 'assets/css/admin.css' )
 		);
 
+		wp_enqueue_style(
+			'rasadkhaneh-print-studio',
+			RASADKHANEH_URL . 'assets/css/print-studio.css',
+			array( 'rasadkhaneh-admin' ),
+			self::asset_version( 'assets/css/print-studio.css' )
+		);
+
+		wp_enqueue_script(
+			'rasadkhaneh-print-codes',
+			RASADKHANEH_URL . 'assets/js/print-codes.js',
+			array(),
+			self::asset_version( 'assets/js/print-codes.js' ),
+			true
+		);
+		wp_script_add_data( 'rasadkhaneh-print-codes', 'strategy', 'defer' );
+
+		wp_enqueue_script(
+			'rasadkhaneh-print-engine',
+			RASADKHANEH_URL . 'assets/js/print-engine.js',
+			array( 'rasadkhaneh-print-codes' ),
+			self::asset_version( 'assets/js/print-engine.js' ),
+			true
+		);
+		wp_script_add_data( 'rasadkhaneh-print-engine', 'strategy', 'defer' );
+
+		wp_enqueue_script(
+			'rasadkhaneh-print-studio',
+			RASADKHANEH_URL . 'assets/js/print-studio.js',
+			array( 'rasadkhaneh-print-engine' ),
+			self::asset_version( 'assets/js/print-studio.js' ),
+			true
+		);
+		wp_script_add_data( 'rasadkhaneh-print-studio', 'strategy', 'defer' );
+
 		wp_enqueue_script(
 			'rasadkhaneh-admin',
 			RASADKHANEH_URL . 'assets/js/admin.js',
-			array(),
+			array( 'rasadkhaneh-print-engine' ),
 			self::asset_version( 'assets/js/admin.js' ),
 			true
 		);
@@ -377,6 +413,7 @@ class Rasadkhaneh_Admin {
 				'currency'        => $currency,
 				'themeAccent'     => $this->detect_site_theme_accent(),
 				'initialSettings' => self::settings_for_browser( $settings ),
+				'printConfig'     => class_exists( 'Rasadkhaneh_Print' ) ? Rasadkhaneh_Print::instance()->get_browser_payload() : null,
 				'user'            => array(
 					'name'    => $current_user ? $current_user->display_name : '',
 					'initial' => ( $current_user && $current_user->display_name )
