@@ -77,6 +77,27 @@ class Rasadkhaneh_Tracking {
 		}
 		$this->assets_enqueued = true;
 
+		$print_invoice_cfg = class_exists( 'Rasadkhaneh_Print' )
+			? Rasadkhaneh_Print::instance()->get_customer_invoice_config()
+			: null;
+
+		if ( null !== $print_invoice_cfg ) {
+			wp_enqueue_script(
+				'rasadkhaneh-print-codes',
+				RASADKHANEH_URL . 'assets/js/print-codes.js',
+				array(),
+				Rasadkhaneh_Admin::asset_version( 'assets/js/print-codes.js' ),
+				true
+			);
+			wp_enqueue_script(
+				'rasadkhaneh-print-engine',
+				RASADKHANEH_URL . 'assets/js/print-engine.js',
+				array( 'rasadkhaneh-print-codes' ),
+				Rasadkhaneh_Admin::asset_version( 'assets/js/print-engine.js' ),
+				true
+			);
+		}
+
 		wp_enqueue_style( 'rasadkhaneh-tracking' );
 		wp_enqueue_script( 'rasadkhaneh-tracking' );
 
@@ -91,6 +112,7 @@ class Rasadkhaneh_Tracking {
 				'fontUrl'      => RASADKHANEH_URL . 'assets/fonts/Vazirmatn-Variable.woff2',
 				'store'        => Rasadkhaneh_Admin::instance()->get_store_info( $settings ),
 				'allowInvoice' => ! empty( $settings['tracking_allow_invoice'] ),
+				'printInvoiceConfig' => $print_invoice_cfg,
 				'showItems'    => isset( $settings['tracking_show_items'] ) ? ! empty( $settings['tracking_show_items'] ) : true,
 				'showNotes'    => isset( $settings['tracking_show_notes'] ) ? ! empty( $settings['tracking_show_notes'] ) : true,
 				'i18n'         => array(

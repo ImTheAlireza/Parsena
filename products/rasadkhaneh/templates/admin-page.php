@@ -58,6 +58,10 @@ if ( '' === $currency_sym ) {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
         <span>پیام‌رسان‌ها</span>
       </a>
+      <a href="#print-studio" data-section="print-studio">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>
+        <span>استودیو چاپ</span>
+      </a>
 
       <div class="nav-label">پیکربندی</div>
       <a href="#settings" data-section="settings">
@@ -1348,6 +1352,8 @@ if ( '' === $currency_sym ) {
         </form>
       </section>
 
+      <?php require RASADKHANEH_PATH . 'templates/print-studio.php'; ?>
+
       <!-- ==================== SETTINGS SECTION (CLEAN BENTO REDESIGN) ==================== -->
       <section id="section-settings" class="app-section">
         <div class="pagehead">
@@ -1416,13 +1422,16 @@ if ( '' === $currency_sym ) {
             </section>
 
             <section class="card stg-card">
-              <div class="stg-card-head">
-                <div class="stg-ic" data-tone="emerald">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
+              <div class="stg-card-head" style="justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="stg-ic" data-tone="emerald">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
+                  </div>
+                  <div>
+                    <h3>مشخصات فرستنده در چاپ</h3>
+                  </div>
                 </div>
-                <div>
-                  <h3>مشخصات فرستنده در چاپ</h3>
-                </div>
+                <button type="button" class="btn" data-go-section="print-studio" style="height:28px;padding:0 10px;font-size:11.5px">استودیو چاپ ↗</button>
               </div>
 
               <div class="stg-body">
@@ -1506,6 +1515,7 @@ if ( '' === $currency_sym ) {
               <span class="stg-pill"><kbd>/</kbd> جست‌وجو · <kbd>Esc</kbd> بستن</span>
               <button type="button" class="stg-jump-btn" data-go-section="tracking">تنظیمات پیگیری سفارش ↗</button>
               <button type="button" class="stg-jump-btn" data-go-section="telegram">پیام‌رسان‌ها ↗</button>
+              <button type="button" class="stg-jump-btn" data-go-section="print-studio">استودیو چاپ ↗</button>
             </div>
             <button type="submit" class="btn primary">ذخیره تمام تنظیمات</button>
           </div>
@@ -1531,6 +1541,10 @@ if ( '' === $currency_sym ) {
     <button type="button" data-bulk="print">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>
       چاپ فاکتور
+    </button>
+    <button type="button" data-bulk="thermal">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18l2.5-1.5L10 21l2-1.5L14 21l2.5-1.5L19 21V3l-2.5 1.5L14 3l-2 1.5L10 3 7.5 4.5 5 3z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+      فیش حرارتی
     </button>
     <button type="button" data-bulk="label">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>

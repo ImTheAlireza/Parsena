@@ -1213,10 +1213,13 @@
               <select id="statusSelect" aria-label="تغییر وضعیت سفارش">${opts}</select>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
             </div>
-            <button type="button" class="icon-btn" data-print="${o.id}" title="چاپ فاکتور فروش" aria-label="چاپ فاکتور">
+            <button type="button" class="icon-btn" data-print-thermal="${o.id}" title="${(o.printedTypes && o.printedTypes.thermal) ? 'چاپ فیش حرارتی (چاپ‌شده ✓)' : 'چاپ فیش حرارتی'}" aria-label="چاپ فیش حرارتی">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18l2.5-1.5L10 21l2-1.5L14 21l2.5-1.5L19 21V3l-2.5 1.5L14 3l-2 1.5L10 3 7.5 4.5 5 3z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+            </button>
+            <button type="button" class="icon-btn" data-print="${o.id}" title="${(o.printedTypes && o.printedTypes.invoice) ? 'چاپ فاکتور فروش (چاپ‌شده ✓)' : 'چاپ فاکتور فروش'}" aria-label="چاپ فاکتور">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>
             </button>
-            <button type="button" class="icon-btn" data-print-label="${o.id}" title="چاپ برچسب پستی" aria-label="چاپ برچسب پستی">
+            <button type="button" class="icon-btn" data-print-label="${o.id}" title="${(o.printedTypes && o.printedTypes.label) ? 'چاپ برچسب پستی (چاپ‌شده ✓)' : 'چاپ برچسب پستی'}" aria-label="چاپ برچسب پستی">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
             </button>
           </div>
@@ -1763,9 +1766,13 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
             ارسال به پیام‌رسان
           </button>
+          <button type="button" class="btn" data-od-thermal="${o.id}" title="${(o.printedTypes && o.printedTypes.thermal) ? 'قبلاً چاپ شده است' : 'چاپ فیش حرارتی'}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18l2.5-1.5L10 21l2-1.5L14 21l2.5-1.5L19 21V3l-2.5 1.5L14 3l-2 1.5L10 3 7.5 4.5 5 3z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+            فیش حرارتی${(o.printedTypes && o.printedTypes.thermal) ? ' ✓' : ''}
+          </button>
           <button type="button" class="btn" data-od-print="${o.id}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>
-            چاپ فاکتور
+            چاپ فاکتور${(o.printedTypes && o.printedTypes.invoice) ? ' ✓' : ''}
           </button>
           <button type="button" class="btn" data-od-label="${o.id}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
@@ -2098,270 +2105,60 @@
     syncOrderPageNavButtons();
   }
 
-  /* ================= Print Invoice & Print Shipping Label ================= */
-  function openInvoicePrintWindow(ordersList) {
+  /* ================= Unified Print Engine Bridge (Thermal / Label / Invoice) ================= */
+  function getActivePrintSettings() {
+    if (window.RasadkhanehPrintStudio && window.RasadkhanehPrintStudio.state && window.RasadkhanehPrintStudio.state.settings) {
+      return window.RasadkhanehPrintStudio.state.settings;
+    }
+    return (SB && SB.printConfig && SB.printConfig.settings) || {};
+  }
+
+  async function runUnifiedPrint(ordersList, docType) {
     if (!ordersList || !ordersList.length) {
       toast('سفارشی برای چاپ یافت نشد');
       return;
     }
-    const siteName = storeInfo.name || SB.siteName || 'فروشگاه';
-    const pagesHtml = ordersList.map(o => {
-      const orderNum = o.orderNumber || o.id;
-      const st = (STATUS[o.status] || {}).label || o.statusLabel || o.status;
-      const itemsRows = (o.items || []).map((it, idx) => `
-        <tr>
-          <td>${fa(idx + 1)}</td>
-          <td style="text-align:right;font-weight:600">${esc(it.n || '')}${it.sku ? `<div style="font-size:11px;color:#666;font-weight:400">کد: ${esc(it.sku)}</div>` : ''}</td>
-          <td>${fa(it.q || 0)}</td>
-          <td>${money(it.p || 0)}</td>
-          <td style="font-weight:600">${money(it.t ?? ((it.q || 0) * (it.p || 0)))}</td>
-        </tr>
-      `).join('');
-
-      const feesRows = (o.fees || []).map(f =>
-        `<div><span>${esc(f.name)}:</span><b>${f.total < 0 ? '− ' + money(Math.abs(f.total)) : money(f.total)}</b></div>`
-      ).join('');
-
-      return `
-        <section class="inv-page">
-          <header class="inv-head">
-            <div>
-              <h1>${esc(siteName)}</h1>
-              <div class="sub">صورت‌حساب فروش کالا و خدمات</div>
-            </div>
-            <div class="inv-meta">
-              <div><b>شماره سفارش:</b> #${esc(faId(orderNum))}</div>
-              <div><b>تاریخ ثبت:</b> ${esc(o.date || '')} - ${esc(o.time || '')}</div>
-              <div><b>وضعیت:</b> ${esc(st)}</div>
-            </div>
-          </header>
-
-          <div class="inv-box-grid">
-            <div class="inv-box">
-              <b>مشخصات خریدار</b>
-              <div>نام: ${esc(o.name || '—')}</div>
-              <div>تلفن: ${esc(faId(o.phone || '—'))}</div>
-              ${o.email ? `<div>ایمیل: ${esc(o.email)}</div>` : ''}
-            </div>
-            <div class="inv-box">
-              <b>اطلاعات ارسال و پرداخت</b>
-              <div>نشانی: ${esc(o.addr || '—')}${o.postcode ? ` — کد پستی: ${esc(faId(o.postcode))}` : ''}</div>
-              <div>روش پرداخت: ${esc(o.pay || '—')}${o.shippingMethod && o.shippingMethod !== '—' ? ` | ارسال: ${esc(o.shippingMethod)}` : ''}</div>
-              ${o.trackingCode ? `<div>کد رهگیری مرسوله: <b>${esc(faId(o.trackingCode))}</b></div>` : ''}
-            </div>
-          </div>
-
-          ${o.customerNote ? `<div class="inv-note"><b>توضیحات خریدار:</b> ${esc(o.customerNote)}</div>` : ''}
-
-          <table class="inv-table">
-            <thead>
-              <tr>
-                <th style="width:45px">ردیف</th>
-                <th style="text-align:right">شرح کالا / خدمات</th>
-                <th style="width:70px">تعداد</th>
-                <th style="width:130px">فی واحد</th>
-                <th style="width:140px">مبلغ کل</th>
-              </tr>
-            </thead>
-            <tbody>${itemsRows || '<tr><td colspan="5">اقلامی ثبت نشده است</td></tr>'}</tbody>
-          </table>
-
-          <div class="inv-totals">
-            <div><span>جمع کل اقلام:</span><b>${money(o.subtotal || 0)}</b></div>
-            <div><span>هزینه ارسال:</span><b>${(o.ship || 0) == 0 ? 'رایگان' : money(o.ship)}</b></div>
-            ${feesRows}
-            ${(o.tax || 0) > 0 ? `<div><span>مالیات و عوارض:</span><b>${money(o.tax)}</b></div>` : ''}
-            ${(o.disc || 0) > 0 ? `<div><span>تخفیف:</span><b>− ${money(o.disc)}</b></div>` : ''}
-            ${(o.refunded || 0) > 0 ? `<div><span>مستردشده:</span><b>− ${money(o.refunded)}</b></div>` : ''}
-            <div class="grand"><span>مبلغ قابل پرداخت:</span><b>${money(o.total || 0)}</b></div>
-          </div>
-        </section>
-      `;
-    }).join('');
-
-    const win = window.open('', '_blank', 'width=900,height=750');
-    if (!win) {
-      toast('لطفاً اجازه باز شدن پنجره پاپ‌آپ (Pop-up) را در مرورگر بدهید');
+    const eng = window.RasadkhanehPrintEngine;
+    if (!eng) {
+      toast('موتور چاپ بارگذاری نشده است؛ صفحه را تازه‌سازی کنید');
       return;
     }
-    win.document.open();
-    win.document.write(`<!DOCTYPE html>
-<html dir="rtl" lang="fa">
-<head>
-  <meta charset="UTF-8">
-  <title>چاپ فاکتور — ${esc(siteName)}</title>
-  <style>
-    @font-face {
-      font-family: 'Vazirmatn';
-      src: url('${esc(SB.fontUrl || '')}') format('woff2');
-      font-weight: 100 900;
+    const res = await eng.printOrders(ordersList, docType, getActivePrintSettings());
+    if (!res || !res.ok) {
+      if (res && res.reason === 'popup_blocked') {
+        toast('لطفاً اجازه باز شدن پنجره پاپ‌آپ (Pop-up) را در مرورگر بدهید');
+      } else {
+        toast('خطا در آماده‌سازی چاپ');
+      }
     }
-    * { box-sizing: border-box; font-family: 'Vazirmatn', Tahoma, Arial, sans-serif; }
-    body { margin: 0; padding: 20px; background: #f4f4f6; color: #111; font-size: 13px; line-height: 1.6; }
-    .print-bar { max-width: 820px; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center; background: #1b1b20; color: #fff; padding: 10px 16px; border-radius: 12px; }
-    .print-bar button { background: #e01b48; color: #fff; border: 0; padding: 7px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
-    .inv-page { max-width: 820px; margin: 0 auto 24px; background: #fff; border: 1px solid #ddd; border-radius: 14px; padding: 28px; page-break-after: always; }
-    .inv-page:last-child { page-break-after: auto; }
-    .inv-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #222; padding-bottom: 14px; margin-bottom: 16px; }
-    .inv-head h1 { margin: 0; font-size: 20px; font-weight: 800; }
-    .inv-head .sub { font-size: 12px; color: #666; margin-top: 2px; }
-    .inv-meta { text-align: left; font-size: 12.5px; line-height: 1.7; }
-    .inv-box-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; margin-bottom: 14px; }
-    .inv-box { border: 1px solid #e0e0e0; border-radius: 10px; padding: 10px 14px; background: #fafafa; font-size: 12.5px; }
-    .inv-box > b { display: block; margin-bottom: 4px; font-size: 13px; border-bottom: 1px dashed #ddd; padding-bottom: 3px; }
-    .inv-note { margin-bottom: 14px; padding: 8px 12px; border-radius: 8px; background: #fff8e6; border: 1px solid #f2dc9b; font-size: 12px; }
-    .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-    .inv-table th, .inv-table td { border: 1px solid #dcdcdc; padding: 8px 10px; text-align: center; font-size: 12.5px; }
-    .inv-table th { background: #f2f2f4; font-weight: 700; }
-    .inv-totals { width: 290px; margin-right: auto; border: 1px solid #dcdcdc; border-radius: 10px; padding: 10px 14px; background: #fafafa; }
-    .inv-totals div { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12.5px; }
-    .inv-totals .grand { border-top: 1px dashed #bbb; margin-top: 6px; padding-top: 8px; font-size: 14px; font-weight: 800; }
-    @media print {
-      body { background: #fff; padding: 0; }
-      .print-bar { display: none !important; }
-      .inv-page { border: 0; border-radius: 0; margin: 0; padding: 10mm; max-width: 100%; }
-    }
-  </style>
-</head>
-<body>
-  <div class="print-bar">
-    <span>پیش‌نمایش چاپ فاکتور (${fa(ordersList.length)} برگ)</span>
-    <button onclick="window.print()">چاپ فاکتور</button>
-  </div>
-  ${pagesHtml}
-  <script>setTimeout(() => { window.print(); }, 350);<\/script>
-</body>
-</html>`);
-    win.document.close();
   }
 
-  function openShippingLabelWindow(ordersList) {
-    if (!ordersList || !ordersList.length) {
-      toast('سفارشی برای چاپ برچسب یافت نشد');
-      return;
-    }
-    const senderName = storeInfo.name || SB.siteName || 'فروشگاه';
-    const senderAddr = storeInfo.address || '—';
-    const senderPhone = storeInfo.phone || '—';
-    const senderPost = storeInfo.postcode || '—';
-
-    const labelsHtml = ordersList.map(o => {
-      const orderNum = o.orderNumber || o.id;
-      const isCod = String(o.payMethod || '').toLowerCase() === 'cod';
-      const itemsSummary = (o.items || []).map(it => `${esc(it.n)} (${fa(it.q)} عدد)`).join(' ، ');
-
-      return `
-        <section class="lbl-card">
-          <div class="lbl-top">
-            <div>
-              <div class="lbl-brand">${esc(senderName)}</div>
-              <div class="lbl-sub">برچسب ارسال مرسوله پستی · سفارش #${esc(faId(orderNum))}</div>
-            </div>
-            <div class="lbl-pay ${isCod ? 'cod' : 'paid'}">
-              ${isCod ? `پس‌کرایه / پرداخت در محل: ${money(o.total || 0)}` : 'پرداخت‌شده'}
-            </div>
-          </div>
-
-          <div class="lbl-sec recv">
-            <div class="sec-tag">گیرنده مرسوله</div>
-            <div class="recv-name">${esc(o.name || '—')}</div>
-            <div class="recv-addr">${esc(o.addr || 'آدرسی ثبت نشده است')}</div>
-            <div class="recv-grid">
-              <div><span>شماره تماس گیرنده:</span><b dir="ltr">${esc(faId(o.phone || '—'))}</b></div>
-              <div><span>کد پستی ۱۰ رقمی:</span><b dir="ltr">${esc(faId(o.postcode || '—'))}</b></div>
-            </div>
-          </div>
-
-          <div class="lbl-sec send">
-            <div class="sec-tag">فرستنده</div>
-            <div><b>${esc(senderName)}</b> — نشانی: ${esc(senderAddr)}</div>
-            <div style="display:flex;gap:18px;margin-top:4px">
-              <span>تلفن: ${esc(faId(senderPhone))}</span>
-              <span>کد پستی: ${esc(faId(senderPost))}</span>
-              <span>تاریخ: ${esc(o.date || '')}</span>
-            </div>
-          </div>
-
-          <div class="lbl-meta">
-            <div><b>روش ارسال:</b> ${esc(o.shippingMethod || 'پست')} (${fa(o.qty || 0)} قلم)</div>
-            ${itemsSummary ? `<div class="lbl-items"><b>محتویات:</b> ${itemsSummary}</div>` : ''}
-            ${o.customerNote ? `<div class="lbl-note"><b>توضیحات خریدار:</b> ${esc(o.customerNote)}</div>` : ''}
-            ${o.trackingCode ? `<div style="margin-top:4px"><b>بارکد / کد رهگیری:</b> ${esc(faId(o.trackingCode))}</div>` : ''}
-          </div>
-        </section>
-      `;
-    }).join('');
-
-    const win = window.open('', '_blank', 'width=760,height=740');
-    if (!win) {
-      toast('لطفاً اجازه باز شدن پنجره پاپ‌آپ (Pop-up) را در مرورگر بدهید');
-      return;
-    }
-    win.document.open();
-    win.document.write(`<!DOCTYPE html>
-<html dir="rtl" lang="fa">
-<head>
-  <meta charset="UTF-8">
-  <title>برچسب پستی — ${esc(senderName)}</title>
-  <style>
-    @font-face {
-      font-family: 'Vazirmatn';
-      src: url('${esc(SB.fontUrl || '')}') format('woff2');
-      font-weight: 100 900;
-    }
-    * { box-sizing: border-box; font-family: 'Vazirmatn', Tahoma, Arial, sans-serif; }
-    body { margin: 0; padding: 18px; background: #f2f2f5; color: #111; font-size: 13px; line-height: 1.55; }
-    .print-bar { max-width: 560px; margin: 0 auto 16px; display: flex; justify-content: space-between; align-items: center; background: #1b1b20; color: #fff; padding: 10px 16px; border-radius: 12px; }
-    .print-bar button { background: #e01b48; color: #fff; border: 0; padding: 7px 18px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; }
-    .lbl-card { max-width: 560px; margin: 0 auto 20px; background: #fff; border: 2.2px solid #111; border-radius: 12px; padding: 18px; page-break-after: always; }
-    .lbl-card:last-child { page-break-after: auto; }
-    .lbl-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 12px; gap: 10px; }
-    .lbl-brand { font-size: 18px; font-weight: 900; }
-    .lbl-sub { font-size: 11.5px; color: #444; }
-    .lbl-pay { padding: 5px 11px; border-radius: 8px; font-weight: 800; font-size: 12px; border: 1.5px solid #111; }
-    .lbl-pay.cod { background: #111; color: #fff; }
-    .lbl-sec { border: 1.5px solid #222; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; position: relative; }
-    .lbl-sec.recv { background: #fcfcfd; }
-    .sec-tag { font-size: 10.5px; font-weight: 800; color: #555; margin-bottom: 4px; }
-    .recv-name { font-size: 17px; font-weight: 900; margin-bottom: 4px; }
-    .recv-addr { font-size: 14px; font-weight: 600; line-height: 1.7; margin-bottom: 10px; }
-    .recv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px dashed #888; padding-top: 8px; }
-    .recv-grid span { display: block; font-size: 11px; color: #555; }
-    .recv-grid b { font-size: 15px; font-weight: 900; letter-spacing: .5px; }
-    .lbl-sec.send { font-size: 12px; background: #f8f8fa; border-style: dashed; }
-    .lbl-meta { font-size: 11.5px; color: #222; border-top: 1px solid #ccc; padding-top: 8px; }
-    .lbl-items { margin-top: 4px; color: #444; }
-    .lbl-note { margin-top: 6px; padding: 5px 8px; background: #fff7db; border: 1px solid #e0c97b; border-radius: 6px; font-weight: 600; }
-    @media print {
-      body { background: #fff; padding: 0; }
-      .print-bar { display: none !important; }
-      .lbl-card { margin: 0 auto; max-width: 100%; border-radius: 0; }
-    }
-  </style>
-</head>
-<body>
-  <div class="print-bar">
-    <span>پیش‌نمایش برچسب پستی (${fa(ordersList.length)} مرسوله)</span>
-    <button onclick="window.print()">چاپ برچسب‌ها</button>
-  </div>
-  ${labelsHtml}
-  <script>setTimeout(() => { window.print(); }, 350);<\/script>
-</body>
-</html>`);
-    win.document.close();
-  }
+  function openInvoicePrintWindow(ordersList) { return runUnifiedPrint(ordersList, 'invoice'); }
+  function openShippingLabelWindow(ordersList) { return runUnifiedPrint(ordersList, 'label'); }
+  function openThermalPrintWindow(ordersList) { return runUnifiedPrint(ordersList, 'thermal'); }
 
   async function printOrdersByIds(ids, mode = 'invoice') {
     try {
-      toast(mode === 'label' ? 'در حال آماده‌سازی برچسب پستی…' : 'در حال آماده‌سازی فاکتور برای چاپ…');
+      const labels = { thermal: 'در حال آماده‌سازی فیش حرارتی…', label: 'در حال آماده‌سازی برچسب پستی…', invoice: 'در حال آماده‌سازی فاکتور برای چاپ…' };
+      toast(labels[mode] || labels.invoice);
       const data = await api('rasadkhaneh_get_orders_batch', { ids });
-      if (mode === 'label') openShippingLabelWindow(data.orders || []);
-      else openInvoicePrintWindow(data.orders || []);
+      await runUnifiedPrint(data.orders || [], mode);
     } catch (e) {
       console.error(e);
       toast(e.message || 'خطا در دریافت اطلاعات چاپ');
     }
   }
+
+  window.addEventListener('rasadkhaneh:orders-printed', e => {
+    const detail = e && e.detail;
+    if (!detail || !detail.updated) return;
+    if (state.openDetail && detail.updated[state.openDetail.id]) {
+      state.openDetail.printedTypes = detail.updated[state.openDetail.id];
+    }
+    if (state.pageOrderDetail && detail.updated[state.pageOrderDetail.id]) {
+      state.pageOrderDetail.printedTypes = detail.updated[state.pageOrderDetail.id];
+    }
+  });
 
   /* ================= Toast ================= */
   let toastTimer;
@@ -2890,6 +2687,7 @@
     const ids = Array.from(state.selected);
     if (!ids.length) return;
     if (bulk === 'clear') { state.selected.clear(); renderTable(); return; }
+    if (bulk === 'thermal') { await printOrdersByIds(ids, 'thermal'); return; }
     if (bulk === 'print') { await printOrdersByIds(ids, 'invoice'); return; }
     if (bulk === 'label') { await printOrdersByIds(ids, 'label'); return; }
     if (bulk === 'export') { openExportModal(); return; }
@@ -3230,7 +3028,7 @@
 
   /* ================= Section Navigation ================= */
   function switchSection(name, pushHistory = true) {
-    const allowed = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'settings'];
+    const allowed = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'print-studio', 'settings'];
     if (!allowed.includes(name)) name = 'orders';
     state.section = name;
     state.pageOrderId = null;
@@ -3249,7 +3047,7 @@
 
     updateBulkBar();
 
-    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', settings: 'تنظیمات' };
+    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', 'print-studio': 'استودیو چاپ', settings: 'تنظیمات' };
     const crumb = document.querySelector('.crumbs .crumb-text');
     if (crumb) crumb.textContent = titles[name] || 'رصدخانه';
 
@@ -3260,6 +3058,7 @@
       renderTrackingLivePreview();
       probeSiteThemeStyle();
     }
+    if (name === 'print-studio' && window.RasadkhanehPrintStudio) window.RasadkhanehPrintStudio.onOpen();
     if (name === 'orders') setTimeout(renderKpiCharts, 50);
   }
 
@@ -5430,6 +5229,13 @@
         return;
       }
 
+      const prTh = e.target.closest('[data-print-thermal]');
+      if (prTh) {
+        if (state.openDetail && +state.openDetail.id === +prTh.dataset.printThermal) openThermalPrintWindow([state.openDetail]);
+        else printOrdersByIds([+prTh.dataset.printThermal], 'thermal');
+        return;
+      }
+
       const pr = e.target.closest('[data-print]');
       if (pr) {
         if (state.openDetail && +state.openDetail.id === +pr.dataset.print) openInvoicePrintWindow([state.openDetail]);
@@ -5647,6 +5453,14 @@
       const copyBtn = e.target.closest('[data-copy-val]');
       if (copyBtn) {
         copyToClipboard(copyBtn.dataset.copyVal, copyBtn, copyBtn.dataset.copyLbl || 'اطلاعات');
+        return;
+      }
+
+      const prTh = e.target.closest('[data-od-thermal]');
+      if (prTh) {
+        const oid = +prTh.dataset.odThermal;
+        if (state.pageOrderDetail && +state.pageOrderDetail.id === oid) openThermalPrintWindow([state.pageOrderDetail]);
+        else printOrdersByIds([oid], 'thermal');
         return;
       }
 

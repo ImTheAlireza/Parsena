@@ -229,6 +229,75 @@
   }
 
   function buildCustomerInvoiceHtml(o, autoPrint = false) {
+    if (cfg.printInvoiceConfig && window.RasadkhanehPrintEngine) {
+      const eng = window.RasadkhanehPrintEngine;
+      const mappedOrder = {
+        id: o.id,
+        orderNumber: o.orderNumber || o.id,
+        status: o.status || '',
+        statusLabel: o.statusLabel || '',
+        date: o.date || '',
+        time: o.time || '',
+        name: o.recipient || '—',
+        phone: o.phone || '',
+        email: '',
+        addr: o.destination || '—',
+        postcode: o.postcode || '',
+        pay: o.paymentMethod || '—',
+        shippingMethod: o.shippingMethod || '—',
+        trackingCode: o.trackingCode || '',
+        customerTrackingUrl: window.location.href,
+        customerNote: '',
+        subtotal: Number(o.subtotal || 0),
+        ship: Number(o.shippingTotal || 0),
+        tax: Number(o.taxTotal || 0),
+        disc: Number(o.discountTotal || 0),
+        refunded: Number(o.refundedTotal || 0),
+        total: Number(o.total || 0),
+        isPaid: o.status === 'processing' || o.status === 'completed',
+        fees: [],
+        items: (o.items || []).map(it => ({
+          n: it.name || '',
+          sku: it.sku || '',
+          q: Number(it.qty || 1),
+          p: Number(it.qty ? (Number(it.total || 0) / Number(it.qty)) : (it.total || 0)),
+          sub: Number(it.total || 0),
+          t: Number(it.total || 0),
+          disc: 0,
+          meta: [],
+          img: it.img || ''
+        }))
+      };
+      const rendered = eng.renderInvoice([mappedOrder], cfg.printInvoiceConfig, {
+        currency: o.currency || 'تومان',
+        env: { siteName: cfg.siteName, siteUrl: window.location.origin, fontUrl: cfg.fontUrl, store: cfg.store }
+      });
+      const orderNumFa = faDigits(o.orderNumber || o.id);
+      return `<!DOCTYPE html><html dir="rtl" lang="fa"><head><meta charset="UTF-8"><title>فاکتور سفارش #${esc(orderNumFa)}</title><style>
+        ${cfg.fontUrl ? `@font-face{font-family:'Vazirmatn';src:url('${esc(cfg.fontUrl)}') format('woff2');font-weight:100 900}` : ''}
+        ${rendered.pageCss || ''}
+        *{box-sizing:border-box;font-family:'Vazirmatn',Tahoma,Arial,sans-serif}
+        body{margin:0;padding:18px;background:#f4f4f7;color:#111}
+        .bar{max-width:820px;margin:0 auto 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1b1b22;color:#fff;padding:10px 16px;border-radius:12px}
+        .bar-btns{display:flex;gap:8px}
+        .bar button{border:0;padding:7px 16px;border-radius:8px;font-weight:700;cursor:pointer;font-size:12.5px}
+        .bar .p-btn{background:#e01b48;color:#fff}
+        .bar .d-btn{background:#32323d;color:#fff}
+        .rh-inv-sheet{margin:0 auto;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+        ${rendered.css || ''}
+        @media print{body{background:#fff;padding:0}.bar{display:none!important}.rh-inv-sheet{box-shadow:none;margin:0}}
+      </style></head><body>
+        <div class="bar">
+          <span>فاکتور سفارش #${esc(orderNumFa)}</span>
+          <div class="bar-btns">
+            <button class="d-btn" data-invoice-filename="${esc('invoice-' + (o.orderNumber || o.id) + '.html')}" onclick="(function(btn){var b=new Blob([document.documentElement.outerHTML],{type:'text/html;charset=utf-8'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=btn.getAttribute('data-invoice-filename')||'invoice.html';a.click();})(this)">دانلود فایل فاکتور</button>
+            <button class="p-btn" onclick="window.print()">چاپ / ذخیره PDF</button>
+          </div>
+        </div>
+        ${rendered.bodyHtml}
+        ${autoPrint ? '<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},350);});<\/script>' : ''}
+      </body></html>`;
+    }
     const store = CFG.store || {};
     const site = store.name || CFG.siteName || 'فروشگاه';
     const fontFaceCss = CFG.fontUrl
