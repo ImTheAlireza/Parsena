@@ -683,3 +683,161 @@
 .rasadkhaneh-root #psPreviewMount .rh-th-tbl tbody tr:last-child td {
   border-bottom: 0;
 }
+
+/* ==================== Share Public Invoice Modal ==================== */
+.rasadkhaneh-root .rh-share-modal[hidden] {
+  display: none !important;
+}
+.rasadkhaneh-root .rh-share-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.rasadkhaneh-root .rh-share-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(14, 13, 18, .56);
+  backdrop-filter: blur(3px);
+}
+.rasadkhaneh-root .rh-share-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 490px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-pop, 0 24px 54px rgba(0, 0, 0, .38));
+  padding: 20px 22px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rasadkhaneh-root .rh-share-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rasadkhaneh-root .rh-share-title-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.rasadkhaneh-root .rh-share-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--accent-soft, color-mix(in srgb, var(--accent) 14%, transparent));
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.rasadkhaneh-root .rh-share-head h3 {
+  margin: 0 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  color: var(--ink) !important;
+  line-height: 1.4;
+}
+.rasadkhaneh-root .rh-share-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted, var(--ink-3));
+  line-height: 1.6;
+}
+.rasadkhaneh-root .rh-share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rasadkhaneh-root .rh-share-url-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.rasadkhaneh-root .rh-share-url-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--border) !important;
+  background: var(--surface-2) !important;
+  color: var(--ink) !important;
+  font-size: 12px !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+  text-align: left !important;
+  box-shadow: none !important;
+}
+.rasadkhaneh-root .rh-share-url-input:focus {
+  outline: none !important;
+  border-color: var(--accent-line, var(--accent)) !important;
+  box-shadow: var(--ring, 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent)) !important;
+}
+.rasadkhaneh-root .rh-share-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-soft, var(--border));
+}
+.rasadkhaneh-root .rh-share-ttl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.rasadkhaneh-root .rh-share-select {
+  min-width: 145px;
+}
+.rasadkhaneh-root .rh-share-select select {
+  height: 34px;
+  line-height: 1.4;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.rasadkhaneh-root .rh-share-meta {
+  font-size: 11.5px;
+  color: var(--muted, var(--ink-3));
+}
+.rasadkhaneh-root .rh-share-meta.is-revoked {
+  color: var(--danger);
+  font-weight: 600;
+}
+.rasadkhaneh-root .rh-share-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-soft, var(--border));
+}
+.rasadkhaneh-root .rh-share-danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 32%, var(--border));
+}
+.rasadkhaneh-root .rh-share-danger:hover:not(:disabled) {
+  background: var(--danger-bg, rgba(220, 38, 38, .1));
+  color: var(--danger);
+}
+.rasadkhaneh-root .icon-btn.has-share-link {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+@media (max-width: 560px) {
+  .rasadkhaneh-root .rh-share-url-row { flex-wrap: wrap; }
+  .rasadkhaneh-root .rh-share-url-input { width: 100%; }
+}

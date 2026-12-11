@@ -1777,6 +1777,59 @@ if ( '' === $currency_sym ) {
 <div class="scrim" id="customerScrim"></div>
 <aside class="drawer drawer-wide" id="customerDrawer" role="dialog" aria-modal="true" aria-labelledby="custDrawerTitle"></aside>
 
+<!-- Share Public Invoice Modal -->
+<div class="rh-share-modal" id="rhShareInvoiceModal" role="dialog" aria-modal="true" aria-labelledby="rhShareModalTitle" hidden>
+  <div class="rh-share-backdrop" data-close-share-modal></div>
+  <div class="rh-share-dialog">
+    <div class="rh-share-head">
+      <div class="rh-share-title-wrap">
+        <span class="rh-share-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <div>
+          <h3 id="rhShareModalTitle">لینک اشتراک فاکتور <span id="rhShareOrderNum" class="num"></span></h3>
+          <p class="rh-share-sub">مشتری بدون نیاز به ورود به سایت می‌تواند فاکتور این سفارش را ببیند و چاپ کند.</p>
+        </div>
+      </div>
+      <button type="button" class="icon-btn" data-close-share-modal aria-label="بستن">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="rh-share-body">
+      <div class="rh-share-url-row">
+        <input type="text" id="rhShareUrlInput" class="rh-share-url-input" dir="ltr" readonly placeholder="در حال آماده‌سازی لینک…">
+        <button type="button" class="btn primary" id="rhShareCopyBtn">کپی لینک</button>
+        <a class="btn" id="rhShareOpenLink" href="#" target="_blank" rel="noopener noreferrer" title="باز کردن فاکتور در تب جدید">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
+        </a>
+      </div>
+
+      <div class="rh-share-controls">
+        <div class="rh-share-ttl">
+          <label for="rhShareTtlSelect">مدت اعتبار لینک</label>
+          <div class="select rh-share-select">
+            <select id="rhShareTtlSelect" aria-label="مدت اعتبار لینک">
+              <option value="0">دائمی (بدون انقضا)</option>
+              <option value="7">۷ روز</option>
+              <option value="30">۳۰ روز</option>
+              <option value="90">۹۰ روز</option>
+            </select>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+        </div>
+        <div class="rh-share-meta" id="rhShareMetaText"></div>
+      </div>
+    </div>
+
+    <div class="rh-share-foot">
+      <button type="button" class="btn" id="rhShareRegenBtn" title="ساخت لینک جدید و ابطال لینک قبلی">ساخت لینک جدید</button>
+      <button type="button" class="btn rh-share-danger" id="rhShareRevokeBtn">ابطال لینک</button>
+      <button type="button" class="btn" data-close-share-modal style="margin-inline-start:auto">بستن</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
   <span id="toastMsg"></span>

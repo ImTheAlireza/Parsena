@@ -1222,6 +1222,9 @@
             <button type="button" class="icon-btn" data-print-label="${o.id}" title="${(o.printedTypes && o.printedTypes.label) ? 'چاپ برچسب پستی (چاپ‌شده ✓)' : 'چاپ برچسب پستی'}" aria-label="چاپ برچسب پستی">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
             </button>
+            <button type="button" class="icon-btn${(o.invoiceShare && !o.invoiceShare.isExpired) ? ' has-share-link' : ''}" data-share-invoice="${o.id}" data-order-num="${esc(o.num || o.id)}" title="${(o.invoiceShare && !o.invoiceShare.isExpired) ? 'لینک اشتراک فاکتور (فعال)' : 'ایجاد لینک اشتراک فاکتور بدون نیاز به ورود'}" aria-label="لینک اشتراک فاکتور">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </button>
           </div>
         </section>
 
@@ -1778,6 +1781,10 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
             برچسب پستی
           </button>
+          <button type="button" class="btn" data-od-share-invoice="${o.id}" data-order-num="${esc(o.num || o.id)}" title="ایجاد یا مدیریت لینک عمومی فاکتور بدون نیاز به ورود">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            لینک فاکتور${(o.invoiceShare && !o.invoiceShare.isExpired) ? ' •' : ''}
+          </button>
           <a class="btn wc-native-btn" href="${esc(nativeWcUrl)}" title="مشاهده و ویرایش کامل در صفحه سفارش پیش‌فرض خود ووکامرس">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
             باز کردن در صفحه سفارش ووکامرس
@@ -2134,6 +2141,185 @@
   }
 
   function openInvoicePrintWindow(ordersList) { return runUnifiedPrint(ordersList, 'invoice'); }
+
+  /* ==================== Share Public Invoice Link Modal ==================== */
+  const shareModalState = { orderId: 0, orderNum: '', url: '', busy: false };
+
+  function syncOrderShareCache(orderId, info) {
+    if (state.openDetail && +state.openDetail.id === +orderId) {
+      state.openDetail.invoiceShare = info;
+    }
+    if (state.pageOrderDetail && +state.pageOrderDetail.id === +orderId) {
+      state.pageOrderDetail.invoiceShare = info;
+    }
+    document.querySelectorAll(`[data-share-invoice="${orderId}"]`).forEach(btn => {
+      btn.classList.toggle('has-share-link', Boolean(info && info.url));
+    });
+  }
+
+  function formatShareExpiryText(expiresAt) {
+    const ts = Number(expiresAt || 0);
+    if (!ts) return 'وضعیت: فعال · دائمی (بدون انقضا)';
+    try {
+      const dt = new Date(ts * 1000);
+      const faDate = new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }).format(dt);
+      return 'وضعیت: فعال · معتبر تا ' + faDate;
+    } catch (_) {
+      return 'وضعیت: فعال';
+    }
+  }
+
+  function setShareModalBusy(isBusy) {
+    shareModalState.busy = isBusy;
+    const modal = $('#rhShareInvoiceModal');
+    if (!modal) return;
+    ['#rhShareCopyBtn', '#rhShareTtlSelect', '#rhShareRegenBtn', '#rhShareRevokeBtn'].forEach(sel => {
+      const el = $(sel);
+      if (el) el.disabled = isBusy;
+    });
+  }
+
+  function closeShareInvoiceModal() {
+    const modal = $('#rhShareInvoiceModal');
+    if (modal) modal.hidden = true;
+    shareModalState.orderId = 0;
+  }
+
+  async function requestShareInvoiceLink(opts = {}) {
+    const orderId = shareModalState.orderId;
+    if (!orderId) return;
+    const urlInput = $('#rhShareUrlInput');
+    const openLink = $('#rhShareOpenLink');
+    const ttlSel = $('#rhShareTtlSelect');
+    const metaEl = $('#rhShareMetaText');
+    const copyBtn = $('#rhShareCopyBtn');
+    const revokeBtn = $('#rhShareRevokeBtn');
+
+    setShareModalBusy(true);
+    if (urlInput && !shareModalState.url) urlInput.value = 'در حال ساخت لینک امن…';
+    if (metaEl) { metaEl.classList.remove('is-revoked'); metaEl.textContent = 'در حال ارتباط با سرور…'; }
+
+    try {
+      const params = { order_id: orderId };
+      if (opts.ttlDays !== undefined && opts.ttlDays !== null) params.ttl_days = opts.ttlDays;
+      if (opts.regenerate) params.regenerate = 1;
+
+      const data = await api('rasadkhaneh_get_invoice_share_link', params);
+      shareModalState.url = data.url || '';
+
+      if (urlInput) urlInput.value = shareModalState.url;
+      if (openLink) {
+        openLink.href = shareModalState.url || '#';
+        openLink.style.pointerEvents = shareModalState.url ? '' : 'none';
+        openLink.style.opacity = shareModalState.url ? '' : '.5';
+      }
+      if (ttlSel && data.ttlDays !== undefined) ttlSel.value = String(data.ttlDays);
+      if (metaEl) {
+        metaEl.classList.remove('is-revoked');
+        metaEl.textContent = formatShareExpiryText(data.expiresAt);
+      }
+      if (revokeBtn) revokeBtn.hidden = false;
+
+      syncOrderShareCache(orderId, {
+        url: data.url,
+        createdAt: data.createdAt || 0,
+        expiresAt: data.expiresAt || 0,
+        isExpired: false
+      });
+
+      if (opts.autoCopy && shareModalState.url) {
+        copyToClipboard(shareModalState.url, copyBtn, 'لینک فاکتور');
+      } else if (data.message) {
+        toast(data.message);
+      }
+    } catch (err) {
+      if (urlInput) urlInput.value = '';
+      if (metaEl) {
+        metaEl.classList.add('is-revoked');
+        metaEl.textContent = err.message || 'خطا در ایجاد لینک اشتراک فاکتور';
+      }
+      toast(err.message || 'خطا در ایجاد لینک اشتراک فاکتور');
+    } finally {
+      setShareModalBusy(false);
+    }
+  }
+
+  async function revokeShareInvoiceLink() {
+    const orderId = shareModalState.orderId;
+    if (!orderId || shareModalState.busy) return;
+    setShareModalBusy(true);
+    try {
+      const data = await api('rasadkhaneh_revoke_invoice_share_link', { order_id: orderId });
+      shareModalState.url = '';
+      const urlInput = $('#rhShareUrlInput');
+      const openLink = $('#rhShareOpenLink');
+      const metaEl = $('#rhShareMetaText');
+      const revokeBtn = $('#rhShareRevokeBtn');
+      if (urlInput) urlInput.value = '';
+      if (openLink) { openLink.href = '#'; openLink.style.pointerEvents = 'none'; openLink.style.opacity = '.5'; }
+      if (metaEl) {
+        metaEl.classList.add('is-revoked');
+        metaEl.textContent = 'لینک این فاکتور باطل شده است. برای ساخت مجدد روی «ساخت لینک جدید» کلیک کنید.';
+      }
+      if (revokeBtn) revokeBtn.hidden = true;
+      syncOrderShareCache(orderId, null);
+      toast(data.message || 'لینک اشتراک فاکتور باطل شد.');
+    } catch (err) {
+      toast(err.message || 'خطا در ابطال لینک');
+    } finally {
+      setShareModalBusy(false);
+    }
+  }
+
+  function openShareInvoiceModal(orderId, orderNum) {
+    const modal = $('#rhShareInvoiceModal');
+    if (!modal || !orderId) return;
+    shareModalState.orderId = Number(orderId);
+    shareModalState.orderNum = orderNum ? String(orderNum) : String(orderId);
+    shareModalState.url = '';
+    const numEl = $('#rhShareOrderNum');
+    if (numEl) numEl.textContent = '#' + fa(shareModalState.orderNum);
+    modal.hidden = false;
+    requestShareInvoiceLink({ autoCopy: true });
+  }
+
+  (function bindShareInvoiceModalEvents() {
+    const modal = $('#rhShareInvoiceModal');
+    if (!modal) return;
+    modal.addEventListener('click', e => {
+      if (e.target.closest('[data-close-share-modal]')) {
+        closeShareInvoiceModal();
+        return;
+      }
+      if (e.target.closest('#rhShareCopyBtn')) {
+        if (shareModalState.url) copyToClipboard(shareModalState.url, $('#rhShareCopyBtn'), 'لینک فاکتور');
+        return;
+      }
+      if (e.target.closest('#rhShareRegenBtn')) {
+        const ttlSel = $('#rhShareTtlSelect');
+        requestShareInvoiceLink({
+          ttlDays: ttlSel ? Number(ttlSel.value) : undefined,
+          regenerate: true,
+          autoCopy: true
+        });
+        return;
+      }
+      if (e.target.closest('#rhShareRevokeBtn')) {
+        revokeShareInvoiceLink();
+      }
+    });
+    const ttlSel = $('#rhShareTtlSelect');
+    if (ttlSel) {
+      ttlSel.addEventListener('change', () => {
+        if (!shareModalState.orderId || shareModalState.busy) return;
+        requestShareInvoiceLink({ ttlDays: Number(ttlSel.value), autoCopy: false });
+      });
+    }
+    const urlInput = $('#rhShareUrlInput');
+    if (urlInput) {
+      urlInput.addEventListener('focus', () => urlInput.select());
+    }
+  })();
   function openShippingLabelWindow(ordersList) { return runUnifiedPrint(ordersList, 'label'); }
   function openThermalPrintWindow(ordersList) { return runUnifiedPrint(ordersList, 'thermal'); }
 
@@ -5250,6 +5436,12 @@
         return;
       }
 
+      const shareInv = e.target.closest('[data-share-invoice]');
+      if (shareInv) {
+        openShareInvoiceModal(+shareInv.dataset.shareInvoice, shareInv.dataset.orderNum || '');
+        return;
+      }
+
       const restoreDrw = e.target.closest('[data-restore-drawer]');
       if (restoreDrw) {
         restoreSingleOrder(+restoreDrw.dataset.restoreDrawer);
@@ -5480,6 +5672,12 @@
         return;
       }
 
+      const shareInv = e.target.closest('[data-od-share-invoice]');
+      if (shareInv) {
+        openShareInvoiceModal(+shareInv.dataset.odShareInvoice, shareInv.dataset.orderNum || '');
+        return;
+      }
+
       if (e.target.closest('#odToggleEditBtn') || e.target.closest('#odCancelEditBtn')) {
         const form = $('#odEditDetailsForm');
         if (form) form.hidden = !form.hidden;
@@ -5652,6 +5850,7 @@
         if ($('#jalaliPickerPop')) $('#jalaliPickerPop').hidden = true;
         return;
       }
+      if ($('#rhShareInvoiceModal') && !$('#rhShareInvoiceModal').hidden) { closeShareInvoiceModal(); return; }
       if ($('#exportModal') && !$('#exportModal').hidden) { closeExportModal(); return; }
       if ($('#bulkStatusModal') && !$('#bulkStatusModal').hidden) { closeBulkStatusModal(); return; }
       if ($('#quickOrderDrawer')?.classList.contains('open')) { closeQuickOrderDrawer(); return; }

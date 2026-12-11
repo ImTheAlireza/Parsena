@@ -349,6 +349,15 @@
           <span>ثبت خودکار وضعیت «چاپ‌شده» روی سفارش</span>
           <label class="rh-switch"><input type="checkbox" data-bind-bool="auto_mark_printed" ${state.settings.auto_mark_printed ? 'checked' : ''}><span></span></label>
         </label>
+        <div class="ps-field" style="margin-top:8px">
+          <label>مدت اعتبار پیش‌فرض لینک اشتراک فاکتور</label>
+          <select data-bind="invoice_share_default_ttl" data-type="int">
+            <option value="0" ${Number(state.settings.invoice_share_default_ttl) === 0 ? 'selected' : ''}>دائمی (بدون انقضا)</option>
+            <option value="7" ${Number(state.settings.invoice_share_default_ttl) === 7 ? 'selected' : ''}>۷ روز</option>
+            <option value="30" ${Number(state.settings.invoice_share_default_ttl ?? 30) === 30 ? 'selected' : ''}>۳۰ روز (پیشنهادی)</option>
+            <option value="90" ${Number(state.settings.invoice_share_default_ttl) === 90 ? 'selected' : ''}>۹۰ روز</option>
+          </select>
+        </div>
         <label class="ps-switch-row">
           <span>اعمال قالب استودیو روی فاکتور صفحه پیگیری مشتری</span>
           <label class="rh-switch"><input type="checkbox" data-bind-bool="sync_tracking_invoice" ${state.settings.sync_tracking_invoice ? 'checked' : ''}><span></span></label>

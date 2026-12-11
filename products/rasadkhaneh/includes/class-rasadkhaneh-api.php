@@ -655,6 +655,7 @@ class Rasadkhaneh_API {
 		$row['isPaid']              = method_exists( $order, 'is_paid' ) ? (bool) $order->is_paid() : false;
 		$printed_meta               = class_exists( 'Rasadkhaneh_Print' ) ? $order->get_meta( Rasadkhaneh_Print::PRINTED_META_KEY, true ) : array();
 		$row['printedTypes']        = is_array( $printed_meta ) ? $printed_meta : array();
+		$row['invoiceShare']        = class_exists( 'Rasadkhaneh_Print' ) ? Rasadkhaneh_Print::get_existing_share_info( $order ) : null;
 		return $row;
 	}
 

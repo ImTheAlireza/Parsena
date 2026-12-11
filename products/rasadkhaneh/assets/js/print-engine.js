@@ -285,7 +285,7 @@
       .rh-th-head { text-align: center; }
       .rh-th-head.align-right { text-align: right; }
       .rh-th-head.align-left { text-align: left; }
-      .rh-th-logo { display: inline-block; max-width: ${logoWidth}px; max-height: 64px; object-fit: contain; margin-bottom: 4px; ${logoFilter} }
+      .rh-th-logo { display: inline-block; width: auto; height: auto; max-width: min(${logoWidth}px, 100%); max-height: ${logoWidth}px; object-fit: contain; margin-bottom: 4px; ${logoFilter} }
       .rh-th-store { font-size: 1.28em; font-weight: 900; letter-spacing: -0.2px; }
       .rh-th-tag { font-size: 0.85em; margin-top: 2px; }
       .rh-th-contact { font-size: 0.82em; margin-top: 3px; }
@@ -575,7 +575,7 @@
       .rh-lbl-top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
       .rh-lbl-brand-row { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
       .rh-lbl-brand-txt { min-width: 0; flex: 1; }
-      .rh-lbl-logo { max-width: ${Math.min(logoWidth, isCompactRoll ? 64 : logoWidth)}px; max-height: ${isCompactRoll ? 32 : 42}px; object-fit: contain; flex-shrink: 0; ${style.monochrome ? 'filter:grayscale(100%) contrast(140%);' : ''} }
+      .rh-lbl-logo { display: block; width: auto; height: auto; max-width: min(${logoWidth}px, 100%); max-height: ${logoWidth}px; object-fit: contain; flex-shrink: 0; ${style.monochrome ? 'filter:grayscale(100%) contrast(140%);' : ''} }
       .rh-lbl-brand { font-size: 1.18em; font-weight: 900; color: ${accent}; line-height: 1.25; }
       .rh-lbl-sub { font-size: 0.82em; color: #444; line-height: 1.3; }
       .rh-lbl-pay { padding: 3px 8px; border-radius: ${Math.max(4, radius - 3)}px; font-weight: 900; font-size: 0.86em; border: 1.6px solid ${accent}; text-align: center; line-height: 1.35; }
@@ -815,16 +815,16 @@
       .rh-inv-head {
         display: flex;
         justify-content: space-between;
-        align-items: flex-start;
+        align-items: center;
         gap: 14px;
-        padding-bottom: 12px;
+        padding-bottom: 10px;
         border-bottom: 2.5px solid ${accent};
       }
       .rh-inv-head.layout-centered { flex-direction: column; align-items: center; text-align: center; }
       .rh-inv-head.layout-centered .rh-inv-meta { text-align: center; display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; }
       .rh-inv-head.layout-boxed { background: #f8fafc; border: 1.5px solid #cbd5e1; border-bottom: 3px solid ${accent}; border-radius: ${radius}px; padding: 12px 16px; }
-      .rh-inv-brand-box { display: flex; align-items: center; gap: 12px; }
-      .rh-inv-logo { max-width: ${logoWidth}px; max-height: 60px; object-fit: contain; }
+      .rh-inv-brand-box { display: flex; align-items: center; gap: 10px; }
+      .rh-inv-logo { display: block; width: auto; height: auto; max-width: min(${logoWidth}px, 100%); max-height: ${logoWidth}px; object-fit: contain; flex-shrink: 0; }
       .rh-inv-store { font-size: 1.5em; font-weight: 900; color: #0f172a; margin: 0; }
       .rh-inv-title { font-size: 0.98em; font-weight: 700; color: ${accent}; margin-top: 2px; }
       .rh-inv-sub { font-size: 0.85em; color: #64748b; }
@@ -846,9 +846,9 @@
       .rh-inv-totals { width: 280px; max-width: 100%; margin-right: auto; border: 1px solid #cbd5e1; border-radius: ${radius}px; padding: 10px 14px; background: #fafafa; }
       .rh-inv-trow { display: flex; justify-content: space-between; padding: 3.5px 0; font-size: 0.94em; }
       .rh-inv-trow.grand { border-top: 2px solid ${accent}; margin-top: 6px; padding-top: 7px; font-size: 1.1em; font-weight: 900; color: #0f172a; }
-      .rh-inv-sigs { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 8px; padding-top: 10px; }
+      .rh-inv-sigs { display: flex; justify-content: space-between; align-items: stretch; gap: 16px; margin-top: 8px; padding-top: 10px; }
       .rh-inv-sig-box { flex: 1; text-align: center; min-height: 70px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border: 1px dashed #cbd5e1; border-radius: ${radius}px; padding: 8px; position: relative; }
-      .rh-inv-stamp { max-width: ${stampWidth}px; max-height: 76px; object-fit: contain; opacity: ${stampOpacity}; margin-bottom: 4px; }
+      .rh-inv-stamp { display: block; width: auto; height: auto; max-width: ${stampWidth}px; max-height: ${stampWidth}px; object-fit: contain; opacity: ${stampOpacity}; margin-bottom: 6px; }
       .rh-inv-codes { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 6px; }
       .rh-inv-foot { border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 0.86em; color: #475569; margin-top: auto; }
       .rh-inv-policy { margin-bottom: 4px; line-height: 1.55; }

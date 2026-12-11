@@ -16,6 +16,9 @@ class Rasadkhaneh_Print {
 	const OPTION_KEY       = 'rasadkhaneh_print_templates';
 	const SCHEMA_VERSION   = 1;
 	const PRINTED_META_KEY = '_rasadkhaneh_printed_types';
+	const SHARE_TOKEN_META   = '_rasadkhaneh_invoice_share_token';
+	const SHARE_CREATED_META = '_rasadkhaneh_invoice_share_created';
+	const SHARE_EXPIRES_META = '_rasadkhaneh_invoice_share_expires';
 
 	private static $instance      = null;
 	private static $settings_memo = null;
@@ -34,10 +37,13 @@ class Rasadkhaneh_Print {
 			'rasadkhaneh_save_print_settings',
 			'rasadkhaneh_reset_print_settings',
 			'rasadkhaneh_mark_printed',
+			'rasadkhaneh_get_invoice_share_link',
+			'rasadkhaneh_revoke_invoice_share_link',
 		);
 		foreach ( $actions as $action ) {
 			add_action( 'wp_ajax_' . $action, array( $this, $action ) );
 		}
+		add_action( 'template_redirect', array( $this, 'maybe_render_public_invoice' ), 1 );
 	}
 
 	/**
@@ -61,6 +67,7 @@ class Rasadkhaneh_Print {
 			'quick_print_default'   => 'invoice',
 			'auto_mark_printed'     => 1,
 			'sync_tracking_invoice' => 1,
+			'invoice_share_default_ttl' => 30,
 			'shared'                => array(
 				'store_name'      => '',
 				'tagline'         => '',
@@ -631,6 +638,7 @@ class Rasadkhaneh_Print {
 			'quick_print_default'   => $this->sanitize_enum( $raw['quick_print_default'] ?? $defaults['quick_print_default'], array( 'thermal', 'label', 'invoice' ), 'invoice' ),
 			'auto_mark_printed'     => isset( $raw['auto_mark_printed'] ) ? ( ! empty( $raw['auto_mark_printed'] ) ? 1 : 0 ) : $defaults['auto_mark_printed'],
 			'sync_tracking_invoice' => isset( $raw['sync_tracking_invoice'] ) ? ( ! empty( $raw['sync_tracking_invoice'] ) ? 1 : 0 ) : $defaults['sync_tracking_invoice'],
+			'invoice_share_default_ttl' => in_array( (int) ( $raw['invoice_share_default_ttl'] ?? $defaults['invoice_share_default_ttl'] ), array( 0, 7, 30, 90 ), true ) ? (int) ( $raw['invoice_share_default_ttl'] ?? $defaults['invoice_share_default_ttl'] ) : 30,
 		);
 
 		$out['shared']  = $this->sanitize_shared( $raw['shared'] ?? array(), $defaults['shared'] );
@@ -1030,5 +1038,415 @@ class Rasadkhaneh_Print {
 				'updated' => $updated,
 			)
 		);
+	}
+
+	/* ================= Public Shareable Invoice Link (No Login Required) ================= */
+
+	/**
+	 * Build a public share URL for an order and token.
+	 *
+	 * @param int    $order_id Order ID.
+	 * @param string $token    32-char hex token.
+	 * @return string
+	 */
+	public static function build_share_url( $order_id, $token ) {
+		return add_query_arg(
+			array(
+				'rasadkhaneh_invoice' => absint( $order_id ),
+				'token'               => $token,
+			),
+			home_url( '/' )
+		);
+	}
+
+	/**
+	 * Return active share info for an order if a non-expired token already exists.
+	 *
+	 * @param WC_Order $order WooCommerce order.
+	 * @return array|null
+	 */
+	public static function get_existing_share_info( $order ) {
+		if ( ! ( $order instanceof WC_Order ) || ( $order instanceof WC_Order_Refund ) ) {
+			return null;
+		}
+		$token = (string) $order->get_meta( self::SHARE_TOKEN_META, true );
+		if ( ! preg_match( '/^[a-f0-9]{32}$/', $token ) ) {
+			return null;
+		}
+		$created = (int) $order->get_meta( self::SHARE_CREATED_META, true );
+		$expires = (int) $order->get_meta( self::SHARE_EXPIRES_META, true );
+		$expired = ( $expires > 0 && time() > $expires );
+		return array(
+			'url'       => self::build_share_url( $order->get_id(), $token ),
+			'createdAt' => $created,
+			'expiresAt' => $expires,
+			'isExpired' => $expired,
+		);
+	}
+
+	/**
+	 * Generate a cryptographically secure 32-char hex token.
+	 *
+	 * @return string
+	 */
+	private function generate_token() {
+		try {
+			return bin2hex( random_bytes( 16 ) );
+		} catch ( Exception $e ) {
+			return md5( wp_generate_password( 48, true, true ) . microtime( true ) . wp_rand() );
+		}
+	}
+
+	public function rasadkhaneh_get_invoice_share_link() {
+		$this->verify();
+
+		$order_id   = absint( $_POST['order_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$regenerate = ! empty( $_POST['regenerate'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$has_ttl    = isset( $_POST['ttl_days'] ) && '' !== (string) $_POST['ttl_days']; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$settings   = $this->get_settings();
+		$ttl_days   = $has_ttl ? (int) $_POST['ttl_days'] : (int) ( $settings['invoice_share_default_ttl'] ?? 30 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! in_array( $ttl_days, array( 0, 7, 30, 90 ), true ) ) {
+			$ttl_days = 30;
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! ( $order instanceof WC_Order ) || ( $order instanceof WC_Order_Refund ) || 'trash' === $order->get_status() ) {
+			wp_send_json_error( array( 'message' => __( 'سفارش معتبری یافت نشد.', 'rasadkhaneh' ) ), 404 );
+		}
+
+		$existing = self::get_existing_share_info( $order );
+		$need_new = $regenerate || null === $existing || ! empty( $existing['isExpired'] );
+
+		if ( $need_new ) {
+			$token   = $this->generate_token();
+			$now     = time();
+			$expires = $ttl_days > 0 ? ( $now + ( $ttl_days * DAY_IN_SECONDS ) ) : 0;
+			$order->update_meta_data( self::SHARE_TOKEN_META, $token );
+			$order->update_meta_data( self::SHARE_CREATED_META, $now );
+			$order->update_meta_data( self::SHARE_EXPIRES_META, $expires );
+			$order->save_meta_data();
+		} elseif ( $has_ttl ) {
+			$now     = time();
+			$expires = $ttl_days > 0 ? ( $now + ( $ttl_days * DAY_IN_SECONDS ) ) : 0;
+			$order->update_meta_data( self::SHARE_EXPIRES_META, $expires );
+			$order->save_meta_data();
+		}
+
+		$info = self::get_existing_share_info( $order );
+		wp_send_json_success(
+			array(
+				'orderId'   => $order_id,
+				'url'       => $info['url'],
+				'createdAt' => $info['createdAt'],
+				'expiresAt' => $info['expiresAt'],
+				'ttlDays'   => $ttl_days,
+				'message'   => $regenerate ? __( 'لینک جدید ساخته شد و لینک قبلی باطل گردید.', 'rasadkhaneh' ) : __( 'لینک اشتراک فاکتور آماده شد.', 'rasadkhaneh' ),
+			)
+		);
+	}
+
+	public function rasadkhaneh_revoke_invoice_share_link() {
+		$this->verify();
+
+		$order_id = absint( $_POST['order_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$order    = wc_get_order( $order_id );
+		if ( ! ( $order instanceof WC_Order ) || ( $order instanceof WC_Order_Refund ) ) {
+			wp_send_json_error( array( 'message' => __( 'سفارش یافت نشد.', 'rasadkhaneh' ) ), 404 );
+		}
+
+		$order->delete_meta_data( self::SHARE_TOKEN_META );
+		$order->delete_meta_data( self::SHARE_CREATED_META );
+		$order->delete_meta_data( self::SHARE_EXPIRES_META );
+		$order->save_meta_data();
+
+		wp_send_json_success(
+			array(
+				'orderId' => $order_id,
+				'message' => __( 'لینک اشتراک این فاکتور باطل شد.', 'rasadkhaneh' ),
+			)
+		);
+	}
+
+	/**
+	 * Public template_redirect handler for ?rasadkhaneh_invoice=<id>&token=<32hex>.
+	 */
+	public function maybe_render_public_invoice() {
+		if ( ! isset( $_GET['rasadkhaneh_invoice'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+
+		$order_id = absint( $_GET['rasadkhaneh_invoice'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$token    = isset( $_GET['token'] ) ? strtolower( trim( sanitize_text_field( wp_unslash( $_GET['token'] ) ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		if ( ! headers_sent() ) {
+			header( 'X-Robots-Tag: noindex, nofollow, noarchive', true );
+			header( 'Cache-Control: private, no-store, no-cache, must-revalidate', true );
+			header( 'Referrer-Policy: no-referrer', true );
+		}
+
+		if ( $order_id <= 0 || ! preg_match( '/^[a-f0-9]{32}$/', $token ) ) {
+			$this->render_public_invoice_error( 404, __( 'لینک فاکتور نامعتبر است', 'rasadkhaneh' ), __( 'نشانی واردشده کامل نیست یا فرمت معتبری ندارد.', 'rasadkhaneh' ) );
+			exit;
+		}
+
+		$order = wc_get_order( $order_id );
+		if ( ! ( $order instanceof WC_Order ) || ( $order instanceof WC_Order_Refund ) || 'trash' === $order->get_status() ) {
+			$this->render_public_invoice_error( 404, __( 'فاکتور یافت نشد', 'rasadkhaneh' ), __( 'سفارش مرتبط با این لینک یافت نشد یا حذف شده است.', 'rasadkhaneh' ) );
+			exit;
+		}
+
+		$stored_token = (string) $order->get_meta( self::SHARE_TOKEN_META, true );
+		if ( '' === $stored_token || ! hash_equals( $stored_token, $token ) ) {
+			$this->render_public_invoice_error( 403, __( 'لینک فاکتور باطل شده است', 'rasadkhaneh' ), __( 'این لینک دسترسی توسط فروشگاه غیرفعال یا جایگزین شده است.', 'rasadkhaneh' ) );
+			exit;
+		}
+
+		$expires = (int) $order->get_meta( self::SHARE_EXPIRES_META, true );
+		if ( $expires > 0 && time() > $expires ) {
+			$this->render_public_invoice_error( 410, __( 'مهلت اعتبار لینک به پایان رسیده است', 'rasadkhaneh' ), __( 'برای دریافت نسخه جدید فاکتور، با پشتیبانی فروشگاه تماس بگیرید.', 'rasadkhaneh' ) );
+			exit;
+		}
+
+		$this->render_public_invoice_page( $order );
+		exit;
+	}
+
+	/**
+	 * Build a privacy-safe order payload for public invoice rendering (no admin notes, IP, or CRM data).
+	 *
+	 * @param WC_Order $order WooCommerce order.
+	 * @return array
+	 */
+	private function build_public_order_payload( $order ) {
+		$items = array();
+		foreach ( $order->get_items() as $item ) {
+			$product  = is_callable( array( $item, 'get_product' ) ) ? $item->get_product() : false;
+			$sku      = $product ? $product->get_sku() : '';
+			$img      = '';
+			if ( $product && $product->get_image_id() ) {
+				$src = wp_get_attachment_image_src( $product->get_image_id(), 'thumbnail' );
+				$img = $src ? $src[0] : '';
+			}
+			$item_meta = array();
+			if ( is_callable( array( $item, 'get_formatted_meta_data' ) ) ) {
+				foreach ( (array) $item->get_formatted_meta_data( '_', true ) as $m ) {
+					if ( ! empty( $m->display_key ) && isset( $m->display_value ) ) {
+						$item_meta[] = array(
+							'k' => wp_strip_all_tags( (string) $m->display_key ),
+							'v' => wp_strip_all_tags( (string) $m->display_value ),
+						);
+					}
+				}
+			}
+			$qty       = max( 1, (int) $item->get_quantity() );
+			$unit      = (float) $order->get_item_subtotal( $item, false, false );
+			$line_sub  = $unit * $qty;
+			$line_tot  = (float) $order->get_line_total( $item, false, false );
+			$items[]   = array(
+				'n'    => $item->get_name(),
+				'sku'  => $sku,
+				'q'    => $qty,
+				'p'    => $unit,
+				'sub'  => $line_sub,
+				't'    => $line_tot,
+				'disc' => max( 0.0, $line_sub - $line_tot ),
+				'img'  => $img,
+				'meta' => $item_meta,
+			);
+		}
+
+		$fees = array();
+		if ( method_exists( $order, 'get_fees' ) ) {
+			foreach ( $order->get_fees() as $fee ) {
+				$fees[] = array(
+					'name'  => $fee->get_name(),
+					'total' => (float) $fee->get_total(),
+				);
+			}
+		}
+
+		$b_name   = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
+		$s_name   = trim( $order->get_shipping_first_name() . ' ' . $order->get_shipping_last_name() );
+		$name     = '' !== $b_name ? $b_name : ( '' !== $s_name ? $s_name : __( 'مشتری', 'rasadkhaneh' ) );
+		$addr_arr = array_filter(
+			array(
+				$order->get_shipping_city() ?: $order->get_billing_city(),
+				$order->get_shipping_address_1() ?: $order->get_billing_address_1(),
+				$order->get_shipping_address_2() ?: $order->get_billing_address_2(),
+			)
+		);
+		$postcode = $order->get_shipping_postcode() ?: $order->get_billing_postcode();
+		$created  = $order->get_date_created();
+		$date_str = $created ? Rasadkhaneh_Date::format( $created->getTimestamp(), 'date' ) : '';
+		$time_str = $created ? Rasadkhaneh_Date::format( $created->getTimestamp(), 'time' ) : '';
+		$status   = $order->get_status();
+		$st_lbl   = function_exists( 'wc_get_order_status_name' ) ? wc_get_order_status_name( $status ) : $status;
+
+		$tracking_code = (string) $order->get_meta( '_rasadkhaneh_tracking_code', true );
+		if ( '' === $tracking_code ) {
+			$tracking_code = (string) $order->get_meta( '_tracking_code', true );
+		}
+
+		$ship_methods = array();
+		foreach ( $order->get_shipping_methods() as $sm ) {
+			$ship_methods[] = $sm->get_name();
+		}
+
+		return array(
+			'id'                  => $order->get_id(),
+			'orderNumber'         => (string) $order->get_order_number(),
+			'status'              => $status,
+			'statusLabel'         => $st_lbl,
+			'date'                => $date_str,
+			'time'                => $time_str,
+			'name'                => $name,
+			'phone'               => (string) $order->get_billing_phone(),
+			'email'               => (string) $order->get_billing_email(),
+			'addr'                => implode( '، ', $addr_arr ),
+			'postcode'            => (string) $postcode,
+			'pay'                 => (string) $order->get_payment_method_title(),
+			'payMethod'           => (string) $order->get_payment_method(),
+			'isPaid'              => method_exists( $order, 'is_paid' ) ? (bool) $order->is_paid() : false,
+			'shippingMethod'      => ! empty( $ship_methods ) ? implode( '، ', $ship_methods ) : '—',
+			'trackingCode'        => $tracking_code,
+			'customerTrackingUrl' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_tracking_url( $order ) : '',
+			'customerNote'        => (string) $order->get_customer_note(),
+			'subtotal'            => (float) $order->get_subtotal(),
+			'ship'                => (float) $order->get_shipping_total(),
+			'tax'                 => (float) $order->get_total_tax(),
+			'disc'                => (float) $order->get_discount_total(),
+			'refunded'            => (float) $order->get_total_refunded(),
+			'total'               => (float) $order->get_total(),
+			'fees'                => $fees,
+			'items'               => $items,
+		);
+	}
+
+	private function render_public_invoice_error( $code, $title, $desc ) {
+		status_header( $code );
+		$font_url  = RASADKHANEH_URL . 'assets/fonts/Vazirmatn-Variable.woff2';
+		$site_name = get_bloginfo( 'name' ) ?: __( 'فروشگاه', 'rasadkhaneh' );
+		$home_url  = home_url( '/' );
+		?><!DOCTYPE html>
+<html dir="rtl" lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title><?php echo esc_html( $title . ' — ' . $site_name ); ?></title>
+  <style>
+    @font-face{font-family:'Vazirmatn';src:url('<?php echo esc_url( $font_url ); ?>') format('woff2');font-weight:100 900}
+    *{box-sizing:border-box;font-family:'Vazirmatn',Tahoma,sans-serif}
+    body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;background:#f4f4f7;color:#111827}
+    .box{max-width:440px;width:100%;background:#fff;border:1px solid #e5e7eb;border-radius:18px;padding:32px 26px;text-align:center;box-shadow:0 20px 45px -24px rgba(15,23,42,.22)}
+    .ic{width:54px;height:54px;margin:0 auto 14px;border-radius:16px;background:#fdeef2;color:#e01b48;display:grid;place-items:center;font-size:24px;font-weight:900}
+    h1{margin:0 0 8px;font-size:18px;font-weight:800}
+    p{margin:0 0 20px;font-size:13.5px;color:#64748b;line-height:1.7}
+    a{display:inline-block;background:#111827;color:#fff;text-decoration:none;padding:9px 20px;border-radius:10px;font-size:13px;font-weight:700}
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="ic">!</div>
+    <h1><?php echo esc_html( $title ); ?></h1>
+    <p><?php echo esc_html( $desc ); ?></p>
+    <a href="<?php echo esc_url( $home_url ); ?>"><?php esc_html_e( 'بازگشت به فروشگاه', 'rasadkhaneh' ); ?></a>
+  </div>
+</body>
+</html><?php
+	}
+
+	private function render_public_invoice_page( $order ) {
+		status_header( 200 );
+		$settings    = $this->get_settings();
+		$shared      = $this->get_effective_shared( $settings );
+		$order_data  = $this->build_public_order_payload( $order );
+		$font_url    = RASADKHANEH_URL . 'assets/fonts/Vazirmatn-Variable.woff2';
+		$codes_url   = RASADKHANEH_URL . 'assets/js/print-codes.js?ver=' . rawurlencode( Rasadkhaneh_Admin::asset_version( 'assets/js/print-codes.js' ) );
+		$engine_url  = RASADKHANEH_URL . 'assets/js/print-engine.js?ver=' . rawurlencode( Rasadkhaneh_Admin::asset_version( 'assets/js/print-engine.js' ) );
+		$currency    = function_exists( 'get_woocommerce_currency_symbol' )
+			? trim( wp_strip_all_tags( html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ) ) )
+			: __( 'تومان', 'rasadkhaneh' );
+		$site_name   = $shared['store_name'] ?: ( get_bloginfo( 'name' ) ?: __( 'فروشگاه', 'rasadkhaneh' ) );
+		$accent      = $settings['invoice']['style']['accent_color'] ?? '#e01b48';
+		$boot_config = array(
+			'order'    => $order_data,
+			'config'   => array(
+				'shared'  => $shared,
+				'invoice' => $settings['invoice'],
+			),
+			'currency' => $currency ?: __( 'تومان', 'rasadkhaneh' ),
+			'env'      => array(
+				'siteName'        => $site_name,
+				'siteUrl'         => home_url( '/' ),
+				'trackingPageUrl' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_tracking_page_url() : '',
+				'fontUrl'         => $font_url,
+			),
+		);
+		?><!DOCTYPE html>
+<html dir="rtl" lang="fa">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title><?php echo esc_html( sprintf( __( 'فاکتور سفارش #%1$s — %2$s', 'rasadkhaneh' ), $order_data['orderNumber'], $site_name ) ); ?></title>
+  <style>
+    @font-face{font-family:'Vazirmatn';src:url('<?php echo esc_url( $font_url ); ?>') format('woff2-variations'),url('<?php echo esc_url( $font_url ); ?>') format('woff2');font-weight:100 900;font-display:swap}
+    *{box-sizing:border-box;font-family:'Vazirmatn',Tahoma,Arial,sans-serif}
+    body{margin:0;padding:18px 14px 40px;background:#eef0f4;color:#111827}
+    .pub-bar{max-width:210mm;margin:0 auto 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#16161c;color:#fff;padding:10px 16px;border-radius:14px;box-shadow:0 12px 30px -18px rgba(0,0,0,.45)}
+    .pub-bar-title{font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+    .pub-bar-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .pub-btn{border:0;height:34px;padding:0 14px;border-radius:9px;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:#2b2b36;color:#fff}
+    .pub-btn.primary{background:<?php echo esc_attr( $accent ); ?>;color:#fff}
+    .pub-mount{display:flex;justify-content:center}
+    .pub-mount .rh-inv-sheet{box-shadow:0 18px 42px -20px rgba(15,23,42,.28);border-radius:6px;max-width:100%}
+    @media (max-width:820px){body{padding:10px}.pub-mount .rh-inv-sheet{width:100% !important;min-height:auto !important;padding:14px !important}}
+    @media print{body{background:#fff;padding:0}.pub-bar{display:none !important}.pub-mount .rh-inv-sheet{box-shadow:none;border-radius:0;margin:0}}
+  </style>
+  <style id="rhPubInvCss"></style>
+</head>
+<body>
+  <div class="pub-bar">
+    <div class="pub-bar-title">
+      <span><?php echo esc_html( $site_name ); ?></span>
+      <span style="opacity:.45">·</span>
+      <span><?php echo esc_html( sprintf( __( 'فاکتور سفارش #%s', 'rasadkhaneh' ), $order_data['orderNumber'] ) ); ?></span>
+    </div>
+    <div class="pub-bar-acts">
+      <?php if ( ! empty( $order_data['customerTrackingUrl'] ) ) : ?>
+        <a class="pub-btn" href="<?php echo esc_url( $order_data['customerTrackingUrl'] ); ?>"><?php esc_html_e( 'پیگیری سفارش ↗', 'rasadkhaneh' ); ?></a>
+      <?php endif; ?>
+      <button type="button" class="pub-btn" id="rhPubDownloadBtn"><?php esc_html_e( 'دانلود فایل فاکتور', 'rasadkhaneh' ); ?></button>
+      <button type="button" class="pub-btn primary" onclick="window.print()"><?php esc_html_e( 'چاپ / ذخیره PDF', 'rasadkhaneh' ); ?></button>
+    </div>
+  </div>
+  <div class="pub-mount" id="rhPubMount"></div>
+
+  <script src="<?php echo esc_url( $codes_url ); ?>"></script>
+  <script src="<?php echo esc_url( $engine_url ); ?>"></script>
+  <script>
+  (function(){
+    var boot = <?php echo wp_json_encode( $boot_config ); ?>;
+    if (!window.RasadkhanehPrintEngine || !boot) return;
+    var rendered = window.RasadkhanehPrintEngine.renderInvoice([boot.order], boot.config, { currency: boot.currency, env: boot.env });
+    document.getElementById('rhPubInvCss').textContent = (rendered.pageCss || '') + '\n' + (rendered.css || '');
+    document.getElementById('rhPubMount').innerHTML = rendered.bodyHtml || '';
+    var dlBtn = document.getElementById('rhPubDownloadBtn');
+    if (dlBtn) {
+      dlBtn.addEventListener('click', function(){
+        var docHtml = window.RasadkhanehPrintEngine.buildPrintDocument('invoice', [boot.order], boot.config, { currency: boot.currency, env: boot.env });
+        var blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'invoice-' + (boot.order.orderNumber || boot.order.id) + '.html';
+        a.click();
+        setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
+      });
+    }
+  })();
+  </script>
+</body>
+</html><?php
 	}
 }
