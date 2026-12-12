@@ -212,6 +212,8 @@
         </div>
       </div>
 
+      ${o.c2cHtml || ''}
+
       ${notesHtml}
 
       ${showItems ? `
@@ -226,6 +228,7 @@
 
     host.hidden = false;
     host._currentOrder = o;
+    if (o.c2cHtml) window.dispatchEvent(new Event('rasadkhaneh:c2c-init'));
   }
 
   function buildCustomerInvoiceHtml(o, autoPrint = false) {

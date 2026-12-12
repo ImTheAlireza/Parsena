@@ -770,6 +770,7 @@
     const logoWidth = Number(style.logo_width_px || 120);
     const stampWidth = Number(style.stamp_width_px || 110);
     const stampOpacity = Math.max(20, Math.min(100, Number(style.stamp_opacity ?? 85))) / 100;
+    const watermarkOpacity = Math.max(15, Math.min(100, Number(style.watermark_opacity ?? 62))) / 100;
 
     const css = `
       .rh-inv-sheet {
@@ -799,17 +800,44 @@
         ${perPage === 2 ? 'border: 1px dashed #cbd5e1; padding: 10px; border-radius: 6px;' : ''}
       }
       .rh-inv-watermark {
-        position: absolute;
-        top: 42%;
-        left: 50%;
-        transform: translate(-50%, -50%) rotate(-24deg);
-        font-size: 4.2em;
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 36px 9px;
+        border: 4px solid currentColor;
+        border-radius: 12px;
+        font-family: 'RHTitr', 'B Titr', 'BTitrBold', 'B Titr Bold', 'Titr', 'Vazirmatn', Tahoma, sans-serif !important;
+        font-size: 2.65em;
         font-weight: 900;
+        line-height: 1.25;
         color: ${accent};
-        opacity: 0.08;
+        opacity: ${watermarkOpacity};
+        mix-blend-mode: multiply;
+        filter: url(#rh-stamp-ink);
         pointer-events: none;
+        user-select: none;
         white-space: nowrap;
-        z-index: 0;
+        margin-left: -26px;
+        z-index: 6;
+      }
+      .rh-inv-watermark::after {
+        content: '';
+        position: absolute;
+        inset: 4px;
+        border: 1.5px solid currentColor;
+        border-radius: 6px;
+        opacity: 0.85;
+        pointer-events: none;
+      }
+      .rh-inv-watermark.is-paid { color: #0f7a38; }
+      .rh-inv-watermark.is-cancelled { color: #c81e1e; }
+      .rh-inv-watermark.is-pending { color: #b45309; }
+      .rh-inv-watermark.is-floating {
+        position: absolute;
+        top: 54%;
+        right: 34px;
+        margin-left: 0;
       }
       .rh-inv-blk { position: relative; z-index: 1; }
       .rh-inv-head {
@@ -841,9 +869,10 @@
       .rh-inv-prod-cell { display: flex; align-items: center; gap: 8px; }
       .rh-inv-thumb { width: 34px; height: 34px; border-radius: 6px; object-fit: cover; border: 1px solid #e2e8f0; flex-shrink: 0; }
       .rh-inv-prod-meta { font-size: 0.84em; color: #64748b; font-weight: 400; margin-top: 2px; }
-      .rh-inv-bottom-grid { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
-      .rh-inv-words { flex: 1; min-width: 200px; border: 1px dashed #cbd5e1; border-radius: ${radius}px; padding: 9px 12px; background: #f8fafc; font-size: 0.9em; }
-      .rh-inv-totals { width: 280px; max-width: 100%; margin-right: auto; border: 1px solid #cbd5e1; border-radius: ${radius}px; padding: 10px 14px; background: #fafafa; }
+      .rh-inv-bottom-grid { display: flex; justify-content: space-between; align-items: stretch; gap: 14px; flex-wrap: wrap; }
+      .rh-inv-bottom-right { flex: 1; min-width: 180px; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 10px; overflow: visible; position: relative; z-index: 6; }
+      .rh-inv-words { width: 100%; box-sizing: border-box; border: 1px dashed #cbd5e1; border-radius: ${radius}px; padding: 9px 12px; background: #f8fafc; font-size: 0.9em; }
+      .rh-inv-totals { width: 280px; max-width: 100%; margin-right: auto; align-self: flex-start; border: 1px solid #cbd5e1; border-radius: ${radius}px; padding: 10px 14px; background: rgba(250, 250, 250, 0.72); }
       .rh-inv-trow { display: flex; justify-content: space-between; padding: 3.5px 0; font-size: 0.94em; }
       .rh-inv-trow.grand { border-top: 2px solid ${accent}; margin-top: 6px; padding-top: 7px; font-size: 1.1em; font-weight: 900; color: #0f172a; }
       .rh-inv-sigs { display: flex; justify-content: space-between; align-items: stretch; gap: 16px; margin-top: 8px; padding-top: 10px; }
@@ -859,9 +888,14 @@
 
     function buildInvoicePage(order) {
       const orderNum = order.orderNumber || order.id;
-      const watermarkText = order.status === 'cancelled'
-        ? 'لغوشده'
-        : (order.isPaid || order.status === 'completed' || order.status === 'processing' ? 'پرداخت‌شده' : 'در انتظار پرداخت');
+      const isCancelled = order.status === 'cancelled';
+      const isPaid = !isCancelled && (order.isPaid || order.status === 'completed' || order.status === 'processing');
+      const watermarkText = isCancelled ? 'لغوشده' : (isPaid ? 'پرداخت‌شده' : 'در انتظار پرداخت');
+      const watermarkTone = isCancelled ? 'is-cancelled' : (isPaid ? 'is-paid' : 'is-pending');
+      const hasTotalsBlock = blocks.some(b => b && b.enabled && b.id === 'totals');
+      const stampAngle = (-15 + Math.random() * 9).toFixed(1);
+      const stampDx = Math.round(-18 + Math.random() * 42);
+      const stampDy = Math.round(-8 + Math.random() * 18);
 
       const parts = [];
       for (const blk of blocks) {
@@ -968,7 +1002,15 @@
           const wordsBox = opt.show_amount_in_words
             ? `<div class="rh-inv-words"><b>مبلغ به حروف:</b><div>${esc(numberToPersianWords(order.total || 0, cur))}</div></div>`
             : '';
-          html = `<div class="rh-inv-bottom-grid">${wordsBox}<div class="rh-inv-totals">${rows.join('')}</div></div>`;
+          const dySafe = wordsBox ? Math.max(0, stampDy) : stampDy;
+          const stampStyle = `transform: translate(${stampDx}px, ${dySafe}px) rotate(${stampAngle}deg);`;
+          const stampHtml = style.show_watermark
+            ? `<div class="rh-inv-watermark ${watermarkTone}" style="${stampStyle}">${esc(watermarkText)}</div>`
+            : '';
+          const rightCol = (wordsBox || stampHtml)
+            ? `<div class="rh-inv-bottom-right">${wordsBox}${stampHtml}</div>`
+            : '';
+          html = `<div class="rh-inv-bottom-grid">${rightCol}<div class="rh-inv-totals">${rows.join('')}</div></div>`;
         } else if (blk.id === 'signatures') {
           const sigs = [];
           if (opt.show_seller_sign || (opt.show_stamp && shared.stamp_url)) {
@@ -1004,7 +1046,8 @@
         }
       }
 
-      return `<article class="rh-inv-page" data-doc-type="invoice">${style.show_watermark ? `<div class="rh-inv-watermark">${esc(watermarkText)}</div>` : ''}${parts.join('')}</article>`;
+      const floatStyle = `transform: rotate(${stampAngle}deg);`;
+      return `<article class="rh-inv-page" data-doc-type="invoice">${(style.show_watermark && !hasTotalsBlock) ? `<div class="rh-inv-watermark is-floating ${watermarkTone}" style="${floatStyle}">${esc(watermarkText)}</div>` : ''}${parts.join('')}</article>`;
     }
 
     const list = ordersList || [];
@@ -1014,7 +1057,11 @@
       sheets.push(`<section class="rh-inv-sheet">${slice.map(buildInvoicePage).join('')}</section>`);
     }
 
-    return { css, bodyHtml: sheets.join(''), pageCss, meta: { widthMm: pageW, heightMm: pageH } };
+    const stampFilterSvg = style.show_watermark
+      ? `<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none" aria-hidden="true"><defs><filter id="rh-stamp-ink" x="-4%" y="-6%" width="108%" height="112%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.48" numOctaves="2" seed="9" result="microEdge"/><feDisplacementMap in="SourceGraphic" in2="microEdge" scale="0.75" xChannelSelector="R" yChannelSelector="G" result="crispEdge"/><feTurbulence type="fractalNoise" baseFrequency="0.038" numOctaves="2" seed="21" result="pressure"/><feColorMatrix in="pressure" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.45 0.68" result="pressureAlpha"/><feTurbulence type="fractalNoise" baseFrequency="1.3" numOctaves="3" seed="17" result="grain"/><feColorMatrix in="grain" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.45 0.18" result="grainAlpha"/><feComposite in="pressureAlpha" in2="grainAlpha" operator="in" result="inkMask"/><feComposite in="crispEdge" in2="inkMask" operator="in"/></filter></defs></svg>`
+      : '';
+
+    return { css, bodyHtml: stampFilterSvg + sheets.join(''), pageCss, meta: { widthMm: pageW, heightMm: pageH } };
   }
 
   /* ==================== Unified Render & Document Builder ==================== */
@@ -1028,6 +1075,7 @@
     const o = opts || {};
     const env = o.env || global.RASADKHANEH || {};
     const fontUrl = o.fontUrl || env.fontUrl || '';
+    const titrFontUrl = o.titrFontUrl || env.titrFontUrl || (fontUrl ? fontUrl.replace(/Vazirmatn-Variable\.woff2(?:\?.*)?$/i, 'BTitrBold.woff2') : '');
     const shared = resolveShared(config, env);
     const rendered = render(docType, ordersList, config, opts);
 
@@ -1045,6 +1093,7 @@
   <title>${esc(title)}</title>
   <style>
     ${fontUrl ? `@font-face { font-family: 'Vazirmatn'; src: url('${esc(fontUrl)}') format('woff2-variations'), url('${esc(fontUrl)}') format('woff2'); font-weight: 100 900; font-display: block; }` : ''}
+    ${titrFontUrl ? `@font-face { font-family: 'RHTitr'; src: url('${esc(titrFontUrl)}') format('woff2'); font-weight: 100 900; font-style: normal; font-display: block; }` : ''}
     ${rendered.pageCss || ''}
     * { box-sizing: border-box; font-family: 'Vazirmatn', Tahoma, Arial, sans-serif; }
     html, body { margin: 0; padding: 0; background: #fff; color: #111; }

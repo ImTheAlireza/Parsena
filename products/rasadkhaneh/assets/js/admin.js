@@ -458,6 +458,17 @@
     const bc = $('#bulkCount');
     if (bc) bc.textContent = `${fa(n)} سفارش انتخاب شده`;
 
+    const matchBtn = $('#bulkSelectAllMatching');
+    if (matchBtn) {
+      const pageRows = state.rows || [];
+      const allPageSelected = pageRows.length > 0 && pageRows.every(r => state.selected.has(r.id));
+      const canSelectMore = allPageSelected && state.total > n;
+      matchBtn.hidden = !canSelectMore;
+      if (canSelectMore && !matchBtn.disabled) {
+        matchBtn.textContent = `انتخاب هر ${fa(state.total)} مورد مطابق فیلتر`;
+      }
+    }
+
     const isTrashView = state.status === 'trash';
     const normalActs = $('#bulkNormalActs');
     const trashActs = $('#bulkTrashActs');
@@ -1106,11 +1117,14 @@
     const list = Array.isArray(state.quickNotes) ? state.quickNotes.filter(Boolean) : [];
     if (!list.length) return '';
     return `
-      <div class="quick-note-chips" role="group" aria-label="الگوهای آماده یادداشت سریع">
-        ${list.map(tpl => {
-          const shortLbl = tpl.length > 36 ? tpl.slice(0, 35) + '…' : tpl;
-          return `<button type="button" class="qn-chip" data-qn-target="${esc(targetInputId)}" data-qn-text="${esc(tpl)}" title="درج سریع: ${esc(tpl)}">+ ${esc(shortLbl)}</button>`;
-        }).join('')}
+      <div class="qn-dropdown" data-qn-dropdown="${esc(targetInputId)}" role="listbox" aria-label="الگوهای آماده یادداشت سریع">
+        <div class="qn-head"><span>یادداشت‌های آماده</span></div>
+        ${list.map(tpl => `
+          <button type="button" class="qn-item" data-qn-target="${esc(targetInputId)}" data-qn-text="${esc(tpl)}">
+            <span class="qn-item-ic">+</span>
+            <span>${esc(tpl)}</span>
+          </button>
+        `).join('')}
       </div>
     `;
   }
@@ -1123,6 +1137,101 @@
     inp.focus();
   }
 
+  function isSmsConfigured() {
+    const drv = $('#setSmsDriver')?.value || (state.settings && state.settings.sms_driver) || 'none';
+    return drv && drv !== 'none';
+  }
+
+  function renderSmsUnconfInline() {
+    if (isSmsConfigured()) return '';
+    return `
+      <div class="sms-unconf-inline">
+        <span>سرویس پیامک تنظیم نشده است.</span>
+        <button type="button" class="sms-unconf-link" data-go-sms-settings>تنظیم سرویس پیامک ↗</button>
+      </div>`;
+  }
+
+  function renderDrawerSmsLogs(o) {
+    const logs = Array.isArray(o?.smsLogs) ? o.smsLogs : [];
+    return `
+      <section class="d-sec">
+        <div class="d-label"><span>پیامک‌های این سفارش</span></div>
+        ${renderSmsUnconfInline()}
+        ${logs.length ? `
+          <div class="drw-sms-list" style="margin-top:${isSmsConfigured() ? '0' : '8px'}">
+            ${logs.map(l => `
+              <div class="drw-sms-item">
+                <div class="drw-sms-meta">
+                  <b>${esc(l.event_label || l.event)} · <span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
+                  <span>${esc(l.date_label || '')}${l.error_message ? ` — ${esc(l.error_message)}` : ''}</span>
+                </div>
+                <button type="button" class="btn" style="height:28px;padding:0 9px;font-size:11px" data-drw-sms-resend="${l.id}">ارسال مجدد ↻</button>
+              </div>
+            `).join('')}
+          </div>
+        ` : `<div class="muted" style="font-size:11.5px;margin-top:${isSmsConfigured() ? '0' : '8px'}">هنوز پیامکی برای این سفارش ثبت نشده است.</div>`}
+      </section>
+    `;
+  }
+
+  function renderOrderSmsCard(o) {
+    const logs = Array.isArray(o?.smsLogs) ? o.smsLogs : [];
+    return `
+      <section class="od-card">
+        <div class="od-card-head">
+          <h3>پیامک‌های این سفارش (${fa(logs.length)})</h3>
+          <button type="button" class="btn" style="height:26px;padding:0 9px;font-size:11px" data-go-section="telegram">لاگ کل پیامک‌ها ↗</button>
+        </div>
+        <div class="od-card-body" style="display:flex;flex-direction:column;gap:8px">
+          ${renderSmsUnconfInline()}
+          ${logs.length ? `
+            <div class="drw-sms-list">
+              ${logs.map(l => `
+                <div class="drw-sms-item">
+                  <div class="drw-sms-meta">
+                    <b>${esc(l.event_label || l.event)} · <span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
+                    <span>${esc(l.date_label || '')}${l.retry_count > 0 ? ` · ارسال مجدد: ${fa(l.retry_count)} بار` : ''}</span>
+                    ${l.status !== 'sent' && l.error_message ? `<span style="color:var(--danger)">${esc(l.error_message)}</span>` : ''}
+                  </div>
+                  <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:11px" data-od-sms-resend="${l.id}">ارسال مجدد ↻</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="muted" style="font-size:12px">هنوز پیامکی برای این سفارش ثبت نشده است.</div>'}
+        </div>
+      </section>
+    `;
+  }
+
+  function renderOrderReceiptInlineBlock(o) {
+    if (!/^https?:\/\//i.test(o.receiptUrl || '') || o.receiptStatus === 'pending') return '';
+    const url = esc(o.receiptUrl);
+    const [label, tone] = {
+      approved: ['واریز تایید شد', 'completed'],
+      rejected: ['فیش رد شد', 'cancelled'],
+    }[o.receiptStatus] || ['بررسی‌شده', ''];
+    const metaChips = [];
+    if (o.receiptRef) metaChips.push(`<span class="rh-receipt-chip">کد پیگیری: <b dir="ltr">${esc(o.receiptRef)}</b></span>`);
+    if (o.receiptCardLast4) metaChips.push(`<span class="rh-receipt-chip">۴ رقم کارت: <b dir="ltr">${esc(o.receiptCardLast4)}</b></span>`);
+    return `
+      <div class="od-cust-rcpt-sub">
+        <div class="od-cust-rcpt-head">
+          <span>فیش واریزی این سفارش</span>
+          <span class="badge" data-status="${tone}">${label}</span>
+        </div>
+        <div class="od-rcpt-hist">
+          <a class="od-rcpt-hist-thumb" href="${url}" data-receipt-lightbox="${url}" data-receipt-title="فیش سفارش #${esc(o.orderNumber || o.id)}" aria-label="بزرگنمایی تصویر فیش">
+            <img src="${url}" alt="تصویر فیش واریز" loading="lazy" referrerpolicy="no-referrer">
+          </a>
+          <div class="od-rcpt-hist-meta">
+            ${metaChips.length ? `<div class="rh-receipt-meta-chips">${metaChips.join('')}</div>` : '<span class="muted" style="font-size:11.5px">برای بزرگنمایی تصویر فیش کلیک کنید</span>'}
+            ${o.receiptStatus === 'rejected' && o.receiptRejectReason ? `<div class="rh-receipt-reason-note">علت رد: ${esc(o.receiptRejectReason)}</div>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderDrawerReceipt(o) {
     if (!/^https?:\/\//i.test(o.receiptUrl || '')) return '';
     const url = esc(o.receiptUrl);
@@ -1131,19 +1240,38 @@
       rejected: ['فیش رد شد', 'cancelled'],
       pending: ['در انتظار بررسی', 'pending'],
     }[o.receiptStatus] || ['غیرقابل بررسی', ''];
+    const metaChips = [];
+    if (o.receiptRef) metaChips.push(`<span class="rh-receipt-chip">کد پیگیری: <b dir="ltr">${esc(o.receiptRef)}</b></span>`);
+    if (o.receiptCardLast4) metaChips.push(`<span class="rh-receipt-chip">۴ رقم کارت: <b dir="ltr">${esc(o.receiptCardLast4)}</b></span>`);
     return `
       <section class="d-sec">
-        <div class="od-receipt-card">
-          <a class="od-receipt-thumb" href="${url}" target="_blank" rel="noopener noreferrer" aria-label="باز کردن تصویر فیش در زبانه جدید">
+        <div class="od-receipt-card" data-receipt-order-id="${o.id}">
+          <a class="od-receipt-thumb" href="${url}" data-receipt-lightbox="${url}" data-receipt-title="فیش سفارش #${esc(o.orderNumber || o.id)}" aria-label="بزرگنمایی تصویر فیش">
             <img src="${url}" alt="تصویر فیش واریز" loading="lazy" referrerpolicy="no-referrer">
           </a>
           <div class="od-receipt-info">
-            <b>فیش کارت‌به‌کارت</b>
-            <span class="badge" data-status="${tone}">${label}</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <b>فیش کارت‌به‌کارت</b>
+              <span class="badge" data-status="${tone}">${label}</span>
+            </div>
+            ${metaChips.length ? `<div class="rh-receipt-meta-chips">${metaChips.join('')}</div>` : ''}
+            ${o.receiptStatus === 'rejected' && o.receiptRejectReason ? `<div class="rh-receipt-reason-note">علت رد: ${esc(o.receiptRejectReason)}</div>` : ''}
             ${o.receiptStatus === 'pending' && o.receiptRevision ? `
               <div class="od-receipt-actions">
                 <button class="btn primary" type="button" data-receipt-decision="approve">✅ تایید واریز</button>
-                <button class="btn" type="button" data-receipt-decision="reject">❌ رد فیش</button>
+                <button class="btn" type="button" data-receipt-toggle-reject>❌ رد فیش</button>
+              </div>
+              <div class="rh-reject-box" data-reject-box hidden>
+                <div class="rh-reject-chips">
+                  <button type="button" class="rh-reject-chip" data-reject-chip="مبلغ واریزی با مبلغ سفارش مغایرت دارد">مبلغ مغایر است</button>
+                  <button type="button" class="rh-reject-chip" data-reject-chip="تصویر فیش ناخوانا یا ناقص است">تصویر ناخوانا</button>
+                  <button type="button" class="rh-reject-chip" data-reject-chip="واریزی به حساب فروشگاه یافت نشد">واریز یافت نشد</button>
+                </div>
+                <input type="text" class="rh-ctl-input" data-reject-reason-input placeholder="دلیل رد فیش (اختیاری — به مشتری نمایش داده می‌شود)">
+                <div style="display:flex;gap:6px">
+                  <button class="btn rh-share-danger" type="button" data-receipt-decision="reject">ثبت رد فیش</button>
+                  <button class="btn" type="button" data-receipt-toggle-reject>انصراف</button>
+                </div>
               </div>` : ''}
           </div>
         </div>
@@ -1279,6 +1407,7 @@
             <button type="submit" class="btn primary" style="height:34px;padding:0 12px;flex:none">ثبت</button>
           </form>
         </section>
+        ${renderDrawerSmsLogs(o)}
       </div>
 
       <div class="d-foot">
@@ -1709,45 +1838,53 @@
       `<option value="${esc(c)}" ${curCarrier === c ? 'selected' : ''}>${esc(c)}</option>`
     ).join('');
 
-    // Notes Timeline
-    const notesHtml = (o.notes || []).map(n => `
-      <div class="tl ${n.sys ? 'sys' : ''}">
-        <div class="tl-head">
-          <b>${esc(n.by || '')} ${n.customer ? '<span class="badge" data-status="processing" style="height:18px;font-size:10px;padding:0 6px;margin-inline-start:4px">ارسالی به مشتری</span>' : ''}</b>
-          ${n.id ? `<button type="button" class="tl-del" data-od-del-note="${n.id}" title="حذف این یادداشت">×</button>` : ''}
+    // Flat Compact Notes Timeline
+    const notesHtml = (o.notes || []).map(n => {
+      const cls = n.customer ? 'is-customer' : (n.sys ? '' : 'is-admin');
+      return `
+        <div class="od-tl-row ${cls}" data-note-kind="${n.sys ? 'system' : 'admin'}">
+          <span class="od-tl-dot"></span>
+          <div class="od-tl-head">
+            <span class="od-tl-who">${esc(n.by || '')} ${n.customer ? '<span class="od-tl-pill">ارسالی به مشتری</span>' : ''}</span>
+            <span class="od-tl-right">
+              <span class="od-tl-time">${esc(n.at || '')}</span>
+              ${n.id ? `<button type="button" class="tl-del" data-od-del-note="${n.id}" title="حذف این یادداشت">×</button>` : ''}
+            </span>
+          </div>
+          <div class="od-tl-txt">${esc(n.t || '')}</div>
         </div>
-        <p>${esc(n.t || '')}</p>
-        <time>${esc(n.at || '')}</time>
-      </div>
-    `).join('');
+      `;
+    }).join('');
 
     const avatarChar = Array.from(o.name || 'م')[0] || 'م';
     const custSearchKey = o.phone || (o.billing && o.billing.phone) || o.email || o.name || '';
 
     host.innerHTML = `
       <div class="od-top">
-        <div class="od-title-wrap">
-          <div class="od-back-row">
-            <button type="button" class="od-back-btn" data-od-back>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-              بازگشت به لیست سفارش‌ها
-            </button>
-            <div class="od-nav-pair">
-              <button type="button" id="odPrevOrderBtn" disabled aria-label="سفارش قبلی">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
-              </button>
-              <button type="button" id="odNextOrderBtn" disabled aria-label="سفارش بعدی">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+        <div class="od-title-wrap" style="width:100%">
+          <div class="od-head-row">
+            <h1 class="od-h1">
+              <span>سفارش <span class="oid num"><span>#</span>${esc(faId(orderNum))}</span></span>
+              <span class="badge" data-status="${esc(o.status)}">${esc(st.label)}</span>
+              ${o.isDelayed ? `<span class="row-ind delay-ind">تأخیر +${fa(o.delayHours || 24)} ساعت</span>` : ''}
+              ${o.customerNote ? `<span class="row-ind note-ind">دارای یادداشت خریدار</span>` : ''}
+            </h1>
+
+            <div class="od-back-row">
+              <div class="od-nav-pair">
+                <button type="button" id="odPrevOrderBtn" disabled aria-label="سفارش قبلی">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </button>
+                <button type="button" id="odNextOrderBtn" disabled aria-label="سفارش بعدی">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+                </button>
+              </div>
+              <button type="button" class="od-back-btn" data-od-back>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                بازگشت به لیست سفارش‌ها
               </button>
             </div>
           </div>
-
-          <h1 class="od-h1">
-            <span>سفارش <span class="oid num"><span>#</span>${esc(faId(orderNum))}</span></span>
-            <span class="badge" data-status="${esc(o.status)}">${esc(st.label)}</span>
-            ${o.isDelayed ? `<span class="row-ind delay-ind">تأخیر +${fa(o.delayHours || 24)} ساعت</span>` : ''}
-            ${o.customerNote ? `<span class="row-ind note-ind">دارای یادداشت خریدار</span>` : ''}
-          </h1>
 
           <div class="od-submeta">
             <span class="num">ثبت‌شده در ${esc(o.date || '')} ساعت ${esc(o.time || '')}</span>
@@ -1802,6 +1939,8 @@
           ${stepperHtml}
         </div>
       `}
+
+      ${o.receiptStatus === 'pending' ? renderDrawerReceipt(o) : ''}
 
       <div class="od-layout">
         <!-- MAIN COLUMN -->
@@ -2000,6 +2139,35 @@
               </form>
             </div>
           </section>
+
+          <!-- Card 3 (Main Column): Customer Profile + Receipt History (right below Recipient Info) -->
+          <section class="od-card">
+            <div class="od-card-head">
+              <h3>پرونده مشتری</h3>
+              ${o.customerEditUrl ? `<a href="${esc(o.customerEditUrl)}" target="_blank" rel="noopener" style="font-size:11.5px;color:var(--accent-ink);text-decoration:none;font-weight:600">پروفایل کاربر ↗</a>` : ''}
+            </div>
+            <div class="od-card-body" style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <div class="person" style="margin:0">
+                  <span class="av">${esc(avatarChar)}</span>
+                  <div>
+                    <b>${esc(o.name || 'مهمان')}</b>
+                    <span>${o.customerId ? `کاربر عضو (#${faId(o.customerId)})` : 'خریدار مهمان'}</span>
+                  </div>
+                </div>
+                ${custSearchKey ? `
+                  <button type="button" class="btn" data-od-cust-orders="${esc(custSearchKey)}" style="height:32px;padding:0 12px;font-size:12px">
+                    مشاهده تمام سفارش‌های این مشتری
+                  </button>
+                ` : ''}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;border-top:1px solid var(--border-soft);padding-top:10px">
+                <div class="od-kv" style="padding:0"><span>تعداد کل سفارش‌ها</span><b class="num">${fa(o.orderCount || 1)} سفارش</b></div>
+                <div class="od-kv" style="padding:0"><span>مجموع کل خرید</span><b class="num">${money(o.customerTotalSpent || o.total || 0)}</b></div>
+              </div>
+              ${renderOrderReceiptInlineBlock(o)}
+            </div>
+          </section>
         </div>
 
         <!-- SIDEBAR COLUMN -->
@@ -2056,52 +2224,52 @@
             </div>
           </section>
 
-          <!-- Sidebar Card 4: Customer Summary -->
-          <section class="od-card">
-            <div class="od-card-head">
-              <h3>پرونده مشتری</h3>
-              ${o.customerEditUrl ? `<a href="${esc(o.customerEditUrl)}" target="_blank" rel="noopener" style="font-size:11.5px;color:var(--accent-ink);text-decoration:none;font-weight:600">پروفایل کاربر ↗</a>` : ''}
-            </div>
-            <div class="od-card-body" style="display:flex;flex-direction:column;gap:10px">
-              <div class="person" style="margin:0">
-                <span class="av">${esc(avatarChar)}</span>
-                <div>
-                  <b>${esc(o.name || 'مهمان')}</b>
-                  <span>${o.customerId ? `کاربر عضو (#${faId(o.customerId)})` : 'خریدار مهمان'}</span>
-                </div>
+          <!-- Sidebar Card 3: Merged Notes & SMS History Tabbed Card -->
+          <section class="od-card" id="odActivityCard">
+            <div class="od-card-head" style="flex-wrap:wrap;gap:8px">
+              <div class="trk-prev-tabs" role="tablist" aria-label="یادداشت‌ها و پیامک‌ها">
+                <button type="button" class="active" data-od-act-tab="notes" role="tab" aria-selected="true">یادداشت‌ها (${fa((o.notes || []).length)})</button>
+                <button type="button" data-od-act-tab="sms" role="tab" aria-selected="false">پیامک‌ها (${fa((o.smsLogs || []).length)})</button>
               </div>
-              <div style="border-top:1px solid var(--border-soft);padding-top:8px">
-                <div class="od-kv"><span>تعداد کل سفارش‌ها</span><b class="num">${fa(o.orderCount || 1)} سفارش</b></div>
-                <div class="od-kv"><span>مجموع کل خرید</span><b class="num">${money(o.customerTotalSpent || o.total || 0)}</b></div>
-              </div>
-              ${custSearchKey ? `
-                <button type="button" class="btn" data-od-cust-orders="${esc(custSearchKey)}" style="width:100%;justify-content:center;font-size:12px">
-                  مشاهده تمام سفارش‌های این مشتری
-                </button>
-              ` : ''}
-            </div>
-          </section>
-
-          <!-- Sidebar Card 5: Order Notes & Timeline -->
-          <section class="od-card">
-            <div class="od-card-head">
-              <h3>یادداشت‌ها و تاریخچه (${fa((o.notes || []).length)})</h3>
+              <button type="button" class="btn" style="height:28px;padding:0 9px;font-size:11px" data-go-section="telegram">لاگ پیامک‌ها ↗</button>
             </div>
             <div class="od-card-body">
-              <form class="note-form" id="odNoteForm" style="margin-top:0;margin-bottom:14px">
-                ${renderQuickNoteChipsHtml('odNoteInput')}
-                <div class="note-form-row">
-                  <label class="field" for="odNoteInput">
+              <div data-od-act-pane="notes">
+                <form class="note-composer" id="odNoteForm">
+                  <div class="note-input-box">
                     <input type="text" id="odNoteInput" placeholder="ثبت یادداشت جدید…" autocomplete="off" required>
-                  </label>
-                  <button class="btn primary" type="submit">ثبت</button>
+                    <button class="btn primary" type="submit">ثبت</button>
+                  </div>
+                  ${renderQuickNoteChipsHtml('odNoteInput')}
+                  <div class="note-foot-row">
+                    <label class="note-type-lbl">
+                      <input type="checkbox" id="odNoteToCustomer"> ارسال برای مشتری (ایمیل / پیامک)
+                    </label>
+                    <button type="button" class="sys-filter-btn" id="odToggleSysNotesBtn">مخفی‌کردن لاگ سیستم</button>
+                  </div>
+                </form>
+                <div class="od-flat-timeline" id="odNotesTimeline">
+                  ${notesHtml || '<div class="muted" style="font-size:12px;padding:12px 0">یادداشتی برای این سفارش ثبت نشده است.</div>'}
                 </div>
-                <label class="note-type-lbl">
-                  <input type="checkbox" id="odNoteToCustomer"> ارسال یادداشت برای مشتری (ایمیل / پیامک)
-                </label>
-              </form>
-              <div class="timeline" style="max-height:380px;overflow-y:auto;padding-inline-end:4px">
-                ${notesHtml || '<div class="muted" style="font-size:12px">یادداشتی برای این سفارش ثبت نشده است.</div>'}
+              </div>
+
+              <div data-od-act-pane="sms" hidden>
+                ${renderSmsUnconfInline()}
+                ${(Array.isArray(o.smsLogs) && o.smsLogs.length) ? `
+                  <div class="drw-sms-list" style="margin-top:${isSmsConfigured() ? '0' : '10px'}">
+                    ${o.smsLogs.map(l => `
+                      <div class="drw-sms-item">
+                        <div class="drw-sms-meta">
+                          <b>${esc(l.event_label || l.event)} · <span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
+                          <span>${esc(l.date_label || '')}${l.retry_count > 0 ? ` · ارسال مجدد: ${fa(l.retry_count)} بار` : ''}</span>
+                          ${l.message ? `<span style="color:var(--ink-2);margin-top:3px">${esc(l.message)}</span>` : ''}
+                          ${l.status !== 'sent' && l.error_message ? `<span style="color:var(--danger)">${esc(l.error_message)}</span>` : ''}
+                        </div>
+                        <button type="button" class="btn" style="height:28px;padding:0 9px;font-size:11px;flex:none" data-od-sms-resend="${l.id}">ارسال مجدد ↻</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : `<div class="muted" style="font-size:12px;margin-top:${isSmsConfigured() ? '0' : '10px'}">هنوز پیامکی برای این سفارش ثبت نشده است.</div>`}
               </div>
             </div>
           </section>
@@ -2374,9 +2542,15 @@
   }
 
   async function reviewDrawerReceipt(button) {
-    const order = state.openDetail;
+    const card = button.closest('.od-receipt-card');
+    const cardOid = card ? Number(card.dataset.receiptOrderId || 0) : 0;
+    const order = (state.openDetail && (+state.openDetail.id === cardOid || !cardOid))
+      ? state.openDetail
+      : (state.pageOrderDetail && +state.pageOrderDetail.id === cardOid ? state.pageOrderDetail : state.openDetail);
     if (order?.receiptStatus !== 'pending' || !order.receiptRevision || button.disabled) return;
-    const buttons = button.closest('.od-receipt-card').querySelectorAll('[data-receipt-decision]');
+    const reasonInput = card ? card.querySelector('[data-reject-reason-input]') : null;
+    const rejectReason = button.dataset.receiptDecision === 'reject' && reasonInput ? reasonInput.value.trim() : '';
+    const buttons = card.querySelectorAll('[data-receipt-decision]');
     buttons.forEach(el => { el.disabled = true; });
     button.classList.add('is-busy');
     try {
@@ -2384,6 +2558,7 @@
         order_id: order.id,
         receipt_revision: order.receiptRevision,
         decision: button.dataset.receiptDecision,
+        reject_reason: rejectReason,
       });
       refreshActiveOrderViews(order.id, data.order);
       toast(data.toast);
@@ -2879,65 +3054,152 @@
     if (bulk === 'export') { openExportModal(); return; }
     if (bulk === 'status') { openBulkStatusModal(); return; }
     if (bulk === 'delete') {
-      if (!window.confirm(i18n.confirmDelete || 'آیا از انتقال سفارش‌های انتخاب‌شده به زباله‌دان مطمئن هستید؟')) return;
-      try {
-        await api('rasadkhaneh_bulk_action', { bulk: 'trash', ids });
-        toast(i18n.deleted || 'سفارش‌ها به زباله‌دان منتقل شدند');
-        state.selected.clear();
-        await fetchOrders();
-        fetchStats();
-      } catch (e) {
-        console.error(e);
-        toast(e.message || i18n.error || 'خطا');
-      }
+      if (!window.confirm(i18n.confirmDelete || `آیا از انتقال ${fa(ids.length)} سفارش به زباله‌دان مطمئن هستید؟`)) return;
+      await runChunkedBulkAction({
+        bulk: 'trash',
+        ids,
+        title: `انتقال ${fa(ids.length)} سفارش به زباله‌دان…`,
+        doneToast: i18n.deleted || 'سفارش‌ها به زباله‌دان منتقل شدند',
+      });
       return;
     }
     if (bulk === 'restore') {
-      try {
-        await api('rasadkhaneh_bulk_action', { bulk: 'restore', ids });
-        toast(i18n.restored || 'سفارش‌ها با موفقیت بازیابی شدند');
-        state.selected.clear();
-        await fetchOrders();
-        fetchStats();
-      } catch (e) {
-        console.error(e);
-        toast(e.message || 'خطا در بازیابی');
-      }
+      await runChunkedBulkAction({
+        bulk: 'restore',
+        ids,
+        title: `بازیابی ${fa(ids.length)} سفارش از زباله‌دان…`,
+        doneToast: i18n.restored || 'سفارش‌ها با موفقیت بازیابی شدند',
+      });
       return;
     }
     if (bulk === 'force-delete') {
-      if (!window.confirm(i18n.confirmForceDelete || 'آیا از حذف دائمی این سفارش‌ها مطمئن هستید؟')) return;
-      try {
-        await api('rasadkhaneh_bulk_action', { bulk: 'delete_permanently', ids });
-        toast(i18n.forceDeleted || 'سفارش‌ها برای همیشه حذف شدند');
-        state.selected.clear();
-        await fetchOrders();
-        fetchStats();
-      } catch (e) {
-        console.error(e);
-        toast(e.message || 'خطا در حذف دائمی');
-      }
+      if (!window.confirm(i18n.confirmForceDelete || `آیا از حذف دائمی ${fa(ids.length)} سفارش مطمئن هستید؟`)) return;
+      await runChunkedBulkAction({
+        bulk: 'delete_permanently',
+        ids,
+        title: `حذف دائمی ${fa(ids.length)} سفارش…`,
+        doneToast: i18n.forceDeleted || 'سفارش‌ها برای همیشه حذف شدند',
+      });
     }
   }
 
-  $('#confirmBulkStatusBtn')?.addEventListener('click', async () => {
-    const ids = Array.from(state.selected);
-    const key = $('#bulkStatusSelect')?.value || 'processing';
-    if (!ids.length) { closeBulkStatusModal(); return; }
+  let bulkProgCancelled = false;
+  $('#bulkProgCancelBtn')?.addEventListener('click', () => {
+    bulkProgCancelled = true;
+    const btn = $('#bulkProgCancelBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'در حال توقف…';
+    }
+  });
+
+  async function runChunkedBulkAction({ bulk, ids, status = '', title = 'در حال پردازش…', doneToast = 'عملیات انجام شد' }) {
+    const total = ids.length;
+    if (!total) return;
+    const CHUNK = 20;
+    const modal = $('#bulkProgressModal');
+    const scrim = $('#bulkProgScrim');
+    const titleEl = $('#bulkProgTitle');
+    const pctEl = $('#bulkProgPct');
+    const fillEl = $('#bulkProgFill');
+    const trackEl = $('#bulkProgTrack');
+    const countEl = $('#bulkProgCount');
+    const subEl = $('#bulkProgSub');
+    const cancelBtn = $('#bulkProgCancelBtn');
+
+    bulkProgCancelled = false;
+    if (titleEl) titleEl.textContent = title;
+    if (pctEl) pctEl.textContent = '۰٪';
+    if (fillEl) fillEl.style.width = '0%';
+    if (trackEl) trackEl.setAttribute('aria-valuenow', '0');
+    if (countEl) countEl.textContent = `۰ از ${fa(total)} سفارش پردازش شد`;
+    if (subEl) subEl.textContent = '';
+    if (cancelBtn) {
+      cancelBtn.disabled = false;
+      cancelBtn.textContent = 'توقف عملیات';
+    }
+    if (modal) modal.hidden = false;
+    scrim?.classList.add('show');
+
+    let processed = 0;
+    let totalUpdated = 0;
+    let totalSkipped = 0;
+    let totalFailed = 0;
+
     try {
-      $('#confirmBulkStatusBtn').disabled = true;
-      await api('rasadkhaneh_bulk_action', { bulk: 'status', ids, status: key });
-      closeBulkStatusModal();
-      toast(i18n.bulkStatus || 'وضعیت سفارش‌های انتخاب‌شده تغییر کرد');
+      for (let i = 0; i < total; i += CHUNK) {
+        if (bulkProgCancelled) break;
+        const slice = ids.slice(i, i + CHUNK);
+        const payload = { bulk, ids: slice };
+        if (status) payload.status = status;
+        const res = await api('rasadkhaneh_bulk_action', payload);
+        processed += slice.length;
+        totalUpdated += Number(res?.updated || 0);
+        totalSkipped += Number(res?.skipped || 0);
+        totalFailed += Number(res?.failed || 0);
+
+        const pct = Math.min(100, Math.round((processed / total) * 100));
+        if (pctEl) pctEl.textContent = `${fa(pct)}٪`;
+        if (fillEl) fillEl.style.width = `${pct}%`;
+        if (trackEl) trackEl.setAttribute('aria-valuenow', String(pct));
+        if (countEl) countEl.textContent = `${fa(processed)} از ${fa(total)} سفارش پردازش شد`;
+        if (subEl) {
+          const parts = [`موفق: ${fa(totalUpdated)}`];
+          if (totalSkipped > 0) parts.push(`بدون تغییر: ${fa(totalSkipped)}`);
+          if (totalFailed > 0) parts.push(`خطا: ${fa(totalFailed)}`);
+          subEl.textContent = parts.join(' · ');
+        }
+      }
+
+      if (bulkProgCancelled) {
+        toast(`عملیات متوقف شد (${fa(totalUpdated)} سفارش به‌روزرسانی شد)`);
+      } else {
+        toast(`${doneToast} (${fa(totalUpdated)} موفق${totalFailed ? `، ${fa(totalFailed)} خطا` : ''})`);
+      }
       state.selected.clear();
       await fetchOrders();
       fetchStats();
     } catch (e) {
       console.error(e);
-      toast(e.message || i18n.error || 'خطا');
+      toast(e.message || i18n.error || 'خطا در اجرای عملیات گروهی');
     } finally {
-      $('#confirmBulkStatusBtn').disabled = false;
+      if (modal) modal.hidden = true;
+      scrim?.classList.remove('show');
     }
+  }
+
+  $('#bulkSelectAllMatching')?.addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    const oldText = btn.textContent;
+    btn.textContent = 'در حال دریافت لیست…';
+    try {
+      const data = await api('rasadkhaneh_get_matching_order_ids', buildOrderQueryParams());
+      const ids = Array.isArray(data?.ids) ? data.ids : [];
+      ids.forEach(id => state.selected.add(Number(id)));
+      updateBulkBar();
+      toast(`همه ${fa(state.selected.size)} سفارش مطابق فیلتر انتخاب شدند ✓`);
+    } catch (err) {
+      toast(err.message || 'خطا در دریافت لیست کامل سفارش‌ها');
+      btn.textContent = oldText;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#confirmBulkStatusBtn')?.addEventListener('click', async () => {
+    const ids = Array.from(state.selected);
+    const key = $('#bulkStatusSelect')?.value || 'processing';
+    if (!ids.length) { closeBulkStatusModal(); return; }
+    const stLabel = (STATUS[key] && STATUS[key].label) || key;
+    closeBulkStatusModal();
+    await runChunkedBulkAction({
+      bulk: 'status',
+      ids,
+      status: key,
+      title: `تغییر وضعیت ${fa(ids.length)} سفارش به «${stLabel}»…`,
+      doneToast: i18n.bulkStatus || 'وضعیت سفارش‌های انتخاب‌شده تغییر کرد',
+    });
   });
 
   $('#bulkModalScrim')?.addEventListener('click', closeBulkStatusModal);
@@ -3214,15 +3476,25 @@
 
   /* ================= Section Navigation ================= */
   function switchSection(name, pushHistory = true) {
-    const allowed = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'print-studio', 'settings'];
+    const allowed = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'settings'];
     if (!allowed.includes(name)) name = 'orders';
     state.section = name;
     state.pageOrderId = null;
     state.pageOrderDetail = null;
     closeFloatingPortals();
+    try { localStorage.setItem('rh-active-section', name); } catch (e) {}
 
     if (pushHistory !== null) {
       syncOrderUrl(null, !!pushHistory);
+      try {
+        const u = new URL(window.location.href);
+        const nextHash = '#' + name;
+        if (u.hash !== nextHash) {
+          u.hash = nextHash;
+          if (pushHistory) window.history.pushState({ section: name, orderId: null }, '', u.href);
+          else window.history.replaceState({ section: name, orderId: null }, '', u.href);
+        }
+      } catch (e) {}
     }
 
     $$('.app-section').forEach(s => s.classList.toggle('active', s.id === 'section-' + name));
@@ -3233,7 +3505,7 @@
 
     updateBulkBar();
 
-    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', 'print-studio': 'استودیو چاپ', settings: 'تنظیمات' };
+    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', messages: 'مدیریت پیام‌ها', 'print-studio': 'استودیو چاپ', settings: 'تنظیمات' };
     const crumb = document.querySelector('.crumbs .crumb-text');
     if (crumb) crumb.textContent = titles[name] || 'رصدخانه';
 
@@ -3245,6 +3517,7 @@
       probeSiteThemeStyle();
     }
     if (name === 'print-studio' && window.RasadkhanehPrintStudio) window.RasadkhanehPrintStudio.onOpen();
+    if (name === 'messages' && window.RasadkhanehMessagesStudio) window.RasadkhanehMessagesStudio.onOpen();
     if (name === 'orders') setTimeout(renderKpiCharts, 50);
   }
 
@@ -3336,6 +3609,7 @@
   }
 
   const CUST_SEG_LABELS = { vip: 'VIP', repeat: 'تکراری', at_risk: 'در خطر', new: 'جدید' };
+  const CUST_AVATAR_SVG = '<svg class="cust-av-svg" viewBox="0 -0.5 25 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M15.5004 8C15.5004 9.65685 14.1572 11 12.5004 11C10.8435 11 9.50037 9.65685 9.50037 8C9.50037 6.34315 10.8435 5 12.5004 5C13.296 5 14.0591 5.31607 14.6217 5.87868C15.1843 6.44129 15.5004 7.20435 15.5004 8Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path fill-rule="evenodd" clip-rule="evenodd" d="M15.0674 13H9.93336C9.61059 13.0004 9.29016 13.0548 8.98536 13.161C5.47535 14.372 8.81435 19 12.5004 19C16.1864 19 19.5254 14.372 16.0144 13.161C15.7099 13.0549 15.3898 13.0005 15.0674 13Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const custHue = key => {
     let h = 0;
     for (const ch of String(key || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
@@ -3370,7 +3644,7 @@
       const badge = c.segmentBadge === 'risk' ? 'at_risk' : c.segmentBadge;
       const pills = [];
       if (CUST_SEG_LABELS[badge]) pills.push(`<span class="cust-pill" data-kind="${badge}">${CUST_SEG_LABELS[badge]}</span>`);
-      (Array.isArray(c.crmTags) ? c.crmTags : []).slice(0, 2).forEach(t => pills.push(`<span class="cust-pill" data-kind="tag">${esc(t)}</span>`));
+      (Array.isArray(c.crmTags) ? c.crmTags : []).filter(t => !(isVip && String(t).trim().toUpperCase() === 'VIP')).slice(0, 2).forEach(t => pills.push(`<span class="cust-pill" data-kind="tag">${esc(t)}</span>`));
       if (c.hasCrmNote) pills.push(`<span class="cust-pill" data-kind="tag" title="یادداشت دارد" aria-label="یادداشت دارد">${CUST_NOTE_IC}</span>`);
       const phone = String(c.phone || '');
       const email = String(c.email || '');
@@ -3384,7 +3658,7 @@
         <tr data-cust-key="${esc(c.key)}" data-cust-cid="${+c.customerId || 0}" data-cust-email="${esc(email)}" data-cust-phone="${esc(phone)}">
           <td>
             <div class="cust">
-              <span class="cust-avatar-ring${isVip ? ' is-vip' : ''}" data-av-hue="${custHue(c.key)}"><span class="av${isVip ? ' is-vip' : ''}" style="width:32px;height:32px;font-size:11.5px">${esc(ch)}</span></span>
+              <span class="cust-avatar-ring${isVip ? ' is-vip' : ''}" data-av-hue="${custHue(c.key)}"><span class="av${isVip ? ' is-vip' : ''}" style="width:32px;height:32px">${CUST_AVATAR_SVG}</span></span>
               <div class="cust-info">
                 <b>${esc(c.name || '—')}</b>
                 <span class="cust-sub">${c.customerId ? `کاربر عضو (#${faId(c.customerId)})` : 'خریدار مهمان'}</span>
@@ -3480,6 +3754,11 @@
     const isVip = segs.includes('vip');
     const ch = Array.from(p.name || 'م')[0] || 'م';
     cdSelectedTags = new Set((Array.isArray(crm.tags) ? crm.tags : []).map(String));
+    if (isVip) {
+      if (!Array.from(cdSelectedTags).some(t => t.trim().toUpperCase() === 'VIP')) cdSelectedTags.add('VIP');
+    } else {
+      Array.from(cdSelectedTags).forEach(t => { if (t.trim().toUpperCase() === 'VIP') cdSelectedTags.delete(t); });
+    }
 
     const kpi = (label, val, sub = '') =>
       `<div class="cd-kpi"><span>${label}</span><b class="num">${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
@@ -3520,7 +3799,7 @@
       </div>
       <div class="d-body">
         <div class="cd-hero">
-          <span class="cust-avatar-ring${isVip ? ' is-vip' : ''}" data-av-hue="${custHue(p.key)}"><span class="av">${esc(ch)}</span></span>
+          <span class="cust-avatar-ring${isVip ? ' is-vip' : ''}" data-av-hue="${custHue(p.key)}"><span class="av${isVip ? ' is-vip' : ''}">${CUST_AVATAR_SVG}</span></span>
           <div class="cd-hero-id">
             <b>${esc(p.name || 'مهمان')}${member}</b>
             <small>${esc(place)}${p.lastOrder && p.lastOrder !== '—' ? ` · آخرین سفارش ${esc(p.lastOrder)}` : ''}</small>
@@ -3618,20 +3897,43 @@
     cdCrmSaving = true;
     if (btn) { btn.disabled = true; btn.textContent = 'در حال ذخیره…'; }
     try {
+      const prevProfile = state.activeCustomerDetail?.profile || {};
+      const prevCrm = state.activeCustomerDetail?.crm || {};
+      const wasVip = Array.isArray(prevProfile.segments) && prevProfile.segments.includes('vip');
+      const wantVip = Array.from(cdSelectedTags).some(t => t.trim().toUpperCase() === 'VIP');
+      let vipOverride = prevCrm.vipOverride || '';
+      if (!wasVip && wantVip) vipOverride = 'on';
+      else if (wasVip && !wantVip) vipOverride = 'off';
+      const sendTags = Array.from(cdSelectedTags).filter(t => !(vipOverride === '' && t.trim().toUpperCase() === 'VIP'));
       const data = await api('rasadkhaneh_save_customer_crm', {
         cust_key: key,
-        tags: Array.from(cdSelectedTags),
-        note: $('#cdNoteInput')?.value.trim() || ''
+        tags: sendTags,
+        note: $('#cdNoteInput')?.value.trim() || '',
+        vip_override: vipOverride
       });
-      if (state.activeCustomerDetail) state.activeCustomerDetail.crm = data;
-      cdSelectedTags = new Set((Array.isArray(data.tags) ? data.tags : []).map(String));
-      renderCdTagChips();
+      if (state.activeCustomerDetail) {
+        state.activeCustomerDetail.crm = {
+          tags: Array.isArray(data.tags) ? data.tags : [],
+          note: String(data.note || ''),
+          vipOverride: String(data.vipOverride || '')
+        };
+        if (data.profile) state.activeCustomerDetail.profile = data.profile;
+        renderCustomerDrawer(state.activeCustomerDetail);
+      }
       const row = state.customers.find(c => c.key === key);
       if (row) {
+        if (data.profile) {
+          row.segments = Array.isArray(data.profile.segments) ? data.profile.segments : row.segments;
+          row.segmentBadge = data.profile.segmentBadge ?? row.segmentBadge;
+        }
         row.crmTags = Array.isArray(data.tags) ? data.tags : [];
         row.hasCrmNote = !!String(data.note || '').trim();
-        renderCustomers();
       }
+      if (data.segmentCounts) state.customersSegmentCounts = data.segmentCounts;
+      if (data.summary) state.customersSummary = data.summary;
+      renderCustomersKpis();
+      renderCustomerSegments();
+      renderCustomers();
       toast('اطلاعات CRM مشتری ذخیره شد');
     } catch (err) {
       console.error(err);
@@ -5051,15 +5353,62 @@
   });
 
   const perPage = $('#perPage');
+  const perPageCustomWrap = $('#perPageCustomWrap');
+  const perPageCustom = $('#perPageCustom');
+  const perPageCustomApply = $('#perPageCustomApply');
+  const stdPerPages = ['8', '12', '20', '50', '100'];
+
+  function applyCustomPerPage() {
+    if (!perPageCustom) return;
+    let val = parseInt(String(perPageCustom.value || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), 10);
+    if (!val || val < 1) {
+      toast('لطفاً عددی بین ۱ تا ۱۰۰۰ وارد کنید');
+      perPageCustom.focus();
+      return;
+    }
+    if (val > 1000) {
+      val = 1000;
+      perPageCustom.value = '1000';
+      toast('حداکثر تعداد نمایش در هر صفحه ۱۰۰۰ سفارش است');
+    }
+    state.per = val;
+    state.page = 1;
+    state.selected.clear();
+    fetchOrders(`در حال بارگذاری ${fa(val)} سفارش…`);
+  }
+
   if (perPage) {
-    perPage.value = String(state.per);
+    if (stdPerPages.includes(String(state.per))) {
+      perPage.value = String(state.per);
+    } else {
+      perPage.value = 'custom';
+      if (perPageCustomWrap) perPageCustomWrap.hidden = false;
+      if (perPageCustom) perPageCustom.value = String(state.per);
+    }
     perPage.addEventListener('change', e => {
+      if (e.target.value === 'custom') {
+        if (perPageCustomWrap) perPageCustomWrap.hidden = false;
+        if (perPageCustom) {
+          perPageCustom.value = String(state.per);
+          perPageCustom.focus();
+          perPageCustom.select();
+        }
+        return;
+      }
+      if (perPageCustomWrap) perPageCustomWrap.hidden = true;
       state.per = +e.target.value;
       state.page = 1;
       state.selected.clear();
       fetchOrders('در حال بارگذاری…');
     });
   }
+  perPageCustomApply?.addEventListener('click', applyCustomPerPage);
+  perPageCustom?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyCustomPerPage();
+    }
+  });
 
   // Populate gateways, shipping methods, states in filters & quick order drawer
   if (paymentGateways.length) {
@@ -5850,6 +6199,7 @@
         if ($('#jalaliPickerPop')) $('#jalaliPickerPop').hidden = true;
         return;
       }
+      if ($('#rhReceiptLightbox') && !$('#rhReceiptLightbox').hidden) { closeReceiptLightbox(); return; }
       if ($('#rhShareInvoiceModal') && !$('#rhShareInvoiceModal').hidden) { closeShareInvoiceModal(); return; }
       if ($('#exportModal') && !$('#exportModal').hidden) { closeExportModal(); return; }
       if ($('#bulkStatusModal') && !$('#bulkStatusModal').hidden) { closeBulkStatusModal(); return; }
@@ -6861,6 +7211,780 @@
     if (urlOid > 0) bootOrderId = urlOid;
   } catch (e) { /* ignore */ }
   if (bootOrderId > 0) {
+    if (root) root.classList.remove('rh-booting');
     openOrderPage(bootOrderId, false);
+  } else {
+    const allowedSections = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'settings'];
+    let bootSection = '';
+    try {
+      const hashSec = (window.location.hash || '').replace(/^#/, '');
+      const savedSec = localStorage.getItem('rh-active-section') || '';
+      if (allowedSections.includes(hashSec)) bootSection = hashSec;
+      else if (allowedSections.includes(savedSec)) bootSection = savedSec;
+    } catch (e) {}
+    if (bootSection && bootSection !== 'orders') {
+      switchSection(bootSection, false);
+    }
+    if (root) root.classList.remove('rh-booting');
   }
+
+  /* ==================== Receipt Lightbox, Reject Reason & C2C Settings ==================== */
+  function openReceiptLightbox(url, title) {
+    const lb = $('#rhReceiptLightbox');
+    const img = $('#rhLightboxImg');
+    const ext = $('#rhLightboxExtLink');
+    const ttl = $('#rhLightboxTitle');
+    const stg = $('#rhLightboxStage');
+    if (!lb || !img || !url) return;
+    img.src = url;
+    if (ext) ext.href = url;
+    if (ttl) ttl.textContent = title || 'تصویر فیش واریزی';
+    if (stg) stg.classList.remove('is-zoomed');
+    const zb = $('#rhLightboxZoomBtn');
+    if (zb) zb.textContent = 'بزرگنمایی';
+    lb.hidden = false;
+  }
+
+  function closeReceiptLightbox() {
+    const lb = $('#rhReceiptLightbox');
+    if (lb) lb.hidden = true;
+  }
+
+  document.addEventListener('click', e => {
+    const lbTrigger = e.target.closest('[data-receipt-lightbox]');
+    if (lbTrigger) {
+      e.preventDefault();
+      openReceiptLightbox(lbTrigger.dataset.receiptLightbox, lbTrigger.dataset.receiptTitle);
+      return;
+    }
+    if (e.target.closest('[data-close-lightbox]')) {
+      closeReceiptLightbox();
+      return;
+    }
+    if (e.target.closest('#rhLightboxZoomBtn') || e.target.id === 'rhLightboxImg') {
+      const stg = $('#rhLightboxStage');
+      const zb = $('#rhLightboxZoomBtn');
+      if (stg) {
+        const zoomed = stg.classList.toggle('is-zoomed');
+        if (zb) zb.textContent = zoomed ? 'کوچک‌نمایی' : 'بزرگنمایی';
+      }
+      return;
+    }
+    const toggleRej = e.target.closest('[data-receipt-toggle-reject]');
+    if (toggleRej) {
+      const card = toggleRej.closest('.od-receipt-card');
+      const box = card ? card.querySelector('[data-reject-box]') : null;
+      if (box) {
+        box.hidden = !box.hidden;
+        if (!box.hidden) box.querySelector('[data-reject-reason-input]')?.focus();
+      }
+      return;
+    }
+    const chip = e.target.closest('[data-reject-chip]');
+    if (chip) {
+      const box = chip.closest('[data-reject-box]');
+      const inp = box ? box.querySelector('[data-reject-reason-input]') : null;
+      if (inp) inp.value = chip.dataset.rejectChip || '';
+      return;
+    }
+    // Support receipt approve/reject on full Order Detail page as well
+    const odReceiptBtn = e.target.closest('#section-order-detail [data-receipt-decision]');
+    if (odReceiptBtn) {
+      reviewDrawerReceipt(odReceiptBtn);
+    }
+  });
+
+  // Card-to-Card Settings Manager
+  function createC2cCardRowHtml(card = {}) {
+    return `
+      <div class="rh-c2c-card-row" data-c2c-card-row>
+        <input type="text" class="rh-ctl-input num" dir="ltr" data-c2c-field="card_number" maxlength="19" placeholder="شماره کارت ۱۶ رقمی" value="${esc(card.card_number || '')}">
+        <input type="text" class="rh-ctl-input" data-c2c-field="holder_name" placeholder="نام صاحب حساب" value="${esc(card.holder_name || '')}">
+        <input type="text" class="rh-ctl-input" data-c2c-field="bank_name" placeholder="نام بانک (مثلاً ملت)" value="${esc(card.bank_name || '')}">
+        <input type="text" class="rh-ctl-input num" dir="ltr" data-c2c-field="iban" maxlength="26" placeholder="شبا (اختیاری: IR...)" value="${esc(card.iban || '')}">
+        <button type="button" class="icon-btn" data-c2c-remove-card title="حذف کارت" aria-label="حذف کارت">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>`;
+  }
+
+  function renderC2cCardsList(cards) {
+    const list = $('#c2cCardsList');
+    if (!list) return;
+    if (!cards || !cards.length) {
+      list.innerHTML = '<div class="rh-c2c-empty-hint">هنوز کارتی ثبت نشده است. روی «+ افزودن کارت بانکی» کلیک کنید (در صورت خالی بودن، حساب‌های انتقال بانکی ووکامرس نمایش داده می‌شوند).</div>';
+      return;
+    }
+    list.innerHTML = cards.map(createC2cCardRowHtml).join('');
+  }
+
+  async function loadC2cSettings() {
+    if (!$('#rhC2cSettingsForm')) return;
+    try {
+      const data = await api('rasadkhaneh_get_c2c_settings');
+      const s = data.settings || {};
+      if ($('#c2cEnabled')) $('#c2cEnabled').checked = !!Number(s.enabled);
+      if ($('#c2cTitle')) $('#c2cTitle').value = s.gateway_title || '';
+      if ($('#c2cDesc')) $('#c2cDesc').value = s.gateway_description || '';
+      if ($('#c2cInstructions')) $('#c2cInstructions').value = s.instructions || '';
+      if ($('#c2cDeadline')) $('#c2cDeadline').value = String(s.deadline_hours ?? 24);
+      if ($('#c2cShowRef')) $('#c2cShowRef').checked = !!Number(s.show_ref_fields ?? 1);
+      if ($('#c2cRequireRef')) $('#c2cRequireRef').checked = !!Number(s.require_ref);
+      if ($('#c2cShowThankyou')) $('#c2cShowThankyou').checked = !!Number(s.show_on_thankyou ?? 1);
+      if ($('#c2cShowTracking')) $('#c2cShowTracking').checked = !!Number(s.show_on_tracking ?? 1);
+      if ($('#c2cShowMyaccount')) $('#c2cShowMyaccount').checked = !!Number(s.show_on_myaccount ?? 1);
+      if ($('#c2cShowBacs')) $('#c2cShowBacs').checked = !!Number(s.show_on_bacs ?? 1);
+      if ($('#c2cHideDetails')) $('#c2cHideDetails').checked = !!Number(s.hide_details_before_upload ?? 1);
+      if ($('#c2cAwaitingTitle')) $('#c2cAwaitingTitle').value = s.awaiting_page_title || '';
+      if ($('#c2cPendingTitle')) $('#c2cPendingTitle').value = s.pending_title || '';
+      if ($('#c2cPendingMsg')) $('#c2cPendingMsg').value = s.pending_message || '';
+      if ($('#c2cAccentColor')) $('#c2cAccentColor').value = s.accent_color || '';
+      if ($('#c2cAccentPicker') && /^#[0-9a-f]{6}$/i.test(s.accent_color || '')) {
+        $('#c2cAccentPicker').value = s.accent_color;
+      }
+      renderC2cCardsList(Array.isArray(s.cards) ? s.cards : []);
+      if (typeof window.__rhRefreshSettingsPills === 'function') window.__rhRefreshSettingsPills();
+    } catch (_) {}
+  }
+
+  (function bindC2cSettingsForm() {
+    const form = $('#rhC2cSettingsForm');
+    if (!form) return;
+    const list = $('#c2cCardsList');
+    const addBtn = $('#c2cAddCardBtn');
+    const accentPicker = $('#c2cAccentPicker');
+    const accentInput = $('#c2cAccentColor');
+    const accentReset = $('#c2cAccentResetBtn');
+
+    if (accentPicker && accentInput) {
+      accentPicker.addEventListener('input', () => { accentInput.value = accentPicker.value; });
+      accentInput.addEventListener('input', () => {
+        const v = accentInput.value.trim();
+        if (/^#[0-9a-f]{6}$/i.test(v)) accentPicker.value = v;
+      });
+    }
+    if (accentReset && accentInput) {
+      accentReset.addEventListener('click', () => { accentInput.value = ''; });
+    }
+
+    if (addBtn && list) {
+      addBtn.addEventListener('click', () => {
+        const empty = list.querySelector('.rh-c2c-empty-hint');
+        if (empty) empty.remove();
+        if (list.querySelectorAll('[data-c2c-card-row]').length >= 6) {
+          toast('حداکثر ۶ کارت بانکی می‌توانید ثبت کنید.');
+          return;
+        }
+        list.insertAdjacentHTML('beforeend', createC2cCardRowHtml());
+      });
+    }
+
+    if (list) {
+      list.addEventListener('click', e => {
+        const rm = e.target.closest('[data-c2c-remove-card]');
+        if (!rm) return;
+        rm.closest('[data-c2c-card-row]')?.remove();
+        if (!list.querySelector('[data-c2c-card-row]')) renderC2cCardsList([]);
+      });
+    }
+
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const saveBtn = $('#c2cSaveBtn');
+      const msgEl = $('#c2cSaveMsg');
+      const cards = [];
+      form.querySelectorAll('[data-c2c-card-row]').forEach(row => {
+        const card_number = row.querySelector('[data-c2c-field="card_number"]')?.value.trim() || '';
+        const holder_name = row.querySelector('[data-c2c-field="holder_name"]')?.value.trim() || '';
+        const bank_name = row.querySelector('[data-c2c-field="bank_name"]')?.value.trim() || '';
+        const iban = row.querySelector('[data-c2c-field="iban"]')?.value.trim() || '';
+        if (card_number || iban || holder_name) cards.push({ card_number, holder_name, bank_name, iban });
+      });
+      const payload = {
+        enabled: $('#c2cEnabled')?.checked ? 1 : 0,
+        gateway_title: $('#c2cTitle')?.value.trim() || '',
+        gateway_description: $('#c2cDesc')?.value.trim() || '',
+        instructions: $('#c2cInstructions')?.value.trim() || '',
+        deadline_hours: Number($('#c2cDeadline')?.value ?? 24),
+        show_ref_fields: $('#c2cShowRef')?.checked ? 1 : 0,
+        require_ref: $('#c2cRequireRef')?.checked ? 1 : 0,
+        show_on_thankyou: $('#c2cShowThankyou')?.checked ? 1 : 0,
+        show_on_tracking: $('#c2cShowTracking')?.checked ? 1 : 0,
+        show_on_myaccount: $('#c2cShowMyaccount')?.checked ? 1 : 0,
+        show_on_bacs: $('#c2cShowBacs')?.checked ? 1 : 0,
+        hide_details_before_upload: $('#c2cHideDetails')?.checked ? 1 : 0,
+        awaiting_page_title: $('#c2cAwaitingTitle')?.value.trim() || '',
+        pending_title: $('#c2cPendingTitle')?.value.trim() || '',
+        pending_message: $('#c2cPendingMsg')?.value.trim() || '',
+        accent_color: $('#c2cAccentColor')?.value.trim() || '',
+        cards,
+      };
+      if (saveBtn) saveBtn.disabled = true;
+      if (msgEl) msgEl.textContent = 'در حال ذخیره…';
+      try {
+        const data = await api('rasadkhaneh_save_c2c_settings', { payload: JSON.stringify(payload) });
+        renderC2cCardsList(data.settings?.cards || []);
+        if (typeof window.__rhRefreshSettingsPills === 'function') window.__rhRefreshSettingsPills();
+        if (msgEl) msgEl.textContent = 'ذخیره شد ✓';
+        toast(data.message || 'تنظیمات کارت‌به‌کارت ذخیره شد.');
+        setTimeout(() => { if (msgEl) msgEl.textContent = ''; }, 3000);
+      } catch (err) {
+        if (msgEl) msgEl.textContent = '';
+        toast(err.message || 'خطا در ذخیره تنظیمات کارت‌به‌کارت');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+
+    loadC2cSettings();
+  })();
+
+  /* ================= Settings Accordion UX & Live Status Pills ================= */
+  (function initSettingsAccordions() {
+    const section = $('#section-settings');
+    if (!section) return;
+
+    function setAccOpen(acc, open) {
+      if (!acc) return;
+      const trigger = acc.querySelector(':scope > [data-stg-acc-toggle]');
+      const isCurrentlyOpen = acc.classList.contains('is-open');
+      if (isCurrentlyOpen === open) return;
+      if (open) {
+        acc.classList.add('is-open');
+        if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      } else {
+        acc.classList.remove('is-settled');
+        acc.classList.remove('is-open');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+      }
+    }
+
+    function syncToggleAllLabel() {
+      const btn = $('#stgToggleAllBtn');
+      if (!btn) return;
+      const topAccs = [...section.querySelectorAll('.stg-acc:not([data-stg-nested])')];
+      const allOpen = topAccs.length > 0 && topAccs.every(a => a.classList.contains('is-open'));
+      btn.textContent = allOpen ? 'بستن همه' : 'باز کردن همه';
+    }
+
+    section.addEventListener('transitionend', e => {
+      if (e.propertyName !== 'grid-template-rows') return;
+      const acc = e.target.closest('.stg-acc');
+      if (acc && acc.classList.contains('is-open')) {
+        acc.classList.add('is-settled');
+      }
+    });
+
+    section.addEventListener('click', e => {
+      const trigger = e.target.closest('[data-stg-acc-toggle]');
+      if (!trigger || !section.contains(trigger)) return;
+      if (e.target.closest('button, a, input, label, .rh-tip')) return;
+      const acc = trigger.closest('.stg-acc');
+      if (!acc) return;
+      setAccOpen(acc, !acc.classList.contains('is-open'));
+      syncToggleAllLabel();
+    });
+
+    section.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const trigger = e.target.closest('[data-stg-acc-toggle]');
+      if (!trigger || e.target !== trigger) return;
+      e.preventDefault();
+      const acc = trigger.closest('.stg-acc');
+      if (!acc) return;
+      setAccOpen(acc, !acc.classList.contains('is-open'));
+      syncToggleAllLabel();
+    });
+
+    $('#stgToggleAllBtn')?.addEventListener('click', () => {
+      const topAccs = [...section.querySelectorAll('.stg-acc:not([data-stg-nested])')];
+      const shouldOpen = !topAccs.every(a => a.classList.contains('is-open'));
+      topAccs.forEach(acc => setAccOpen(acc, shouldOpen));
+      syncToggleAllLabel();
+    });
+
+    function toFaDigits(v) {
+      return String(v).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+    }
+
+    function refreshSettingsPills() {
+      // 1. Workspace pill
+      const wsPill = $('#stgPillWorkspace');
+      if (wsPill) {
+        const perPage = $('#setPerPage')?.value || '20';
+        const mode = $('#setOrderClickMode')?.value === 'page' ? 'صفحه اختصاصی' : 'منوی کناری';
+        wsPill.textContent = `${toFaDigits(perPage)} سفارش · ${mode}`;
+      }
+
+      // 2. Live sync pill
+      const livePill = $('#stgPillLive');
+      if (livePill) {
+        const autoRef = !!$('#setAutoRefresh')?.checked;
+        const sound = !!$('#setSoundAlert')?.checked;
+        if (autoRef && sound) {
+          livePill.textContent = 'پایش و زنگ فعال';
+          livePill.className = 'stg-acc-pill is-on';
+        } else if (autoRef) {
+          livePill.textContent = 'پایش خودکار فعال';
+          livePill.className = 'stg-acc-pill is-on';
+        } else if (sound) {
+          livePill.textContent = 'فقط زنگ فعال';
+          livePill.className = 'stg-acc-pill';
+        } else {
+          livePill.textContent = 'غیرفعال';
+          livePill.className = 'stg-acc-pill is-off';
+        }
+      }
+
+      // 3. Sender pill
+      const senderPill = $('#stgPillSender');
+      if (senderPill) {
+        const hasPhone = !!$('#setSenderPhone')?.value.trim();
+        const hasAddr = !!$('#setSenderAddress')?.value.trim();
+        if (hasPhone || hasAddr) {
+          senderPill.textContent = 'سفارشی‌سازی شده';
+          senderPill.className = 'stg-acc-pill is-on';
+        } else {
+          senderPill.textContent = 'خودکار از ووکامرس';
+          senderPill.className = 'stg-acc-pill is-off';
+        }
+      }
+
+      // 4. Quick notes pill
+      const notesPill = $('#stgPillNotes');
+      if (notesPill) {
+        const lines = ($('#setQuickNotes')?.value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        notesPill.textContent = lines.length ? `${toFaDigits(lines.length)} الگو` : 'خالی';
+      }
+
+      // 4b. Universal SMS Gateway pill & unconfigured banner
+      const smsPill = $('#stgPillSms');
+      const smsDrv = $('#setSmsDriver')?.value || 'none';
+      const smsDrvNames = {
+        none: 'غیرفعال',
+        pwoosms: 'پیامک ووکامرس فارسی',
+        ippanel: 'IPPanel',
+        kavenegar: 'کاوه‌نگار',
+        melipayamak: 'ملی‌پیامک',
+        webhook: 'وب‌هوک HTTPS',
+      };
+      if (smsPill) {
+        if (smsDrv && smsDrv !== 'none') {
+          smsPill.textContent = `${smsDrvNames[smsDrv] || smsDrv} · فعال`;
+          smsPill.className = 'stg-acc-pill is-on';
+        } else {
+          smsPill.textContent = 'غیرفعال';
+          smsPill.className = 'stg-acc-pill is-off';
+        }
+      }
+      const unconfBanner = $('#smsNotConfiguredBanner');
+      if (unconfBanner) unconfBanner.hidden = !!(smsDrv && smsDrv !== 'none');
+
+      // 5. Card-to-Card pill
+      const c2cPill = $('#c2cStatusPill');
+      if (c2cPill) {
+        const enabled = !!$('#c2cEnabled')?.checked;
+        const cardsCount = section.querySelectorAll('#c2cCardsList [data-c2c-card-row]').length;
+        if (enabled) {
+          c2cPill.textContent = cardsCount > 0 ? `فعال · ${toFaDigits(cardsCount)} کارت` : 'فعال · کارت از ووکامرس';
+          c2cPill.className = 'stg-acc-pill is-on';
+        } else {
+          c2cPill.textContent = 'غیرفعال';
+          c2cPill.className = 'stg-acc-pill is-off';
+        }
+      }
+    }
+
+    window.__rhRefreshSettingsPills = refreshSettingsPills;
+
+    section.addEventListener('change', refreshSettingsPills);
+    section.addEventListener('input', e => {
+      if (e.target.matches('#setSenderPhone, #setSenderAddress, #setQuickNotes')) refreshSettingsPills();
+    });
+    $('#c2cAddCardBtn')?.addEventListener('click', () => setTimeout(refreshSettingsPills, 20));
+    $('#resetQuickNotesBtn')?.addEventListener('click', () => setTimeout(refreshSettingsPills, 20));
+    $('#c2cCardsList')?.addEventListener('click', e => {
+      if (e.target.closest('[data-c2c-remove-card]')) setTimeout(refreshSettingsPills, 20);
+    });
+
+    syncToggleAllLabel();
+    refreshSettingsPills();
+  })();
+
+  /* ================= SMS Logs & Resend ================= */
+  (function initSmsLogs() {
+    const card = $('#smsLogsCard');
+    const body = $('#smsLogsBody');
+    if (!card || !body) return;
+
+    const smsState = {
+      status: 'all',
+      event: 'all',
+      search: '',
+      page: 1,
+      perPage: 10,
+      loading: false,
+    };
+
+    function toFaDigits(v) {
+      return String(v).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+    }
+
+    async function fetchSmsLogs() {
+      if (smsState.loading) return;
+      smsState.loading = true;
+      body.innerHTML = '<tr><td colspan="7" class="sms-log-empty">در حال بارگذاری…</td></tr>';
+      try {
+        const data = await api('rasadkhaneh_get_sms_logs', {
+          status: smsState.status,
+          event: smsState.event,
+          search: smsState.search,
+          page: smsState.page,
+          per_page: smsState.perPage,
+        });
+        renderSmsLogs(data);
+      } catch (err) {
+        body.innerHTML = `<tr><td colspan="7" class="sms-log-empty">${esc(err.message || 'خطا در دریافت لاگ پیامک‌ها')}</td></tr>`;
+      } finally {
+        smsState.loading = false;
+      }
+    }
+
+    function renderSmsLogs(data) {
+      const items = Array.isArray(data?.items) ? data.items : [];
+      const stats = data?.stats || { all: 0, sent: 0, failed: 0 };
+
+      if ($('#smsCntAll')) $('#smsCntAll').textContent = `(${toFaDigits(stats.all || 0)})`;
+      if ($('#smsCntFailed')) $('#smsCntFailed').textContent = `(${toFaDigits(stats.failed || 0)})`;
+      if ($('#smsCntSent')) $('#smsCntSent').textContent = `(${toFaDigits(stats.sent || 0)})`;
+
+      const pill = $('#smsLogsSummaryPill');
+      if (pill) {
+        if (stats.failed > 0) {
+          pill.textContent = `${toFaDigits(stats.failed)} ناموفق از ${toFaDigits(stats.all)}`;
+          pill.className = 'stg-acc-pill is-off';
+        } else {
+          pill.textContent = `${toFaDigits(stats.all)} پیامک`;
+          pill.className = stats.all > 0 ? 'stg-acc-pill is-on' : 'stg-acc-pill';
+        }
+      }
+
+      const bulkBtn = $('#smsLogResendFailedBtn');
+      if (bulkBtn) bulkBtn.hidden = !(stats.failed > 0);
+
+      if (!items.length) {
+        body.innerHTML = '<tr><td colspan="7" class="sms-log-empty">هنوز پیامکی با این فیلتر ثبت نشده است.</td></tr>';
+      } else {
+        body.innerHTML = items.map(row => {
+          const isSent = row.status === 'sent';
+          const ordCell = row.order_id > 0
+            ? `<button type="button" class="copy-btn" data-sms-open-order="${row.order_id}">#${esc(toFaDigits(row.order_number || row.order_id))}</button>`
+            : '<span class="muted">—</span>';
+          const retryTag = row.retry_count > 0
+            ? `<span class="sms-log-retry-tag">ارسال مجدد: ${toFaDigits(row.retry_count)} بار</span>`
+            : '';
+          return `
+            <tr>
+              <td class="num" style="white-space:nowrap">${esc(toFaDigits(row.date_label || ''))}</td>
+              <td>${ordCell}</td>
+              <td class="num" dir="ltr" style="text-align:right;white-space:nowrap">${esc(row.phone || '—')}</td>
+              <td>
+                <div style="font-weight:700;font-size:12px">${esc(row.event_label || row.event)}</div>
+                <div class="muted" style="font-size:11px">${esc(row.driver_label || row.driver)}</div>
+              </td>
+              <td>
+                <div class="sms-log-msg" title="برای مشاهده متن کامل کلیک کنید">${esc(row.message || '—')}</div>
+              </td>
+              <td>
+                <span class="sms-log-badge ${isSent ? 'is-sent' : 'is-failed'}">${isSent ? 'ارسال شد' : 'ناموفق'}</span>
+                ${retryTag}
+                ${!isSent && row.error_message ? `<div class="sms-log-err">${esc(row.error_message)}</div>` : ''}
+              </td>
+              <td style="white-space:nowrap">
+                <button type="button" class="btn" style="height:30px;padding:0 10px;font-size:11.5px" data-sms-resend="${row.id}">ارسال مجدد ↻</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const pag = $('#smsLogsPag');
+      if (pag) {
+        const total = Number(data?.total || 0);
+        const page = Number(data?.page || 1);
+        const pages = Number(data?.pages || 1);
+        if (pages <= 1) {
+          pag.innerHTML = total ? `<span class="muted" style="font-size:11.5px">نمایش ${toFaDigits(items.length)} از ${toFaDigits(total)} رکورد</span>` : '';
+        } else {
+          pag.innerHTML = `
+            <span class="muted" style="font-size:11.5px">صفحه ${toFaDigits(page)} از ${toFaDigits(pages)} (${toFaDigits(total)} رکورد)</span>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="btn" style="height:30px;padding:0 10px;font-size:11.5px" data-sms-page="${page - 1}" ${page <= 1 ? 'disabled' : ''}>قبلی</button>
+              <button type="button" class="btn" style="height:30px;padding:0 10px;font-size:11.5px" data-sms-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>بعدی</button>
+            </div>
+          `;
+        }
+      }
+    }
+
+    card.addEventListener('click', async e => {
+      const msgBox = e.target.closest('.sms-log-msg');
+      if (msgBox) {
+        msgBox.classList.toggle('is-expanded');
+        return;
+      }
+
+      const statusBtn = e.target.closest('[data-sms-status]');
+      if (statusBtn) {
+        smsState.status = statusBtn.dataset.smsStatus || 'all';
+        smsState.page = 1;
+        $$('[data-sms-status]', card).forEach(b => {
+          const on = b === statusBtn;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        fetchSmsLogs();
+        return;
+      }
+
+      const pageBtn = e.target.closest('[data-sms-page]');
+      if (pageBtn && !pageBtn.disabled) {
+        smsState.page = Number(pageBtn.dataset.smsPage || 1);
+        fetchSmsLogs();
+        return;
+      }
+
+      const openOrd = e.target.closest('[data-sms-open-order]');
+      if (openOrd) {
+        const oid = Number(openOrd.dataset.smsOpenOrder || 0);
+        if (oid && typeof openOrderById === 'function') openOrderById(oid);
+        return;
+      }
+
+      const resendBtn = e.target.closest('[data-sms-resend]');
+      if (resendBtn) {
+        if (!isSmsConfigured()) { window.rhWarnSmsNotConfigured(); return; }
+        const logId = Number(resendBtn.dataset.smsResend || 0);
+        if (!logId) return;
+        resendBtn.disabled = true;
+        const oldTxt = resendBtn.textContent;
+        resendBtn.textContent = 'در حال ارسال…';
+        try {
+          const res = await api('rasadkhaneh_resend_sms_log', { log_id: logId });
+          toast(res.message || 'پیامک ارسال مجدد شد ✓');
+          fetchSmsLogs();
+        } catch (err) {
+          toast(err.message || 'خطا در ارسال مجدد پیامک');
+          fetchSmsLogs();
+        } finally {
+          resendBtn.disabled = false;
+          resendBtn.textContent = oldTxt;
+        }
+      }
+    });
+
+    $('#smsLogEventFilter')?.addEventListener('change', e => {
+      smsState.event = e.target.value || 'all';
+      smsState.page = 1;
+      fetchSmsLogs();
+    });
+
+    let smsSearchTimer;
+    $('#smsLogSearch')?.addEventListener('input', e => {
+      clearTimeout(smsSearchTimer);
+      smsSearchTimer = setTimeout(() => {
+        smsState.search = e.target.value.trim();
+        smsState.page = 1;
+        fetchSmsLogs();
+      }, 280);
+    });
+
+    $('#smsLogRefreshBtn')?.addEventListener('click', fetchSmsLogs);
+
+    $('#smsLogResendFailedBtn')?.addEventListener('click', async e => {
+      if (!isSmsConfigured()) { window.rhWarnSmsNotConfigured(); return; }
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        const res = await api('rasadkhaneh_resend_failed_sms');
+        toast(res.message || 'ارسال مجدد گروهی انجام شد');
+        fetchSmsLogs();
+      } catch (err) {
+        toast(err.message || 'خطا در ارسال مجدد گروهی');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $('#smsLogClearBtn')?.addEventListener('click', async () => {
+      if (!confirm('همه لاگ‌های پیامک پاکسازی شوند؟')) return;
+      try {
+        const res = await api('rasadkhaneh_clear_sms_logs', { scope: 'all' });
+        toast(res.message || 'لاگ پیامک‌ها پاکسازی شد');
+        smsState.page = 1;
+        fetchSmsLogs();
+      } catch (err) {
+        toast(err.message || 'خطا در پاکسازی لاگ');
+      }
+    });
+
+    // Also allow resending directly from Order Drawer
+    $('#drawer')?.addEventListener('click', async e => {
+      const btn = e.target.closest('[data-drw-sms-resend]');
+      if (!btn) return;
+      if (!isSmsConfigured()) { window.rhWarnSmsNotConfigured(); return; }
+      const logId = Number(btn.dataset.drwSmsResend || 0);
+      if (!logId) return;
+      btn.disabled = true;
+      btn.textContent = 'در حال ارسال…';
+      try {
+        const res = await api('rasadkhaneh_resend_sms_log', { log_id: logId });
+        toast(res.message || 'پیامک با موفقیت ارسال مجدد شد ✓');
+        if (state.drawerOrderId) openOrderById(state.drawerOrderId);
+        fetchSmsLogs();
+      } catch (err) {
+        toast(err.message || 'خطا در ارسال مجدد پیامک');
+        btn.disabled = false;
+        btn.textContent = 'ارسال مجدد';
+      }
+    });
+
+    // Refresh logs automatically after test SMS or when switching to telegram section
+    $('#testSmsBtn')?.addEventListener('click', () => setTimeout(fetchSmsLogs, 1200));
+    document.addEventListener('click', e => {
+      const nav = e.target.closest('[data-section="telegram"], [data-go-section="telegram"]');
+      if (nav) setTimeout(fetchSmsLogs, 80);
+    });
+
+    fetchSmsLogs();
+  })();
+
+
+  /* ================= Focus-Triggered Quick Notes Dropdown & System Log Filter ================= */
+  (function initQuickNoteDropdown() {
+    function syncQnDropdown(input) {
+      if (!input || !input.id) return;
+      const dd = document.querySelector(`[data-qn-dropdown="${input.id}"]`);
+      if (!dd) return;
+      const isFocused = document.activeElement === input;
+      const isEmpty = input.value.length === 0;
+      dd.classList.toggle('is-open', isFocused && isEmpty);
+    }
+
+    document.addEventListener('focusin', e => {
+      if (e.target && e.target.id === 'odNoteInput') syncQnDropdown(e.target);
+    });
+    document.addEventListener('input', e => {
+      if (e.target && e.target.id === 'odNoteInput') syncQnDropdown(e.target);
+    });
+    document.addEventListener('focusout', e => {
+      if (e.target && e.target.id === 'odNoteInput') {
+        const inp = e.target;
+        setTimeout(() => {
+          const dd = document.querySelector(`[data-qn-dropdown="${inp.id}"]`);
+          if (dd && document.activeElement !== inp) dd.classList.remove('is-open');
+        }, 140);
+      }
+    });
+    document.addEventListener('mousedown', e => {
+      const btn = e.target.closest('[data-qn-target][data-qn-text]');
+      if (!btn) return;
+      e.preventDefault();
+      const targetId = btn.dataset.qnTarget;
+      const inp = targetId ? document.getElementById(targetId) : null;
+      if (inp) {
+        inp.value = btn.dataset.qnText || '';
+        const dd = document.querySelector(`[data-qn-dropdown="${targetId}"]`);
+        if (dd) dd.classList.remove('is-open');
+        inp.focus();
+      }
+    });
+
+    let hideSysNotes = false;
+    document.addEventListener('click', e => {
+      const sysBtn = e.target.closest('#odToggleSysNotesBtn');
+      if (!sysBtn) return;
+      hideSysNotes = !hideSysNotes;
+      sysBtn.classList.toggle('is-active', hideSysNotes);
+      sysBtn.textContent = hideSysNotes ? 'نمایش همه لاگ‌ها' : 'مخفی‌کردن لاگ سیستم';
+      const tl = $('#odNotesTimeline');
+      if (tl) {
+        tl.querySelectorAll('[data-note-kind="system"]').forEach(r => { r.hidden = hideSysNotes; });
+      }
+    });
+  })();
+
+  /* ================= Global SMS Settings Navigation & Order Detail SMS Resend ================= */
+  window.rhGoToSmsSettings = function () {
+    const navBtn = document.querySelector('[data-section="settings"]');
+    if (navBtn) navBtn.click();
+    setTimeout(() => {
+      const acc = $('#stgSmsAccordion');
+      if (acc) {
+        acc.classList.add('is-open', 'is-settled');
+        const tr = acc.querySelector(':scope > [data-stg-acc-toggle]');
+        if (tr) tr.setAttribute('aria-expanded', 'true');
+        acc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 90);
+  };
+
+  window.rhWarnSmsNotConfigured = function () {
+    const t = $('#toast');
+    if (t) {
+      t.innerHTML = 'سرویس پیامک هنوز تنظیم نشده است. <button type="button" class="sms-unconf-link" data-go-sms-settings style="color:#fff;margin-inline-start:6px">رفتن به تنظیمات پیامک ↗</button>';
+      t.classList.add('show');
+      clearTimeout(window.__rhSmsToastT);
+      window.__rhSmsToastT = setTimeout(() => t.classList.remove('show'), 6000);
+    } else {
+      toast('سرویس پیامک تنظیم نشده است. از بخش تنظیمات اقدام کنید.');
+    }
+  };
+
+  document.addEventListener('click', async e => {
+    const actTab = e.target.closest('[data-od-act-tab]');
+    if (actTab) {
+      const card = actTab.closest('#odActivityCard');
+      if (card) {
+        const target = actTab.dataset.odActTab;
+        $$('[data-od-act-tab]', card).forEach(b => {
+          const on = b === actTab;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        $$('[data-od-act-pane]', card).forEach(p => {
+          p.hidden = p.dataset.odActPane !== target;
+        });
+      }
+      return;
+    }
+    if (e.target.closest('[data-go-sms-settings]')) {
+      e.preventDefault();
+      window.rhGoToSmsSettings();
+      return;
+    }
+    const odBtn = e.target.closest('[data-od-sms-resend]');
+    if (odBtn) {
+      if (!isSmsConfigured()) {
+        window.rhWarnSmsNotConfigured();
+        return;
+      }
+      const logId = Number(odBtn.dataset.odSmsResend || 0);
+      if (!logId) return;
+      odBtn.disabled = true;
+      odBtn.textContent = 'در حال ارسال…';
+      try {
+        const res = await api('rasadkhaneh_resend_sms_log', { log_id: logId });
+        toast(res.message || 'پیامک با موفقیت ارسال مجدد شد ✓');
+        if (state.pageOrderDetail && state.pageOrderDetail.id) {
+          openOrderPage(state.pageOrderDetail.id);
+        }
+      } catch (err) {
+        toast(err.message || 'خطا در ارسال مجدد پیامک');
+        odBtn.disabled = false;
+        odBtn.textContent = 'ارسال مجدد ↻';
+      }
+    }
+  });
+
 })();

@@ -55,6 +55,9 @@ function rasadkhaneh_init() {
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-tracking.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-telegram.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-print.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-card-to-card.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-messages.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-sms-log.php';
 	require_once RASADKHANEH_PATH . 'includes/class-legacy-bridge.php';
 
 	Rasadkhaneh_Admin::instance();
@@ -62,6 +65,9 @@ function rasadkhaneh_init() {
 	Rasadkhaneh_Tracking::instance();
 	Rasadkhaneh_Telegram::instance();
 	Rasadkhaneh_Print::instance();
+	Rasadkhaneh_Card_To_Card::instance();
+	Rasadkhaneh_Messages::instance();
+	Rasadkhaneh_Sms_Log::instance();
 }
 add_action( 'plugins_loaded', 'rasadkhaneh_init' );
 

@@ -1581,9 +1581,15 @@
           </div>
         </div>
         <label class="ps-switch-row">
-          <span>نمایش واترمارک وضعیت پرداخت در پس‌زمینه</span>
+          <span>نمایش مهر وضعیت پرداخت</span>
           <label class="rh-switch"><input type="checkbox" data-bind-bool="invoice.style.show_watermark" ${st.show_watermark ? 'checked' : ''}><span></span></label>
         </label>
+        ${st.show_watermark ? `
+          <div class="ps-field" style="margin-top:8px">
+            <label>شفافیت مهر وضعیت <span>${faNum(st.watermark_opacity ?? 62)}٪</span></label>
+            <input type="range" min="15" max="100" step="1" data-bind="invoice.style.watermark_opacity" data-type="int" data-unit="٪" value="${esc(st.watermark_opacity ?? 62)}">
+          </div>
+        ` : ''}
       </div>
 
       <div class="ps-group">

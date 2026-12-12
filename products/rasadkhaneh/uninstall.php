@@ -17,6 +17,9 @@ global $wpdb;
 $rasadkhaneh_options = array(
 	'rasadkhaneh_settings',
 	'rasadkhaneh_print_templates',
+	'rasadkhaneh_c2c_settings',
+	'rasadkhaneh_message_templates',
+	'rasadkhaneh_sms_log_db_ver',
 	'rasadkhaneh_tg_webhook_secret',
 	'rasadkhaneh_site_id',
 	'rasadkhaneh_bot_msg_map',
@@ -47,3 +50,5 @@ foreach ( $rasadkhaneh_like_patterns as $rasadkhaneh_pattern ) {
 foreach ( array( 'rasadkhaneh_telegram_cron_tick', 'rasadkhaneh_send_order_alert' ) as $rasadkhaneh_hook ) {
 	wp_clear_scheduled_hook( $rasadkhaneh_hook );
 }
+
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}rasadkhaneh_sms_logs" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared

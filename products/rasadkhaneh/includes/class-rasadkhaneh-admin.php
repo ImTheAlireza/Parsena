@@ -322,6 +322,13 @@ class Rasadkhaneh_Admin {
 			self::asset_version( 'assets/css/print-studio.css' )
 		);
 
+		wp_enqueue_style(
+			'rasadkhaneh-messages-studio',
+			RASADKHANEH_URL . 'assets/css/messages-studio.css',
+			array( 'rasadkhaneh-admin' ),
+			self::asset_version( 'assets/css/messages-studio.css' )
+		);
+
 		wp_enqueue_script(
 			'rasadkhaneh-print-codes',
 			RASADKHANEH_URL . 'assets/js/print-codes.js',
@@ -348,6 +355,15 @@ class Rasadkhaneh_Admin {
 			true
 		);
 		wp_script_add_data( 'rasadkhaneh-print-studio', 'strategy', 'defer' );
+
+		wp_enqueue_script(
+			'rasadkhaneh-messages-studio',
+			RASADKHANEH_URL . 'assets/js/messages-studio.js',
+			array(),
+			self::asset_version( 'assets/js/messages-studio.js' ),
+			true
+		);
+		wp_script_add_data( 'rasadkhaneh-messages-studio', 'strategy', 'defer' );
 
 		wp_enqueue_script(
 			'rasadkhaneh-admin',

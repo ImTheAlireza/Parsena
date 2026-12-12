@@ -1,0 +1,639 @@
+/* Rasadkhaneh Card-to-Card — 100% Theme-Native Styles (inherits site accent & buttons like tracking.css) */
+
+/* ==================== Theme-Safe Hide Order Details Until Receipt Uploaded ==================== */
+body.rh-c2c-awaiting-receipt .woocommerce-order > *:not(.rh-c2c-widget),
+body.rh-c2c-awaiting-receipt .woocommerce-order-details,
+body.rh-c2c-awaiting-receipt .woocommerce-customer-details,
+body.rh-c2c-awaiting-receipt .woocommerce-order-overview,
+body.rh-c2c-awaiting-receipt .woocommerce-thankyou-order-received,
+body.rh-c2c-has-widget .woocommerce-thankyou-order-received,
+body.rh-c2c-receipt-submitted .woocommerce-thankyou-order-received {
+  display: none !important;
+}
+
+@keyframes rhC2cReveal {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+body.rh-c2c-receipt-submitted .woocommerce-order > *:not(.rh-c2c-widget) {
+  animation: rhC2cReveal 0.35s ease both;
+}
+
+/* ==================== Checkout Description ==================== */
+.rh-checkout-c2c-desc {
+  margin: 0 !important;
+  font-size: 0.94em;
+  line-height: 1.75;
+  color: inherit;
+}
+
+/* ==================== Main Widget Container (Theme-Native Variables) ==================== */
+.rh-c2c-widget {
+  --sbt-accent: var(
+    --rh-custom-accent,
+    var(
+      --wd-primary-color,
+      var(
+        --wp--preset--color--primary,
+        var(
+          --e-global-color-primary,
+          var(
+            --ast-global-color-0,
+            var(--flatsome-primary-color, #2563eb)
+          )
+        )
+      )
+    )
+  );
+  --sbt-ok: #10b981;
+  --sbt-warn: #f59e0b;
+  --sbt-danger: #ef4444;
+  --sbt-line: rgba(128, 128, 128, 0.18);
+  --sbt-soft-bg: rgba(128, 128, 128, 0.045);
+  --sbt-soft-bg-2: rgba(128, 128, 128, 0.085);
+  --sbt-r: var(--sbt-radius, 18px);
+
+  direction: rtl;
+  text-align: right;
+  font-family: inherit;
+  color: inherit;
+  background: var(--sbt-soft-bg);
+  border: 1px solid var(--sbt-line);
+  border-radius: var(--sbt-r);
+  padding: 24px;
+  margin: 0 0 26px;
+  box-sizing: border-box;
+  line-height: 1.7;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+@supports (color: color-mix(in srgb, currentColor 12%, transparent)) {
+  .rh-c2c-widget {
+    --sbt-line: color-mix(in srgb, currentColor 14%, transparent);
+    --sbt-soft-bg: color-mix(in srgb, currentColor 3.5%, transparent);
+    --sbt-soft-bg-2: color-mix(in srgb, currentColor 7.5%, transparent);
+  }
+}
+
+.rh-c2c-widget *,
+.rh-c2c-widget *::before,
+.rh-c2c-widget *::after {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+.rh-c2c-widget [hidden] {
+  display: none !important;
+}
+
+/* ==================== Header & Status Badge ==================== */
+.rh-c2c-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.rh-c2c-head-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.rh-c2c-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: rgba(37, 99, 235, 0.1);
+  color: var(--sbt-accent);
+}
+@supports (background: color-mix(in srgb, red 12%, transparent)) {
+  .rh-c2c-icon {
+    background: color-mix(in srgb, var(--sbt-accent) 12%, transparent);
+  }
+}
+.rh-c2c-head h3 {
+  margin: 0 !important;
+  font-size: 1.18em !important;
+  font-weight: 800 !important;
+  color: inherit !important;
+  line-height: 1.45;
+}
+.rh-c2c-sub {
+  margin: 4px 0 0 !important;
+  font-size: 0.9em;
+  opacity: 0.78;
+  line-height: 1.7;
+}
+.rh-c2c-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.rh-c2c-badge.is-awaiting { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+.rh-c2c-badge.is-pending  { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+.rh-c2c-badge.is-approved { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+.rh-c2c-badge.is-rejected { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+
+/* ==================== Status Alerts ==================== */
+.rh-c2c-alert {
+  padding: 15px 18px;
+  border-radius: 13px;
+  font-size: 0.93em;
+  line-height: 1.8;
+}
+.rh-c2c-alert b { display: block; margin-bottom: 4px; font-weight: 800; font-size: 1.03em; }
+.rh-c2c-alert p { margin: 0 !important; }
+.rh-c2c-alert.is-rejected { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+.rh-c2c-alert.is-approved { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+.rh-c2c-alert.is-pending  { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+
+.rh-c2c-pay-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ==================== Equal-Height 2-Box Top Grid (Amount Box + Bank Card) ==================== */
+.rh-c2c-top-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+.rh-c2c-top-grid.has-no-cards {
+  grid-template-columns: 1fr;
+}
+
+/* Amount & Order Box (equal height with Bank Card) */
+.rh-c2c-amount-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: var(--sbt-soft-bg);
+  border: 1px solid var(--sbt-line);
+  min-height: 215px;
+  height: 100%;
+}
+.rh-c2c-amt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rh-c2c-amt-lbl {
+  font-size: 0.92em;
+  font-weight: 700;
+  opacity: 0.78;
+}
+.rh-c2c-order-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--sbt-soft-bg-2);
+  border: 1px solid var(--sbt-line);
+  opacity: 0.9;
+}
+.rh-c2c-amt-center {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0;
+}
+.rh-c2c-amt-val {
+  font-size: clamp(22px, 3vw, 28px);
+  font-weight: 900;
+  letter-spacing: -0.3px;
+  line-height: 1.3;
+  color: inherit;
+}
+.rh-c2c-deadline-inline {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  padding: 6px 11px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+}
+.rh-c2c-amt-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ==================== Realistic Iranian Bank Card ==================== */
+.rh-bank-card {
+  position: relative;
+  width: 100%;
+  min-height: 215px;
+  height: 100%;
+  border-radius: 18px;
+  padding: 22px 24px 20px;
+  background: linear-gradient(135deg, #171923 0%, #24283b 52%, #13151e 100%);
+  color: #ffffff;
+  box-shadow: 0 18px 36px -18px rgba(15, 23, 42, .45), inset 0 1px 0 rgba(255, 255, 255, .14);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: right;
+  box-sizing: border-box;
+}
+.rh-bank-card::before {
+  content: '';
+  position: absolute;
+  top: -55%;
+  left: -25%;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+}
+.rh-bank-card::after {
+  content: '';
+  position: absolute;
+  bottom: -60%;
+  right: -18%;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 158, 11, .16) 0%, rgba(245, 158, 11, 0) 70%);
+  pointer-events: none;
+}
+.rh-bank-card > * {
+  position: relative;
+  z-index: 1;
+}
+.rh-bank-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rh-bank-card-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rh-bank-card-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, .22);
+}
+.rh-bank-card-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.1px;
+}
+.rh-bank-card-chip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, .65);
+}
+.rh-bank-chip {
+  width: 38px;
+  height: 27px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #f3d27a 0%, #d4a644 50%, #b98929 100%);
+  border: 1px solid rgba(255, 255, 255, .35);
+  position: relative;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, .45);
+}
+.rh-bank-chip::before {
+  content: '';
+  position: absolute;
+  inset: 5px 8px;
+  border: 1px solid rgba(92, 62, 10, .42);
+  border-radius: 3px;
+}
+.rh-bank-card-num-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 6px 0 4px;
+}
+.rh-bank-card-number {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif !important;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  font-size: clamp(22px, 2.7vw, 27px);
+  font-weight: 700;
+  letter-spacing: 2.2px;
+  word-spacing: 8px;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  background: transparent !important;
+  padding: 0 !important;
+  white-space: nowrap;
+}
+.rh-bank-card-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rh-bank-holder-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rh-bank-holder-lbl {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, .58);
+}
+.rh-bank-holder-val {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, .95);
+}
+.rh-bank-iban-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px dashed rgba(255, 255, 255, .16);
+  font-size: 11px;
+  color: rgba(255, 255, 255, .78);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+}
+
+/* ==================== Secondary Rounded Buttons (Override Theme Sharp Borders) ==================== */
+.rh-c2c-widget .rh-c2c-copy-btn,
+.rh-c2c-widget .rh-c2c-change-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  border: 1px solid var(--sbt-line) !important;
+  background: var(--sbt-soft-bg-2) !important;
+  color: inherit !important;
+  border-radius: 10px !important;
+  padding: 8px 16px !important;
+  min-height: 36px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  text-transform: none !important;
+  text-decoration: none !important;
+  transition: opacity .15s ease, transform .12s ease, background .15s ease;
+}
+.rh-c2c-widget .rh-c2c-copy-btn:hover,
+.rh-c2c-widget .rh-c2c-change-btn:hover {
+  opacity: 0.88 !important;
+}
+.rh-c2c-widget .rh-bank-card .rh-c2c-copy-btn {
+  background: rgba(255, 255, 255, .14) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, .24) !important;
+  backdrop-filter: blur(4px);
+}
+.rh-c2c-widget .rh-bank-card .rh-c2c-copy-btn:hover {
+  background: rgba(255, 255, 255, .24) !important;
+  opacity: 1 !important;
+}
+.rh-c2c-widget .rh-c2c-copy-btn.is-sm {
+  padding: 4px 10px !important;
+  min-height: 28px !important;
+  font-size: 11px !important;
+  border-radius: 8px !important;
+}
+.rh-c2c-widget .rh-c2c-copy-btn.is-copied {
+  background: #16a34a !important;
+  color: #ffffff !important;
+  border-color: #16a34a !important;
+}
+
+/* ==================== Upload Form & Dropzone ==================== */
+.rh-c2c-form {
+  margin: 0 !important;
+}
+.rh-c2c-fieldset {
+  border: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rh-c2c-dropzone {
+  position: relative;
+  border: 2px dashed var(--sbt-line);
+  border-radius: 14px;
+  background: var(--sbt-soft-bg);
+  padding: 22px 18px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.rh-c2c-dropzone:hover,
+.rh-c2c-dropzone.is-dragover {
+  border-color: var(--sbt-accent);
+  background: var(--sbt-soft-bg-2);
+}
+.rh-c2c-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.rh-c2c-drop-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.rh-c2c-drop-empty svg {
+  color: var(--sbt-accent);
+}
+.rh-c2c-drop-empty b {
+  font-size: 0.96em;
+  color: inherit;
+}
+.rh-c2c-drop-empty span {
+  font-size: 0.84em;
+  opacity: 0.72;
+}
+.rh-c2c-drop-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  text-align: right;
+  position: relative;
+  z-index: 2;
+}
+.rh-c2c-preview-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rh-c2c-drop-preview img {
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--sbt-line);
+  background: #ffffff;
+  flex-shrink: 0;
+}
+.rh-c2c-preview-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.rh-c2c-preview-meta b {
+  font-size: 0.92em;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rh-c2c-preview-meta span {
+  font-size: 0.82em;
+  opacity: 0.72;
+}
+
+/* ==================== Form Inputs ==================== */
+.rh-c2c-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.rh-c2c-field label {
+  display: block;
+  font-size: 0.88em;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: inherit;
+}
+.rh-c2c-field input {
+  width: 100% !important;
+  min-height: 44px !important;
+  padding: 8px 14px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--sbt-line) !important;
+  font-size: 0.95em;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.rh-c2c-field input:focus {
+  outline: none !important;
+  border-color: var(--sbt-accent) !important;
+}
+
+/* ==================== Primary Submit Button (100% Theme-Native like .rh-track-btn) ==================== */
+.rh-c2c-widget .rh-c2c-submit {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  width: 100% !important;
+  min-height: 48px !important;
+  padding: 12px 24px !important;
+  border-radius: 12px !important;
+  font-size: 1em !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  text-decoration: none !important;
+  transition: opacity .15s ease;
+}
+.rh-c2c-widget .rh-c2c-submit[disabled] {
+  opacity: 0.65 !important;
+  pointer-events: none;
+}
+.rh-c2c-widget[style*="--rh-custom-accent"] .rh-c2c-submit {
+  background: var(--rh-custom-accent) !important;
+  border-color: var(--rh-custom-accent) !important;
+  color: #ffffff !important;
+}
+
+/* ==================== Status Messages ==================== */
+.rh-c2c-status:empty {
+  display: none;
+}
+.rh-c2c-status {
+  margin-top: 14px;
+  font-size: 0.93em;
+  line-height: 1.8;
+}
+.rh-c2c-status.is-pending {
+  padding: 16px 18px;
+  border-radius: 13px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #92400e;
+}
+.rh-c2c-status.is-pending b {
+  display: block;
+  font-size: 1.04em;
+  font-weight: 800;
+  margin-bottom: 4px;
+  color: #78350f;
+}
+.rh-c2c-status.is-err {
+  padding: 12px 15px;
+  border-radius: 11px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-weight: 600;
+}
+
+/* ==================== Responsive ==================== */
+@media (max-width: 768px) {
+  .rh-c2c-top-grid {
+    grid-template-columns: 1fr;
+  }
+  .rh-c2c-amount-box,
+  .rh-bank-card {
+    min-height: 185px;
+  }
+}
+@media (max-width: 600px) {
+  .rh-c2c-widget { padding: 16px; }
+  .rh-c2c-fields { grid-template-columns: 1fr; }
+  .rh-bank-card { padding: 18px; }
+  .rh-bank-card-number { font-size: 20px; letter-spacing: 1.6px; word-spacing: 6px; }
+}

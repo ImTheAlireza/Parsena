@@ -30,6 +30,7 @@ class Rasadkhaneh_API {
 			'rasadkhaneh_create_order',
 			'rasadkhaneh_create_refund',
 			'rasadkhaneh_bulk_action',
+			'rasadkhaneh_get_matching_order_ids',
 			'rasadkhaneh_export_csv',
 			'rasadkhaneh_get_customers',
 			'rasadkhaneh_get_products',
@@ -43,6 +44,10 @@ class Rasadkhaneh_API {
 			'rasadkhaneh_save_settings',
 			'rasadkhaneh_receipt_action',
 			'rasadkhaneh_test_sms',
+			'rasadkhaneh_get_sms_logs',
+			'rasadkhaneh_resend_sms_log',
+			'rasadkhaneh_resend_failed_sms',
+			'rasadkhaneh_clear_sms_logs',
 			'rasadkhaneh_create_tracking_page',
 			'rasadkhaneh_modify_order_items',
 			'rasadkhaneh_get_customer_detail',
@@ -618,6 +623,9 @@ class Rasadkhaneh_API {
 		$receipt                  = Rasadkhaneh_Telegram::receipt_record( $order, $row['receiptRevision'] );
 		$review_labels            = array( 'approve' => 'approved', 'reject' => 'rejected' );
 		$row['receiptStatus']      = $review_labels[ $receipt['decision'] ?? '' ] ?? ( Rasadkhaneh_Telegram::order_accepts_receipts( $order ) ? 'pending' : 'unavailable' );
+		$row['receiptRef']         = (string) $order->get_meta( '_rasadkhaneh_receipt_ref', true );
+		$row['receiptCardLast4']   = (string) $order->get_meta( '_rasadkhaneh_receipt_card_last4', true );
+		$row['receiptRejectReason'] = (string) $order->get_meta( '_rasadkhaneh_receipt_reject_reason', true );
 		$row['datePaid']           = $date_paid;
 		$row['dateCompleted']      = $date_completed;
 		$row['customerIp']         = $customer_ip;
@@ -656,6 +664,7 @@ class Rasadkhaneh_API {
 		$printed_meta               = class_exists( 'Rasadkhaneh_Print' ) ? $order->get_meta( Rasadkhaneh_Print::PRINTED_META_KEY, true ) : array();
 		$row['printedTypes']        = is_array( $printed_meta ) ? $printed_meta : array();
 		$row['invoiceShare']        = class_exists( 'Rasadkhaneh_Print' ) ? Rasadkhaneh_Print::get_existing_share_info( $order ) : null;
+		$row['smsLogs']             = class_exists( 'Rasadkhaneh_Sms_Log' ) ? Rasadkhaneh_Sms_Log::instance()->get_order_logs( $order->get_id(), 5 ) : array();
 		return $row;
 	}
 
@@ -1551,8 +1560,10 @@ class Rasadkhaneh_API {
 
 		$page     = max( 1, absint( $_POST['page'] ?? 1 ) );
 		$per_page = absint( $_POST['per_page'] ?? 8 );
-		if ( ! in_array( $per_page, array( 8, 12, 20, 50, 100 ), true ) ) {
+		if ( $per_page < 1 ) {
 			$per_page = 8;
+		} elseif ( $per_page > 1000 ) {
+			$per_page = 1000;
 		}
 		$sort_key = sanitize_text_field( wp_unslash( $_POST['sort_key'] ?? 'date' ) );
 		$sort_dir = sanitize_text_field( wp_unslash( $_POST['sort_dir'] ?? 'desc' ) );
@@ -1606,6 +1617,26 @@ class Rasadkhaneh_API {
 				'perPage'       => $per_page,
 				'statusCounts'  => $status_counts,
 				'latestOrderId' => $this->get_latest_order_id(),
+			)
+		);
+	}
+
+	public function rasadkhaneh_get_matching_order_ids() {
+		$this->verify();
+		$raw_params       = wp_unslash( $_POST );
+		$args             = $this->build_orders_query_args( $raw_params );
+		$args['limit']    = -1;
+		$args['paged']    = 1;
+		$args['paginate'] = false;
+		$args['return']   = 'ids';
+
+		$ids = wc_get_orders( $args );
+		$ids = is_array( $ids ) ? array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) ) : array();
+
+		wp_send_json_success(
+			array(
+				'ids'   => $ids,
+				'total' => count( $ids ),
 			)
 		);
 	}
@@ -2120,72 +2151,90 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => __( 'درخواست نامعتبر است.', 'rasadkhaneh' ) ), 400 );
 		}
 
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 120 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
 		$updated = 0;
 		$failed  = 0;
 		$skipped = 0;
-		if ( 'status' === $bulk ) {
-			$status    = sanitize_text_field( wp_unslash( $_POST['status'] ?? 'processing' ) );
-			$wc_status = $this->wc_status( $status );
-			$allowed   = array_keys( Rasadkhaneh_Admin::order_statuses() );
-			if ( ! in_array( 'wc-' . $wc_status, $allowed, true ) ) {
-				wp_send_json_error( array( 'message' => __( 'وضعیت نامعتبر است.', 'rasadkhaneh' ) ), 400 );
-			}
-			foreach ( $ids as $id ) {
-				$order = wc_get_order( $id );
-				if ( ! $this->is_real_order( $order ) ) {
-					$skipped++;
-					continue;
+
+		wp_defer_term_counting( true );
+		wp_defer_comment_counting( true );
+		try {
+			if ( 'status' === $bulk ) {
+				$status    = sanitize_text_field( wp_unslash( $_POST['status'] ?? 'processing' ) );
+				$wc_status = $this->wc_status( $status );
+				$allowed   = array_keys( Rasadkhaneh_Admin::order_statuses() );
+				if ( ! in_array( 'wc-' . $wc_status, $allowed, true ) ) {
+					wp_send_json_error( array( 'message' => __( 'وضعیت نامعتبر است.', 'rasadkhaneh' ) ), 400 );
 				}
-				try {
-					if ( 'trash' === $order->get_status() ) {
-						$this->restore_order_item( $order );
-						$order = wc_get_order( $id );
+				foreach ( $ids as $id ) {
+					$order = wc_get_order( $id );
+					if ( ! $this->is_real_order( $order ) ) {
+						$skipped++;
+						continue;
 					}
-					$order->update_status( $wc_status, __( 'تغییر گروهی وضعیت از طریق رصدخانه', 'rasadkhaneh' ), true );
-					$updated++;
-				} catch ( Throwable $e ) {
-					$failed++;
+					try {
+						if ( 'trash' === $order->get_status() ) {
+							$this->restore_order_item( $order );
+							$order = wc_get_order( $id );
+						}
+						if ( $order->get_status() === $wc_status ) {
+							$skipped++;
+							continue;
+						}
+						$order->update_status( $wc_status, __( 'تغییر گروهی وضعیت از طریق رصدخانه', 'rasadkhaneh' ), true );
+						$updated++;
+					} catch ( Throwable $e ) {
+						$failed++;
+					}
+				}
+			} elseif ( 'trash' === $bulk ) {
+				foreach ( $ids as $id ) {
+					$order = wc_get_order( $id );
+					if ( $this->is_real_order( $order ) ) {
+						$order->delete( false );
+						$updated++;
+					} else {
+						$skipped++;
+					}
+				}
+			} elseif ( 'restore' === $bulk ) {
+				foreach ( $ids as $id ) {
+					$order = wc_get_order( $id );
+					if ( $this->is_real_order( $order ) ) {
+						$this->restore_order_item( $order );
+						$updated++;
+					} else {
+						$skipped++;
+					}
+				}
+			} elseif ( 'delete_permanently' === $bulk ) {
+				foreach ( $ids as $id ) {
+					$order = wc_get_order( $id );
+					if ( ! $this->is_real_order( $order ) || 'trash' !== $order->get_status() ) {
+						$skipped++;
+						continue;
+					}
+					try {
+						$order->delete( true );
+						$updated++;
+					} catch ( Throwable $e ) {
+						$failed++;
+					}
 				}
 			}
-		} elseif ( 'trash' === $bulk ) {
-			foreach ( $ids as $id ) {
-				$order = wc_get_order( $id );
-				if ( $this->is_real_order( $order ) ) {
-					$order->delete( false );
-					$updated++;
-				}
-			}
-		} elseif ( 'restore' === $bulk ) {
-			foreach ( $ids as $id ) {
-				$order = wc_get_order( $id );
-				if ( $this->is_real_order( $order ) ) {
-					$this->restore_order_item( $order );
-					$updated++;
-				}
-			}
-		} elseif ( 'delete_permanently' === $bulk ) {
-			foreach ( $ids as $id ) {
-				$order = wc_get_order( $id );
-				// Permanent deletion is only for orders already in the trash, as in WordPress itself.
-				// An active order is skipped even if the client sends its ID.
-				if ( ! $this->is_real_order( $order ) || 'trash' !== $order->get_status() ) {
-					$skipped++;
-					continue;
-				}
-				try {
-					$order->delete( true );
-					$updated++;
-				} catch ( Throwable $e ) {
-					$failed++;
-				}
-			}
+		} finally {
+			wp_defer_term_counting( false );
+			wp_defer_comment_counting( false );
 		}
 
 		wp_send_json_success(
 			array(
-				'updated' => $updated,
-				'failed'  => $failed,
-				'skipped' => $skipped,
+				'updated'   => $updated,
+				'failed'    => $failed,
+				'skipped'   => $skipped,
+				'processed' => count( $ids ),
 			)
 		);
 	}
@@ -2606,12 +2655,33 @@ class Rasadkhaneh_API {
 			);
 		}
 
-		// VIP = top 10% by spend, or above an optional fixed threshold.
-		$opts      = get_option( 'rasadkhaneh_settings', array() );
-		$threshold = (float) apply_filters( 'rasadkhaneh_vip_threshold', is_array( $opts ) ? (float) ( $opts['vip_threshold'] ?? 0 ) : 0.0 );
-		$totals    = array_values( array_filter( array_column( $rows, 'total' ), static function ( $t ) { return $t > 0; } ) );
-		rsort( $totals );
-		$cutoff = $totals ? $totals[ max( 0, (int) ceil( count( $totals ) * 0.1 ) - 1 ) ] : INF;
+		// VIP = active buyers (last 90 days) ranked by highest order count and/or highest spend.
+		$opts             = get_option( 'rasadkhaneh_settings', array() );
+		$threshold        = (float) apply_filters( 'rasadkhaneh_vip_threshold', is_array( $opts ) ? (float) ( $opts['vip_threshold'] ?? 0 ) : 0.0 );
+		$vip_recency_days = max( 1, (int) apply_filters( 'rasadkhaneh_vip_recency_days', 90 ) );
+
+		$active_totals = array();
+		$active_orders = array();
+		$all_spend_sum = 0.0;
+		$all_buyers_n  = 0;
+		foreach ( $rows as $r ) {
+			if ( $r['orders'] > 0 && $r['total'] > 0 ) {
+				$all_spend_sum += $r['total'];
+				$all_buyers_n++;
+				if ( null !== $r['daysSinceLast'] && $r['daysSinceLast'] <= $vip_recency_days ) {
+					$active_totals[] = $r['total'];
+					$active_orders[] = (int) $r['orders'];
+				}
+			}
+		}
+		rsort( $active_totals );
+		rsort( $active_orders );
+		$avg_buyer_spend  = $all_buyers_n > 0 ? ( $all_spend_sum / $all_buyers_n ) : 0.0;
+		$spend_cutoff_15  = $active_totals ? $active_totals[ max( 0, (int) ceil( count( $active_totals ) * 0.15 ) - 1 ) ] : INF;
+		$spend_cutoff_05  = $active_totals ? $active_totals[ max( 0, (int) ceil( count( $active_totals ) * 0.05 ) - 1 ) ] : INF;
+		$max_active_ord   = $active_orders ? $active_orders[0] : 0;
+		$orders_cutoff_15 = $active_orders ? $active_orders[ max( 0, (int) ceil( count( $active_orders ) * 0.15 ) - 1 ) ] : PHP_INT_MAX;
+		$orders_vip_min   = $max_active_ord >= 3 ? max( 3, $orders_cutoff_15 ) : 2;
 
 		$today = new DateTimeImmutable( 'today', $this->get_timezone() );
 		list( , , $jd ) = self::gregorian_to_jalali( $today->format( 'Y' ), $today->format( 'n' ), $today->format( 'j' ) );
@@ -2626,8 +2696,15 @@ class Rasadkhaneh_API {
 		foreach ( $rows as $k => &$row ) {
 			$days = $row['daysSinceLast'];
 			$segs = array();
-			if ( $row['total'] > 0 && ( $row['total'] >= $cutoff || ( $threshold > 0 && $row['total'] >= $threshold ) ) ) {
-				$segs[] = 'vip';
+			$is_vip_active = $row['orders'] >= 1 && $row['total'] > 0 && null !== $days && $days <= $vip_recency_days;
+			if ( $is_vip_active ) {
+				$vip_by_threshold = ( $threshold > 0 && $row['total'] >= $threshold );
+				$vip_by_orders    = ( $row['orders'] >= $orders_vip_min );
+				$vip_by_repeat    = ( $row['orders'] >= 2 && $row['total'] >= $spend_cutoff_15 );
+				$vip_by_whale     = ( $row['orders'] === 1 && $row['total'] >= $spend_cutoff_05 && $avg_buyer_spend > 0 && $row['total'] >= ( $avg_buyer_spend * 2.5 ) );
+				if ( $vip_by_threshold || $vip_by_orders || $vip_by_repeat || $vip_by_whale ) {
+					$segs[] = 'vip';
+				}
 			}
 			if ( $row['orders'] >= 1 && null !== $days && $days >= 90 ) {
 				$segs[] = 'at_risk';
@@ -2681,27 +2758,70 @@ class Rasadkhaneh_API {
 
 	/** Cached customer dataset (rows keyed by customer key) with live CRM tags overlaid. */
 	private function get_customers_dataset( $force = false ) {
-		$cache_key = 'rasadkhaneh_cust_v' . (int) get_option( 'rasadkhaneh_customers_cache_ver', 1 );
+		$cache_key = 'rasadkhaneh_cust_v2_' . (int) get_option( 'rasadkhaneh_customers_cache_ver', 1 );
 		$data      = $force ? false : get_transient( $cache_key );
 		if ( ! is_array( $data ) || ! isset( $data['rows'] ) ) {
 			$data = $this->build_customers_dataset();
 			set_transient( $cache_key, $data, 5 * MINUTE_IN_SECONDS );
 		}
-		$crm = $this->get_crm_map();
+		$crm       = $this->get_crm_map();
+		$vip_count = 0;
 		foreach ( $data['rows'] as $k => &$row ) {
 			$entry             = $crm[ $k ] ?? null;
 			$row['crmTags']    = $entry ? $entry['tags'] : array();
 			$row['hasCrmNote'] = $entry && '' !== $entry['note'];
+			$vip_override      = $entry ? (string) ( $entry['vipOverride'] ?? '' ) : '';
+
+			$segs        = is_array( $row['segments'] ?? null ) ? $row['segments'] : array();
+			$had_vip     = in_array( 'vip', $segs, true );
+			$has_vip_tag = false;
+			foreach ( $row['crmTags'] as $tg ) {
+				if ( 0 === strcasecmp( trim( (string) $tg ), 'VIP' ) ) {
+					$has_vip_tag = true;
+					break;
+				}
+			}
+
+			if ( 'off' === $vip_override ) {
+				$is_vip = false;
+			} elseif ( 'on' === $vip_override || $has_vip_tag ) {
+				$is_vip = true;
+			} else {
+				$is_vip = $had_vip;
+			}
+
+			if ( $is_vip && ! $had_vip ) {
+				array_unshift( $segs, 'vip' );
+			} elseif ( ! $is_vip && $had_vip ) {
+				$segs = array_values( array_diff( $segs, array( 'vip' ) ) );
+			}
+
+			$row['segments']     = $segs;
+			$row['segmentBadge'] = ( (int) ( $row['cancelledOrders'] ?? 0 ) >= 2 && (int) ( $row['cancelledOrders'] ?? 0 ) >= (int) ( $row['orders'] ?? 0 ) )
+				? 'risk'
+				: ( $segs[0] ?? '' );
+
+			if ( $is_vip ) {
+				$vip_count++;
+			}
 		}
 		unset( $row );
+		if ( isset( $data['segmentCounts'] ) && is_array( $data['segmentCounts'] ) ) {
+			$data['segmentCounts']['vip'] = $vip_count;
+		}
+		if ( isset( $data['summary'] ) && is_array( $data['summary'] ) ) {
+			$data['summary']['vipCount'] = $vip_count;
+		}
 		return $data;
 	}
 
 	private function normalize_crm( $v ) {
-		$v = is_array( $v ) ? $v : array();
+		$v   = is_array( $v ) ? $v : array();
+		$ovr = isset( $v['vipOverride'] ) ? (string) $v['vipOverride'] : '';
 		return array(
-			'tags' => array_values( array_filter( array_map( 'strval', (array) ( $v['tags'] ?? array() ) ), 'strlen' ) ),
-			'note' => (string) ( $v['note'] ?? '' ),
+			'tags'        => array_values( array_filter( array_map( 'strval', (array) ( $v['tags'] ?? array() ) ), 'strlen' ) ),
+			'note'        => (string) ( $v['note'] ?? '' ),
+			'vipOverride' => in_array( $ovr, array( 'on', 'off' ), true ) ? $ovr : '',
 		);
 	}
 
@@ -2973,12 +3093,19 @@ class Rasadkhaneh_API {
 				$tags[] = mb_substr( $t, 0, 40 );
 			}
 		}
-		$note = $_POST['note'] ?? '';
-		$crm  = array(
-			'tags' => array_slice( array_values( array_unique( $tags ) ), 0, 20 ),
-			'note' => is_scalar( $note ) ? mb_substr( sanitize_textarea_field( wp_unslash( (string) $note ) ), 0, 5000 ) : '',
+		$note        = $_POST['note'] ?? '';
+		$raw_ovr     = isset( $_POST['vip_override'] ) ? sanitize_key( wp_unslash( (string) $_POST['vip_override'] ) ) : '';
+		$vip_ovr     = in_array( $raw_ovr, array( 'on', 'off' ), true ) ? $raw_ovr : '';
+		$clean_tags  = array_slice( array_values( array_unique( $tags ) ), 0, 20 );
+		if ( 'off' === $vip_ovr ) {
+			$clean_tags = array_values( array_filter( $clean_tags, static function ( $t ) { return 0 !== strcasecmp( trim( $t ), 'VIP' ); } ) );
+		}
+		$crm   = array(
+			'tags'        => $clean_tags,
+			'note'        => is_scalar( $note ) ? mb_substr( sanitize_textarea_field( wp_unslash( (string) $note ) ), 0, 5000 ) : '',
+			'vipOverride' => $vip_ovr,
 		);
-		$empty = ! $crm['tags'] && '' === $crm['note'];
+		$empty = ! $crm['tags'] && '' === $crm['note'] && '' === $crm['vipOverride'];
 
 		$map = get_option( 'rasadkhaneh_customer_crm', array() );
 		$map = is_array( $map ) ? $map : array();
@@ -2998,7 +3125,17 @@ class Rasadkhaneh_API {
 			}
 		}
 
-		wp_send_json_success( $crm );
+		$ds = $this->get_customers_dataset();
+		wp_send_json_success(
+			array(
+				'tags'          => $crm['tags'],
+				'note'          => $crm['note'],
+				'vipOverride'   => $crm['vipOverride'],
+				'profile'       => $ds['rows'][ $key ] ?? null,
+				'segmentCounts' => $ds['segmentCounts'] ?? null,
+				'summary'       => $ds['summary'] ?? null,
+			)
+		);
 	}
 
 	public function rasadkhaneh_export_customers_csv() {
@@ -4102,6 +4239,95 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
 		wp_send_json_success( array( 'message' => __( 'سرویس پیامک درخواست آزمایشی را پذیرفت.', 'rasadkhaneh' ) ) );
+	}
+
+	public function rasadkhaneh_get_sms_logs() {
+		$this->verify();
+		if ( ! class_exists( 'Rasadkhaneh_Sms_Log' ) ) {
+			wp_send_json_error( array( 'message' => __( 'ماژول لاگ پیامک در دسترس نیست.', 'rasadkhaneh' ) ), 500 );
+		}
+		$data = Rasadkhaneh_Sms_Log::instance()->query(
+			array(
+				'status'   => sanitize_key( wp_unslash( $_POST['status'] ?? 'all' ) ),
+				'event'    => sanitize_key( wp_unslash( $_POST['event'] ?? 'all' ) ),
+				'search'   => sanitize_text_field( wp_unslash( $_POST['search'] ?? '' ) ),
+				'order_id' => absint( $_POST['order_id'] ?? 0 ),
+				'page'     => max( 1, absint( $_POST['page'] ?? 1 ) ),
+				'per_page' => min( 50, max( 5, absint( $_POST['per_page'] ?? 12 ) ) ),
+			)
+		);
+		wp_send_json_success( $data );
+	}
+
+	public function rasadkhaneh_resend_sms_log() {
+		$this->verify();
+		$log_id = absint( $_POST['log_id'] ?? 0 );
+		if ( ! $log_id ) {
+			wp_send_json_error( array( 'message' => __( 'شناسه رکورد نامعتبر است.', 'rasadkhaneh' ) ), 400 );
+		}
+		$res = Rasadkhaneh_Telegram::instance()->resend_sms_log( $log_id );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error(
+				array(
+					'message' => $res->get_error_message(),
+					'log'     => class_exists( 'Rasadkhaneh_Sms_Log' ) ? Rasadkhaneh_Sms_Log::instance()->get( $log_id ) : null,
+				),
+				min( 599, max( 400, (int) $res->get_error_data() ?: 502 ) )
+			);
+		}
+		wp_send_json_success(
+			array(
+				'message' => __( 'پیامک با موفقیت ارسال مجدد شد.', 'rasadkhaneh' ),
+				'log'     => class_exists( 'Rasadkhaneh_Sms_Log' ) ? Rasadkhaneh_Sms_Log::instance()->get( $log_id ) : null,
+			)
+		);
+	}
+
+	public function rasadkhaneh_resend_failed_sms() {
+		$this->verify();
+		if ( ! class_exists( 'Rasadkhaneh_Sms_Log' ) ) {
+			wp_send_json_error( array( 'message' => __( 'ماژول لاگ پیامک در دسترس نیست.', 'rasadkhaneh' ) ), 500 );
+		}
+		$ids = Rasadkhaneh_Sms_Log::instance()->get_failed_ids( 20 );
+		if ( empty( $ids ) ) {
+			wp_send_json_success(
+				array(
+					'resent'    => 0,
+					'succeeded' => 0,
+					'failed'    => 0,
+					'message'   => __( 'پیامک ناموفقی برای ارسال مجدد وجود ندارد.', 'rasadkhaneh' ),
+				)
+			);
+		}
+		$ok   = 0;
+		$fail = 0;
+		$tg   = Rasadkhaneh_Telegram::instance();
+		foreach ( $ids as $id ) {
+			$res = $tg->resend_sms_log( $id );
+			if ( is_wp_error( $res ) ) {
+				++$fail;
+			} else {
+				++$ok;
+			}
+		}
+		wp_send_json_success(
+			array(
+				'resent'    => count( $ids ),
+				'succeeded' => $ok,
+				'failed'    => $fail,
+				'message'   => sprintf( __( 'ارسال مجدد انجام شد: %1$d موفق، %2$d ناموفق.', 'rasadkhaneh' ), $ok, $fail ),
+			)
+		);
+	}
+
+	public function rasadkhaneh_clear_sms_logs() {
+		$this->verify();
+		if ( ! class_exists( 'Rasadkhaneh_Sms_Log' ) ) {
+			wp_send_json_error( array( 'message' => __( 'ماژول لاگ پیامک در دسترس نیست.', 'rasadkhaneh' ) ), 500 );
+		}
+		$scope = sanitize_key( wp_unslash( $_POST['scope'] ?? 'all' ) );
+		Rasadkhaneh_Sms_Log::instance()->clear( $scope );
+		wp_send_json_success( array( 'message' => __( 'لاگ پیامک‌ها پاکسازی شد.', 'rasadkhaneh' ) ) );
 	}
 
 	public function rasadkhaneh_create_tracking_page() {

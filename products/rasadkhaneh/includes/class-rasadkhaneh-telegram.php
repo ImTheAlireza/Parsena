@@ -593,7 +593,7 @@ class Rasadkhaneh_Telegram {
 	public static function order_accepts_receipts( $order ) {
 		return $order instanceof WC_Order && ! ( $order instanceof WC_Order_Refund ) && ! $order->get_date_paid()
 			&& ( $order->has_status( array( 'pending', 'on-hold' ) )
-				|| ( 'bacs' === $order->get_payment_method() && $order->has_status( 'failed' ) ) );
+				|| ( in_array( $order->get_payment_method(), array( 'bacs', 'rasadkhaneh_c2c' ), true ) && $order->has_status( 'failed' ) ) );
 	}
 
 	public static function receipt_approve_status( $status ) {
@@ -655,6 +655,22 @@ class Rasadkhaneh_Telegram {
 	private function build_receipt_caption( $order, $receipt_url, $sent_at, $link = true ) {
 		$total = wc_price( $order->get_total(), array( 'currency' => $order->get_currency() ) );
 		$total = html_entity_decode( wp_strip_all_tags( $total ), ENT_QUOTES, 'UTF-8' );
+		if ( class_exists( 'Rasadkhaneh_Messages' ) && Rasadkhaneh_Messages::is_customized( 'tg_receipt' ) ) {
+			return Rasadkhaneh_Messages::render(
+				'tg_receipt',
+				array(
+					'order_number'   => (string) $order->get_order_number(),
+					'customer_name'  => (string) $order->get_formatted_billing_full_name(),
+					'customer_phone' => (string) $order->get_billing_phone(),
+					'total'          => $this->to_fa_digits( $total ),
+					'payment_method' => (string) ( $order->get_payment_method_title() ?: $order->get_payment_method() ),
+					'receipt_ref'    => (string) $order->get_meta( '_rasadkhaneh_receipt_ref', true ),
+					'card_last4'     => (string) $order->get_meta( '_rasadkhaneh_receipt_card_last4', true ),
+					'jalali_date'    => $this->format_jalali_now( $sent_at ),
+				),
+				'html'
+			);
+		}
 		// Private receipts are not linked: the URL requires a store login and must not be shared in the group.
 		$title = $link
 			? sprintf( '<a href="%s">فیش کارت‌به‌کارت</a>', $this->tg_esc( $receipt_url ) )
@@ -835,7 +851,7 @@ class Rasadkhaneh_Telegram {
 	/**
 	 * Extract normalized order fields once for both HTML (Telegram/Bale) and plain-text (Eitaa/Rubika) formatters.
 	 */
-	private function extract_order_message_data( $order, $norm_status = null, $settings = null ) {
+	public function extract_order_message_data( $order, $norm_status = null, $settings = null ) {
 		if ( null === $settings ) {
 			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		}
@@ -963,6 +979,43 @@ class Rasadkhaneh_Telegram {
 
 	public function build_order_telegram_html( $order, $norm_status = null, $settings = null ) {
 		$d     = $this->extract_order_message_data( $order, $norm_status, $settings );
+		if ( class_exists( 'Rasadkhaneh_Messages' ) && Rasadkhaneh_Messages::is_customized( 'tg_order' ) ) {
+			$items_html = array();
+			if ( $d['show_items'] ) {
+				foreach ( $d['items'] as $it ) {
+					$items_html[] = '' !== $it['url']
+						? '🔸 <a href="' . esc_url( $it['url'] ) . '">' . $this->tg_esc( $it['title'] ) . '</a>'
+						: '🔸 ' . $this->tg_esc( $it['title'] );
+					foreach ( $it['attrs'] as $al ) {
+						$items_html[] = $this->tg_esc( $al );
+					}
+					$items_html[] = 'تعداد: ' . $it['qty'] . ' عدد | مبلغ: ' . $this->tg_esc( $this->format_money_en( $it['line_total'] ) );
+				}
+			}
+			return Rasadkhaneh_Messages::render(
+				'tg_order',
+				array(
+					'order_number'   => (string) $d['order_code'],
+					'jalali_date'    => (string) $d['jalali_date'],
+					'status_label'   => (string) $d['status_label'],
+					'items_count'    => (string) $d['total_qty'],
+					'items_list'     => implode( "\n", $items_html ),
+					'subtotal'       => $this->format_money_en( $d['subtotal'] ),
+					'discount'       => $d['discount'] > 0 ? $this->format_money_en( $d['discount'] ) : '',
+					'shipping'       => (string) $d['ship_line'],
+					'total'          => $this->format_money_en( $d['total'] ),
+					'payment_method' => (string) $d['pay_title'],
+					'customer_name'  => (string) $d['cust_name'],
+					'customer_phone' => (string) $d['phone'],
+					'address'        => $d['show_address'] ? (string) $d['full_loc'] : '',
+					'postcode'       => $d['show_address'] ? (string) $d['postcode'] : '',
+					'customer_note'  => (string) $d['cust_note'],
+					'admin_url'      => (string) $d['admin_url'],
+				),
+				'html',
+				array( 'items_list' )
+			);
+		}
 		$sep   = '--------------------------';
 		$lines = array(
 			'🛍️ <b>سفارش جدید با کد ' . $this->tg_esc( $d['order_code'] ) . '</b>',
@@ -1021,6 +1074,40 @@ class Rasadkhaneh_Telegram {
 	 */
 	public function build_order_plain_text( $order, $norm_status = null, $settings = null ) {
 		$d     = $this->extract_order_message_data( $order, $norm_status, $settings );
+		if ( class_exists( 'Rasadkhaneh_Messages' ) && Rasadkhaneh_Messages::is_customized( 'tg_order' ) ) {
+			$items_txt = array();
+			if ( $d['show_items'] ) {
+				foreach ( $d['items'] as $it ) {
+					$items_txt[] = '🔸 ' . $it['title'];
+					foreach ( $it['attrs'] as $al ) {
+						$items_txt[] = '   ' . $al;
+					}
+					$items_txt[] = '   تعداد: ' . $it['qty'] . ' عدد | مبلغ: ' . $this->format_money_en( $it['line_total'] );
+				}
+			}
+			return Rasadkhaneh_Messages::render(
+				'tg_order',
+				array(
+					'order_number'   => (string) $d['order_code'],
+					'jalali_date'    => (string) $d['jalali_date'],
+					'status_label'   => (string) $d['status_label'],
+					'items_count'    => (string) $d['total_qty'],
+					'items_list'     => implode( "\n", $items_txt ),
+					'subtotal'       => $this->format_money_en( $d['subtotal'] ),
+					'discount'       => $d['discount'] > 0 ? $this->format_money_en( $d['discount'] ) : '',
+					'shipping'       => (string) $d['ship_line'],
+					'total'          => $this->format_money_en( $d['total'] ),
+					'payment_method' => (string) $d['pay_title'],
+					'customer_name'  => (string) $d['cust_name'],
+					'customer_phone' => (string) $d['phone'],
+					'address'        => $d['show_address'] ? (string) $d['full_loc'] : '',
+					'postcode'       => $d['show_address'] ? (string) $d['postcode'] : '',
+					'customer_note'  => (string) $d['cust_note'],
+					'admin_url'      => (string) $d['admin_url'],
+				),
+				'plain'
+			);
+		}
 		$sep   = '--------------------------';
 		$lines = array(
 			'🛍️ سفارش جدید با کد ' . $d['order_code'],
@@ -1219,7 +1306,20 @@ class Rasadkhaneh_Telegram {
 		$res   = $this->dispatch_to_channels(
 			array(
 				'type'     => 'stock',
-				'html'     => implode( "\n", $lines ),
+				'html'     => ( class_exists( 'Rasadkhaneh_Messages' ) && Rasadkhaneh_Messages::is_customized( 'out' === $alert_mode ? 'tg_stock_out' : 'tg_stock_low' ) )
+					? Rasadkhaneh_Messages::render(
+						'out' === $alert_mode ? 'tg_stock_out' : 'tg_stock_low',
+						array(
+							'product_name'     => (string) $title,
+							'variation_detail' => (string) $var_detail,
+							'sku'              => (string) $sku,
+							'stock_qty'        => $this->to_fa_digits( $qty ),
+							'threshold'        => $this->to_fa_digits( $threshold ),
+							'jalali_date'      => $this->format_jalali_now(),
+						),
+						'html'
+					)
+					: implode( "\n", $lines ),
 				'topic_id' => $topic > 0 ? $topic : null,
 				'buttons'  => array(
 					array(
@@ -2051,23 +2151,24 @@ class Rasadkhaneh_Telegram {
 		} );
 	}
 
-	public function review_receipt( $order_id, $decision, $revision, $actor ) {
+	public function review_receipt( $order_id, $decision, $revision, $actor, $reason = '' ) {
 		if ( ! $order_id || ! in_array( $decision, array( 'approve', 'reject' ), true ) ) {
 			return new WP_Error( 'receipt_invalid_decision', __( 'درخواست بررسی فیش نامعتبر است.', 'rasadkhaneh' ), 400 );
 		}
-		return $this->with_receipt_lock( $order_id, function ( $order ) use ( $decision, $revision, $actor ) {
+		$reason = sanitize_text_field( (string) $reason );
+		return $this->with_receipt_lock( $order_id, function ( $order ) use ( $decision, $revision, $actor, $reason ) {
 			$url = self::get_order_receipt_url( $order );
 			if ( '' === $url || hash( 'sha256', $url ) !== $revision ) {
 				return new WP_Error( 'receipt_stale', __( 'فیش سفارش تغییر کرده یا حذف شده است.', 'rasadkhaneh' ), 409 );
 			}
 			$record   = self::receipt_record( $order, $revision ) + array( 'hash' => $revision );
 			$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
-			$toast    = $this->apply_receipt_decision( $order, $decision, $actor, $settings, $record );
+			$toast    = $this->apply_receipt_decision( $order, $decision, $actor, $settings, $record, $reason );
 			return is_wp_error( $toast ) ? $toast : array( 'order' => $order, 'toast' => $toast );
 		} );
 	}
 
-	private function apply_receipt_decision( $order, $decision, $actor, $settings, array $record ) {
+	private function apply_receipt_decision( $order, $decision, $actor, $settings, array $record, $reason = '' ) {
 		if ( ! empty( $record['decision'] ) ) {
 			return new WP_Error( 'receipt_already_reviewed', __( 'این فیش قبلاً بررسی شده است.', 'rasadkhaneh' ), 409 );
 		}
@@ -2086,10 +2187,17 @@ class Rasadkhaneh_Telegram {
 		$order->update_meta_data( '_rasadkhaneh_tg_receipt_sent', $record );
 		if ( $approved ) {
 			$order->delete_meta_data( '_rasadkhaneh_receipt_rejected' );
+			$order->delete_meta_data( '_rasadkhaneh_receipt_reject_reason' );
 			$note = sprintf( __( 'فیش کارت‌به‌کارت توسط %s تایید شد', 'rasadkhaneh' ), $actor );
 		} else {
 			$order->update_meta_data( '_rasadkhaneh_receipt_rejected', 1 );
-			$note = __( 'فیش واریزی تایید نشد؛ لطفاً تصویر فیش معتبر ارسال کنید.', 'rasadkhaneh' );
+			if ( '' !== $reason ) {
+				$order->update_meta_data( '_rasadkhaneh_receipt_reject_reason', $reason );
+				$note = sprintf( __( 'فیش واریزی تایید نشد (%s)؛ لطفاً تصویر فیش معتبر ارسال کنید.', 'rasadkhaneh' ), $reason );
+			} else {
+				$order->delete_meta_data( '_rasadkhaneh_receipt_reject_reason' );
+				$note = __( 'فیش واریزی تایید نشد؛ لطفاً تصویر فیش معتبر ارسال کنید.', 'rasadkhaneh' );
+			}
 		}
 		$order->save_meta_data();
 		$order->add_order_note( $note, true );
@@ -2294,6 +2402,28 @@ class Rasadkhaneh_Telegram {
 				$tokens['tracking_url']
 			);
 		}
+		$sms_tpl_map = array(
+			'tracking'       => 'sms_tracking',
+			'receipt_ok'     => 'sms_receipt_ok',
+			'receipt_reject' => 'sms_receipt_reject',
+		);
+		$sms_tpl_id = $sms_tpl_map[ $event ] ?? '';
+		if ( '' !== $sms_tpl_id && class_exists( 'Rasadkhaneh_Messages' ) && Rasadkhaneh_Messages::is_customized( $sms_tpl_id ) ) {
+			$text = Rasadkhaneh_Messages::render(
+				$sms_tpl_id,
+				array(
+					'customer_name' => $tokens['name'],
+					'order_number'  => $tokens['order_id'],
+					'tracking_code' => $tokens['tracking_code'],
+					'carrier'       => $tokens['carrier'],
+					'tracking_url'  => $tokens['tracking_url'],
+					'total'         => $tokens['total'],
+					'reject_reason' => (string) $order->get_meta( '_rasadkhaneh_receipt_reject_reason', true ),
+					'store_name'    => get_bloginfo( 'name' ) ?: __( 'فروشگاه', 'rasadkhaneh' ),
+				),
+				'plain'
+			);
+		}
 		$text = (string) apply_filters( 'rasadkhaneh_customer_sms_text', $text, $event, $tokens, $order );
 
 		// Send in the background so the request is not held up, then record the real outcome on the order.
@@ -2311,7 +2441,7 @@ class Rasadkhaneh_Telegram {
 	public function run_customer_sms( $order_id, $phone, $event, $text, $tokens ) {
 		$order    = wc_get_order( absint( $order_id ) );
 		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
-		$result   = $this->dispatch_sms( (string) $phone, (string) $event, (string) $text, (array) $tokens, $settings, true );
+		$result   = $this->dispatch_sms( (string) $phone, (string) $event, (string) $text, (array) $tokens, $settings, true, absint( $order_id ), false );
 		if ( is_wp_error( $result ) ) {
 			if ( $order instanceof WC_Order ) {
 				$order->add_order_note(
@@ -2339,7 +2469,83 @@ class Rasadkhaneh_Telegram {
 		);
 	}
 
-	private function dispatch_sms( $phone, $event, $text, array $tokens, array $settings, $blocking ) {
+	public function send_custom_test_sms( $phone, $text ) {
+		return $this->dispatch_sms(
+			$phone,
+			'test',
+			(string) $text,
+			array(),
+			Rasadkhaneh_Admin::instance()->get_saved_settings(),
+			true
+		);
+	}
+
+	public function send_custom_test_messenger( $html, $plain ) {
+		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		return $this->dispatch_to_channels(
+			array(
+				'type'       => 'test',
+				'html'       => (string) $html,
+				'plain_text' => (string) $plain,
+			),
+			$settings,
+			true
+		);
+	}
+
+	public function resend_sms_log( $log_id ) {
+		if ( ! class_exists( 'Rasadkhaneh_Sms_Log' ) ) {
+			return new WP_Error( 'sms_log_missing', __( 'ماژول لاگ پیامک در دسترس نیست.', 'rasadkhaneh' ), 500 );
+		}
+		$row = Rasadkhaneh_Sms_Log::instance()->get( $log_id );
+		if ( ! $row ) {
+			return new WP_Error( 'sms_log_not_found', __( 'رکورد پیامک یافت نشد.', 'rasadkhaneh' ), 404 );
+		}
+		$settings   = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		$driver     = $settings['sms_driver'] ?? 'none';
+		$was_failed = ( 'failed' === ( $row['status'] ?? '' ) );
+		$res        = $this->dispatch_sms(
+			(string) $row['phone'],
+			(string) $row['event'],
+			(string) $row['message'],
+			(array) ( $row['tokens'] ?? array() ),
+			$settings,
+			true,
+			(int) ( $row['order_id'] ?? 0 ),
+			$was_failed
+		);
+		if ( $was_failed ) {
+			Rasadkhaneh_Sms_Log::instance()->update_after_resend(
+				$log_id,
+				! is_wp_error( $res ),
+				$driver,
+				is_wp_error( $res ) ? $res->get_error_message() : ''
+			);
+		}
+		return $res;
+	}
+
+	private function log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, array $tokens, $result, $skip_log ) {
+		if ( $skip_log || ! class_exists( 'Rasadkhaneh_Sms_Log' ) ) {
+			return;
+		}
+		$ok = ! is_wp_error( $result );
+		Rasadkhaneh_Sms_Log::instance()->log(
+			array(
+				'order_id'      => absint( $order_id ),
+				'phone'         => (string) $phone,
+				'event'         => (string) $event,
+				'driver'        => (string) $driver,
+				'pattern'       => (string) $pattern,
+				'message'       => (string) $text,
+				'tokens'        => $tokens,
+				'status'        => $ok ? 'sent' : 'failed',
+				'error_message' => $ok ? '' : $result->get_error_message(),
+			)
+		);
+	}
+
+	private function dispatch_sms( $phone, $event, $text, array $tokens, array $settings, $blocking, $order_id = 0, $skip_log = false ) {
 		$driver  = $settings['sms_driver'] ?? 'none';
 		$api_key = $settings['sms_api_key'] ?? '';
 		$sender  = $settings['sms_sender'] ?? '';
@@ -2348,7 +2554,14 @@ class Rasadkhaneh_Telegram {
 		$failed  = new WP_Error( 'sms_failed', __( 'سرویس پیامک درخواست ارسال را نپذیرفت.', 'rasadkhaneh' ), 502 );
 		$missing = new WP_Error( 'sms_config', __( 'تنظیمات ذخیره‌شده سرویس پیامک را بررسی کنید.', 'rasadkhaneh' ), 400 );
 
+		if ( 'none' === $driver ) {
+			$err = new WP_Error( 'sms_disabled', __( 'سرویس پیامک در تنظیمات غیرفعال است.', 'rasadkhaneh' ), 400 );
+			$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $err, $skip_log );
+			return $err;
+		}
+
 		if ( '' === $api_key && in_array( $driver, array( 'ippanel', 'kavenegar' ), true ) ) {
+			$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $missing, $skip_log );
 			return $missing;
 		}
 		switch ( $driver ) {
@@ -2359,9 +2572,12 @@ class Rasadkhaneh_Telegram {
 				} elseif ( function_exists( 'woosms_send_sms' ) ) {
 					$result = woosms_send_sms( $phone, $text );
 				} else {
+					$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $missing, $skip_log );
 					return $missing;
 				}
-				return $result && ! is_wp_error( $result ) ? true : $failed;
+				$out = $result && ! is_wp_error( $result ) ? true : ( is_wp_error( $result ) ? $result : $failed );
+				$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $out, $skip_log );
+				return $out;
 
 			case 'ippanel':
 				$args['headers'] = array( 'Content-Type' => 'application/json', 'apikey' => $api_key );
@@ -2396,6 +2612,7 @@ class Rasadkhaneh_Telegram {
 				$user = (string) ( $settings['sms_username'] ?? '' );
 				$pass = (string) ( $settings['sms_password'] ?? '' );
 				if ( '' === $user || '' === $pass ) {
+					$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $missing, $skip_log );
 					return $missing;
 				}
 				if ( '' !== $pattern ) {
@@ -2420,6 +2637,7 @@ class Rasadkhaneh_Telegram {
 			case 'webhook':
 				$url = (string) ( $settings['sms_webhook_url'] ?? '' );
 				if ( 'https' !== wp_parse_url( $url, PHP_URL_SCHEME ) ) {
+					$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $missing, $skip_log );
 					return $missing;
 				}
 				$args['headers'] = array( 'Content-Type' => 'application/json' );
@@ -2430,23 +2648,37 @@ class Rasadkhaneh_Telegram {
 				break;
 
 			default:
+				$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $missing, $skip_log );
 				return $missing;
 		}
 
 		$response = 'webhook' === $driver ? wp_safe_remote_post( $url, $args ) : wp_remote_post( $url, $args );
 		if ( is_wp_error( $response ) ) {
-			return $failed;
+			$err = new WP_Error( 'sms_http_error', $response->get_error_message() ?: $failed->get_error_message(), 502 );
+			$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $err, $skip_log );
+			return $err;
 		}
 		if ( ! $blocking ) {
 			return true;
 		}
 		$code = (int) wp_remote_retrieve_response_code( $response );
-		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		$raw  = wp_remote_retrieve_body( $response );
+		$body = json_decode( $raw, true );
 		if ( $code < 200 || $code >= 300 || false === ( $body['ok'] ?? null ) || false === ( $body['success'] ?? null )
 			|| ( 'kavenegar' === $driver && isset( $body['return']['status'] ) && 200 !== (int) $body['return']['status'] )
 			|| ( 'melipayamak' === $driver && isset( $body['RetStatus'] ) && 1 !== (int) $body['RetStatus'] ) ) {
-			return $failed;
+			$provider_msg = '';
+			if ( is_array( $body ) ) {
+				$provider_msg = (string) ( $body['return']['message'] ?? $body['error_message'] ?? $body['message'] ?? $body['StrRetStatus'] ?? '' );
+			}
+			$err_txt = '' !== trim( $provider_msg )
+				? sprintf( '%s (HTTP %d)', sanitize_text_field( $provider_msg ), $code )
+				: sprintf( '%s (HTTP %d)', $failed->get_error_message(), $code );
+			$err = new WP_Error( 'sms_failed', $err_txt, $code >= 400 ? $code : 502 );
+			$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, $err, $skip_log );
+			return $err;
 		}
+		$this->log_sms_attempt( $order_id, $phone, $event, $driver, $pattern, $text, $tokens, true, $skip_log );
 		return true;
 	}
 }

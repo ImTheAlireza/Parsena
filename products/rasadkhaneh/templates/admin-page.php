@@ -20,6 +20,22 @@ if ( '' === $currency_sym ) {
 ?>
 <div class="rasadkhaneh-wrap">
 <div class="rasadkhaneh-root wp-exclude-emoji" data-theme="light" data-density="comfortable" id="rasadkhanehRoot" dir="rtl" lang="fa">
+<script>
+(function(){
+  try {
+    var r = document.getElementById('rasadkhanehRoot');
+    if (!r) return;
+    if (localStorage.getItem('woo-theme') === 'dark') r.dataset.theme = 'dark';
+    if (localStorage.getItem('woo-density') === 'compact') r.dataset.density = 'compact';
+    var h = (window.location.hash || '').replace(/^#/, '');
+    var s = localStorage.getItem('rh-active-section') || '';
+    var target = h || s;
+    if (target && target !== 'orders' && ['customers','products','reports','tracking','telegram','messages','print-studio','settings'].indexOf(target) !== -1) {
+      r.classList.add('rh-booting');
+    }
+  } catch (e) {}
+})();
+</script>
 <div class="app">
   <!-- ===== sidebar ===== -->
   <aside class="sidebar">
@@ -27,7 +43,7 @@ if ( '' === $currency_sym ) {
       <div class="brand-mark">س</div>
       <div class="brand-txt">
         <b>رصدخانه</b>
-        <span>مدیریت سفارشات ووکامرس</span>
+        <span>مدیریت سفارشات · نسخه <?php echo esc_html( RASADKHANEH_VERSION ); ?></span>
       </div>
     </div>
 
@@ -57,6 +73,10 @@ if ( '' === $currency_sym ) {
       <a href="#telegram" data-section="telegram">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
         <span>پیام‌رسان‌ها</span>
+      </a>
+      <a href="#messages" data-section="messages">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
+        <span>مدیریت پیام‌ها</span>
       </a>
       <a href="#print-studio" data-section="print-studio">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>
@@ -402,7 +422,13 @@ if ( '' === $currency_sym ) {
                 <option value="12">۱۲</option>
                 <option value="20">۲۰</option>
                 <option value="50">۵۰</option>
+                <option value="100">۱۰۰</option>
+                <option value="custom">دلخواه…</option>
               </select>
+              <span class="perpage-custom-wrap" id="perPageCustomWrap" hidden>
+                <input type="number" id="perPageCustom" class="rh-ctl-input num" min="1" max="1000" placeholder="مثلاً ۲۰۰" aria-label="تعداد دلخواه در صفحه">
+                <button type="button" class="btn" id="perPageCustomApply">اعمال</button>
+              </span>
               <span class="num" id="pagerInfo"></span>
             </div>
             <div class="pages" id="pages"></div>
@@ -1159,7 +1185,10 @@ if ( '' === $currency_sym ) {
                 </div>
 
                 <div class="stg-row">
-                  <div class="stg-info-inline"><b id="tgReceiptUploaderLabel">فرم آپلود فیش در صفحه تکمیل خرید</b></div>
+                  <div class="stg-info-inline">
+                    <b id="tgReceiptUploaderLabel">فرم آپلود فیش در صفحه تکمیل خرید</b>
+                    <span class="rh-tip" tabindex="0" data-tip="گزینه پشتیبان برای فروشگاه‌هایی که درگاه «کارت‌به‌کارت رصدخانه» را فعال نکرده‌اند؛ با روشن کردن این گزینه، فرم آپلود فیش برای سفارش‌های در انتظار پرداخت (مثل انتقال بانکی پیش‌فرض ووکامرس) در صفحه تشکر نمایش داده می‌شود.">؟</span>
+                  </div>
                   <label class="rh-switch"><input type="checkbox" id="setTgReceiptUploader" aria-labelledby="tgReceiptUploaderLabel"><span></span></label>
                 </div>
 
@@ -1282,243 +1311,539 @@ if ( '' === $currency_sym ) {
                 </div>
               </div>
             </section>
-            <section class="card stg-card">
-              <div class="stg-card-head">
-                <div class="stg-ic" data-tone="indigo">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 8h8m-8 4h5"/></svg>
-                </div>
-                <h3>پیامک خودکار به مشتری (کد رهگیری و فیش)</h3>
-              </div>
-              <div class="stg-body">
-                <div class="stg-row">
-                  <label class="stg-lbl" for="setSmsDriver">سرویس پیامک</label>
-                  <div class="select">
-                    <select id="setSmsDriver">
-                      <option value="none">غیرفعال</option>
-                      <option value="pwoosms">پیامک ووکامرس فارسی</option>
-                      <option value="ippanel">IPPanel</option>
-                      <option value="kavenegar">کاوه‌نگار</option>
-                      <option value="melipayamak">ملی‌پیامک</option>
-                      <option value="webhook">وب‌هوک HTTPS</option>
-                    </select>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-                  </div>
-                </div>
-                <div class="stg-grid-2" id="smsProviderFields" hidden>
-                  <?php
-                  $sms_fields = array(
-                    'sms_api_key'               => array( 'setSmsApiKey', 'کلید API', 'password', 'ippanel kavenegar webhook' ),
-                    'sms_username'              => array( 'setSmsUsername', 'نام کاربری', 'text', 'melipayamak' ),
-                    'sms_password'              => array( 'setSmsPassword', 'رمز عبور', 'password', 'melipayamak' ),
-                    'sms_webhook_url'           => array( 'setSmsWebhookUrl', 'نشانی وب‌هوک HTTPS', 'url', 'webhook' ),
-                    'sms_sender'                => array( 'setSmsSender', 'خط فرستنده', 'text', 'ippanel kavenegar melipayamak webhook' ),
-                    'sms_pattern_tracking'      => array( 'setSmsPatternTracking', 'الگوی کد رهگیری', 'text', 'ippanel kavenegar melipayamak webhook' ),
-                    'sms_pattern_receipt_ok'    => array( 'setSmsPatternReceiptOk', 'الگوی تایید فیش', 'text', 'ippanel kavenegar melipayamak webhook' ),
-                    'sms_pattern_receipt_reject' => array( 'setSmsPatternReceiptReject', 'الگوی رد فیش', 'text', 'ippanel kavenegar melipayamak webhook' ),
-                  );
-                  foreach ( $sms_fields as $key => list( $id, $label, $type, $drivers ) ) :
-                    ?>
-                    <label data-sms-drivers="<?php echo esc_attr( $drivers ); ?>" hidden>
-                      <span class="stg-lbl"><?php echo esc_html( $label ); ?></span>
-                      <input class="rh-ctl-input" dir="ltr" id="<?php echo esc_attr( $id ); ?>" type="<?php echo esc_attr( $type ); ?>" data-sms-key="<?php echo esc_attr( $key ); ?>"
-                        <?php if ( in_array( $key, Rasadkhaneh_Admin::SMS_SECRETS, true ) ) : ?> data-sms-secret autocomplete="new-password" placeholder="خالی = حفظ مقدار همین سرویس"<?php endif; ?> disabled>
-                    </label>
-                  <?php endforeach; ?>
-                </div>
-                <div class="stg-block" id="smsTestTools" hidden>
-                  <label class="stg-lbl" for="testSmsPhone">شماره گیرنده آزمایشی</label>
-                  <div class="stg-inline-bar">
-                    <input type="tel" id="testSmsPhone" class="rh-ctl-input num" dir="ltr" placeholder="09123456789">
-                    <button type="button" class="btn" id="testSmsBtn">ارسال پیامک آزمایشی</button>
-                  </div>
-                  <small class="stg-hint">ابتدا تنظیمات را ذخیره کنید. پیامک آزمایشی با تنظیمات ذخیره‌شده ارسال می‌شود.</small>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <!-- Unified Compact Footer: Interactive Group Commands + Save CTA -->
-          <div class="stg-bento-bar card">
-            <div class="stg-meta-pills">
-              <span class="stg-pill">دستورات گروه (تلگرام/بله):</span>
-              <span class="stg-pill"><kbd dir="ltr">/today</kbd></span>
-              <span class="stg-pill"><kbd dir="ltr">/pending</kbd></span>
-              <span class="stg-pill"><kbd dir="ltr">/lowstock</kbd></span>
-              <span class="stg-pill"><kbd dir="ltr">/order 123</kbd></span>
-              <span class="stg-pill"><kbd dir="ltr">/token</kbd></span>
-            </div>
-            <button type="submit" class="btn primary">ذخیره تنظیمات پیام‌رسان‌ها</button>
           </div>
         </form>
+
+        <!-- SMS Logs & Resend Card -->
+        <section class="card stg-card sms-log-card" id="smsLogsCard" style="margin-top:16px">
+          <div class="stg-card-head" style="justify-content:space-between;gap:12px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div class="stg-ic" data-tone="indigo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </div>
+              <div>
+                <h3>گزارش و لاگ پیامک‌های ارسالی</h3>
+                <p>پایش وضعیت ارسال پیامک‌ها، مشاهده دلیل خطا و ارسال مجدد تکی یا گروهی</p>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="stg-acc-pill" id="smsLogsSummaryPill">۰ پیامک</span>
+              <button type="button" class="btn" id="smsLogRefreshBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+                <span>به‌روزرسانی</span>
+              </button>
+              <button type="button" class="btn primary" id="smsLogResendFailedBtn" hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                <span>ارسال مجدد ناموفق‌ها</span>
+              </button>
+              <button type="button" class="btn" id="smsLogClearBtn">پاکسازی لاگ</button>
+            </div>
+          </div>
+
+          <div class="sms-unconf-banner" id="smsNotConfiguredBanner" hidden>
+            <div class="sms-unconf-txt">
+              <strong>سرویس پیامک هنوز تنظیم نشده است.</strong>
+              <span>برای ارسال خودکار و دستی پیامک‌ها (کد رهگیری، تایید/رد فیش و ارسال مجدد)، ابتدا سرویس پیامکی فروشگاه را تنظیم کنید.</span>
+            </div>
+            <button type="button" class="btn primary" data-go-sms-settings style="height:32px;padding:0 12px;font-size:12px">تنظیم سرویس پیامک ↗</button>
+          </div>
+
+          <div class="sms-log-toolbar">
+            <div class="trk-prev-tabs sms-log-tabs" role="tablist" aria-label="فیلتر وضعیت پیامک">
+              <button type="button" class="active" data-sms-status="all" role="tab" aria-selected="true">همه <span class="num" id="smsCntAll">(۰)</span></button>
+              <button type="button" data-sms-status="failed" role="tab" aria-selected="false">ناموفق <span class="num" id="smsCntFailed">(۰)</span></button>
+              <button type="button" data-sms-status="sent" role="tab" aria-selected="false">ارسال‌شده <span class="num" id="smsCntSent">(۰)</span></button>
+            </div>
+
+            <div class="sms-log-filters">
+              <select id="smsLogEventFilter" class="rh-ctl-input" aria-label="نوع پیامک">
+                <option value="all">همه رویدادها</option>
+                <option value="tracking">کد رهگیری مرسوله</option>
+                <option value="receipt_ok">تایید فیش واریزی</option>
+                <option value="receipt_reject">رد فیش واریزی</option>
+                <option value="test">پیامک آزمایشی</option>
+              </select>
+              <input type="search" id="smsLogSearch" class="rh-ctl-input" placeholder="جستجو شماره موبایل یا سفارش…">
+            </div>
+          </div>
+
+          <div class="sms-log-table-wrap">
+            <table class="sms-log-table">
+              <thead>
+                <tr>
+                  <th>زمان</th>
+                  <th>سفارش</th>
+                  <th>گیرنده</th>
+                  <th>رویداد و درگاه</th>
+                  <th>متن پیام</th>
+                  <th>وضعیت</th>
+                  <th>عملیات</th>
+                </tr>
+              </thead>
+              <tbody id="smsLogsBody">
+                <tr><td colspan="7" class="sms-log-empty">در حال بارگذاری…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="sms-log-foot" id="smsLogsPag"></div>
+        </section>
       </section>
 
       <?php require RASADKHANEH_PATH . 'templates/print-studio.php'; ?>
+      <?php require RASADKHANEH_PATH . 'templates/messages-studio.php'; ?>
 
-      <!-- ==================== SETTINGS SECTION (CLEAN BENTO REDESIGN) ==================== -->
+      <!-- ==================== SETTINGS SECTION (CLEAN ACCORDION UX) ==================== -->
       <section id="section-settings" class="app-section">
         <div class="pagehead">
           <div>
             <h1>تنظیمات</h1>
-            <p>پیکربندی عمومی میز کار، پایش زنده، چاپ برچسب و یادداشت‌های سریع</p>
+            <p>روی هر بخش کلیک کنید تا باز یا بسته شود؛ تنظیمات پرکاربرد دم دست و بخش‌های پیشرفته منظم در آکاردئون</p>
           </div>
           <div class="acts">
             <span id="rhSettingsMsg" class="muted"></span>
+            <button type="button" id="stgToggleAllBtn" class="btn">باز کردن همه</button>
             <button type="submit" form="rhSettingsForm" class="btn primary">ذخیره تنظیمات</button>
           </div>
         </div>
 
-        <form id="rhSettingsForm" class="stg-bento">
-          <!-- Column 1: Workspace & Sender Info -->
-          <div class="stg-bento-col">
-            <section class="card stg-card">
-              <div class="stg-card-head">
+        <form id="rhSettingsForm" class="stg-stack">
+          <!-- 1. Workspace & Orders Table (Open by default) -->
+          <section class="card stg-card stg-acc is-open is-settled" data-stg-acc="workspace">
+            <div class="stg-acc-trigger" data-stg-acc-toggle role="button" tabindex="0" aria-expanded="true">
+              <div class="stg-acc-title">
                 <div class="stg-ic" data-tone="rose">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
                 </div>
-                <div>
+                <div class="stg-acc-meta">
                   <h3>میز کار و جدول سفارش‌ها</h3>
+                  <p>تعداد ردیف در هر صفحه، نحوه باز شدن سفارش‌ها و جایگزینی منوی ووکامرس</p>
                 </div>
               </div>
-
-              <div class="stg-body">
-                <div class="stg-grid-2">
-                  <div class="stg-field">
-                    <label class="stg-lbl-tip" for="setPerPage">
-                      <span>تعداد سفارش در هر صفحه</span>
-                    </label>
-                    <select id="setPerPage" class="rh-ctl-input">
-                      <option value="8">۸ سفارش</option>
-                      <option value="12">۱۲ سفارش</option>
-                      <option value="20">۲۰ سفارش</option>
-                      <option value="50">۵۰ سفارش</option>
-                    </select>
-                  </div>
-                  <div class="stg-field">
-                    <label class="stg-lbl-tip" for="setOrderClickMode">
-                      <span>رفتار کلیک روی هر سفارش</span>
-                    </label>
-                    <select id="setOrderClickMode" class="rh-ctl-input">
-                      <option value="drawer">منوی کناری (خلاصه سریع)</option>
-                      <option value="page">صفحه اختصاصی سفارش</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="stg-row">
-                  <div class="stg-info-inline">
-                    <b>تراکم فشرده جدول به‌صورت پیش‌فرض</b>
-                  </div>
-                  <label class="rh-switch"><input type="checkbox" id="setCompact"><span></span></label>
-                </div>
-
-                <div class="stg-row">
-                  <div class="stg-info-inline">
-                    <b>جایگزینی خودکار صفحه سفارشات ووکامرس</b>
-                    <span class="rh-tip" tabindex="0" data-tip="لینک‌های صفحه سفارش‌های پیش‌فرض ووکامرس را به‌صورت خودکار به محیط رصدخانه هدایت می‌کند.">؟</span>
-                  </div>
-                  <label class="rh-switch"><input type="checkbox" id="setReplaceWcMenu" checked><span></span></label>
-                </div>
+              <div class="stg-acc-right">
+                <span class="stg-acc-pill" id="stgPillWorkspace">۲۰ سفارش</span>
+                <span class="stg-acc-chev" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
               </div>
-            </section>
+            </div>
 
-            <section class="card stg-card">
-              <div class="stg-card-head" style="justify-content:space-between">
-                <div style="display:flex;align-items:center;gap:10px">
-                  <div class="stg-ic" data-tone="emerald">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
+            <div class="stg-acc-panel">
+              <div class="stg-acc-inner">
+                <div class="stg-body">
+                  <div class="stg-grid-2">
+                    <div class="stg-field">
+                      <label class="stg-lbl-tip" for="setPerPage">
+                        <span>تعداد سفارش در هر صفحه</span>
+                      </label>
+                      <select id="setPerPage" class="rh-ctl-input">
+                        <option value="8">۸ سفارش</option>
+                        <option value="12">۱۲ سفارش</option>
+                        <option value="20">۲۰ سفارش</option>
+                        <option value="50">۵۰ سفارش</option>
+                      </select>
+                    </div>
+                    <div class="stg-field">
+                      <label class="stg-lbl-tip" for="setOrderClickMode">
+                        <span>رفتار کلیک روی هر سفارش</span>
+                      </label>
+                      <select id="setOrderClickMode" class="rh-ctl-input">
+                        <option value="drawer">منوی کناری (خلاصه سریع)</option>
+                        <option value="page">صفحه اختصاصی سفارش</option>
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <h3>مشخصات فرستنده در چاپ</h3>
-                  </div>
-                </div>
-                <button type="button" class="btn" data-go-section="print-studio" style="height:28px;padding:0 10px;font-size:11.5px">استودیو چاپ ↗</button>
-              </div>
 
-              <div class="stg-body">
-                <div class="stg-grid-2">
-                  <div class="stg-field">
-                    <label class="stg-lbl-tip" for="setSenderPhone">
-                      <span>شماره تماس فروشگاه</span>
-                    </label>
-                    <input type="text" id="setSenderPhone" class="rh-ctl-input num" dir="ltr" style="text-align:right" placeholder="مثلاً ۰۲۱۸۸۰۰۰۰۰۰">
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>تراکم فشرده جدول به‌صورت پیش‌فرض</b>
+                    </div>
+                    <label class="rh-switch"><input type="checkbox" id="setCompact"><span></span></label>
                   </div>
-                  <div class="stg-field">
-                    <label class="stg-lbl-tip" for="setSenderAddress">
-                      <span>نشانی فرستنده</span>
-                    </label>
-                    <input type="text" id="setSenderAddress" class="rh-ctl-input" placeholder="خالی = خواندن از ووکامرس">
+
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>جایگزینی خودکار صفحه سفارشات ووکامرس</b>
+                      <span class="rh-tip" tabindex="0" data-tip="لینک‌های صفحه سفارش‌های پیش‌فرض ووکامرس را به‌صورت خودکار به محیط رصدخانه هدایت می‌کند.">؟</span>
+                    </div>
+                    <label class="rh-switch"><input type="checkbox" id="setReplaceWcMenu" checked><span></span></label>
                   </div>
                 </div>
               </div>
-            </section>
-          </div>
+            </div>
+          </section>
 
-          <!-- Column 2: Live Sync & Quick Notes -->
-          <div class="stg-bento-col">
-            <section class="card stg-card">
-              <div class="stg-card-head">
+          <!-- 2. Live Sync & Sound Alert -->
+          <section class="card stg-card stg-acc" data-stg-acc="live">
+            <div class="stg-acc-trigger" data-stg-acc-toggle role="button" tabindex="0" aria-expanded="false">
+              <div class="stg-acc-title">
                 <div class="stg-ic" data-tone="amber">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
                 </div>
-                <div>
+                <div class="stg-acc-meta">
                   <h3>پایش زنده و اعلان صوتی</h3>
+                  <p>به‌روزرسانی خودکار لیست سفارش‌ها هر ۶۰ ثانیه و پخش زنگ هنگام سفارش جدید</p>
                 </div>
               </div>
-
-              <div class="stg-body">
-                <div class="stg-row">
-                  <div class="stg-info-inline">
-                    <b>به‌روزرسانی خودکار لیست (هر ۶۰ ثانیه)</b>
-                  </div>
-                  <label class="rh-switch"><input type="checkbox" id="setAutoRefresh"><span></span></label>
-                </div>
-
-                <div class="stg-row">
-                  <div class="stg-info-inline">
-                    <b>زنگ اعلان سفارش تازه و چشمک تب مرورگر</b>
-                    <span class="rh-tip" tabindex="0" data-tip="هنگام دریافت سفارش جدید در حالت به‌روزرسانی خودکار، صدای ملایم پخش می‌شود.">؟</span>
-                  </div>
-                  <div class="stg-ctl-inline">
-                    <button type="button" class="btn" id="testSoundBtn" style="height:28px;padding:0 10px;font-size:11.5px">تست صدا ♪</button>
-                    <label class="rh-switch"><input type="checkbox" id="setSoundAlert" checked><span></span></label>
-                  </div>
-                </div>
+              <div class="stg-acc-right">
+                <span class="stg-acc-pill" id="stgPillLive">زنگ فعال</span>
+                <span class="stg-acc-chev" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
               </div>
-            </section>
-
-            <section class="card stg-card" style="flex:1;display:flex;flex-direction:column">
-              <div class="stg-card-head" style="justify-content:space-between">
-                <div style="display:flex;align-items:center;gap:10px">
-                  <div class="stg-ic" data-tone="indigo">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-                  </div>
-                  <div style="display:flex;align-items:center;gap:6px">
-                    <h3>الگوهای یادداشت سریع</h3>
-                    <span class="rh-tip" tabindex="0" data-tip="جملات پرتکرار برای درج یک‌کلیکی در یادداشت سفارش (هر سطر یک الگو).">؟</span>
-                  </div>
-                </div>
-                <button type="button" class="btn" id="resetQuickNotesBtn" style="height:28px;padding:0 10px;font-size:11.5px">بازگردانی پیش‌فرض</button>
-              </div>
-
-              <div class="stg-body" style="flex:1">
-                <div class="stg-block" style="border-bottom:0">
-                  <textarea id="setQuickNotes" class="rh-ctl-input stg-textarea" rows="4" placeholder="هر الگوی آماده را در یک خط جداگانه بنویسید…"></textarea>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          <!-- Unified Compact Footer & Meta Strip -->
-          <div class="stg-bento-bar card">
-            <div class="stg-meta-pills">
-              <span class="stg-pill">نسخه <?php echo esc_html( RASADKHANEH_VERSION ); ?> · سازگار با HPOS</span>
-              <span class="stg-pill"><kbd>/</kbd> جست‌وجو · <kbd>Esc</kbd> بستن</span>
-              <button type="button" class="stg-jump-btn" data-go-section="tracking">تنظیمات پیگیری سفارش ↗</button>
-              <button type="button" class="stg-jump-btn" data-go-section="telegram">پیام‌رسان‌ها ↗</button>
-              <button type="button" class="stg-jump-btn" data-go-section="print-studio">استودیو چاپ ↗</button>
             </div>
-            <button type="submit" class="btn primary">ذخیره تمام تنظیمات</button>
-          </div>
+
+            <div class="stg-acc-panel">
+              <div class="stg-acc-inner">
+                <div class="stg-body">
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>به‌روزرسانی خودکار لیست (هر ۶۰ ثانیه)</b>
+                    </div>
+                    <label class="rh-switch"><input type="checkbox" id="setAutoRefresh"><span></span></label>
+                  </div>
+
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>زنگ اعلان سفارش تازه و چشمک تب مرورگر</b>
+                      <span class="rh-tip" tabindex="0" data-tip="هنگام دریافت سفارش جدید در حالت به‌روزرسانی خودکار، صدای ملایم پخش می‌شود.">؟</span>
+                    </div>
+                    <div class="stg-ctl-inline">
+                      <button type="button" class="btn" id="testSoundBtn" style="height:28px;padding:0 10px;font-size:11.5px">تست صدا ♪</button>
+                      <label class="rh-switch"><input type="checkbox" id="setSoundAlert" checked><span></span></label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. Sender Info for Print -->
+          <section class="card stg-card stg-acc" data-stg-acc="sender">
+            <div class="stg-acc-trigger" data-stg-acc-toggle role="button" tabindex="0" aria-expanded="false">
+              <div class="stg-acc-title">
+                <div class="stg-ic" data-tone="emerald">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10"/></svg>
+                </div>
+                <div class="stg-acc-meta">
+                  <h3>مشخصات فرستنده در چاپ</h3>
+                  <p>شماره تماس و نشانی فروشگاه روی فاکتور و برچسب پستی</p>
+                </div>
+              </div>
+              <div class="stg-acc-right">
+                <span class="stg-acc-pill" id="stgPillSender">از ووکامرس</span>
+                <button type="button" class="btn stg-acc-quick" data-go-section="print-studio">استودیو چاپ ↗</button>
+                <span class="stg-acc-chev" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="stg-acc-panel">
+              <div class="stg-acc-inner">
+                <div class="stg-body">
+                  <div class="stg-grid-2">
+                    <div class="stg-field">
+                      <label class="stg-lbl-tip" for="setSenderPhone">
+                        <span>شماره تماس فروشگاه</span>
+                      </label>
+                      <input type="text" id="setSenderPhone" class="rh-ctl-input num" dir="ltr" style="text-align:right" placeholder="مثلاً ۰۲۱۸۸۰۰۰۰۰۰">
+                    </div>
+                    <div class="stg-field">
+                      <label class="stg-lbl-tip" for="setSenderAddress">
+                        <span>نشانی فرستنده</span>
+                      </label>
+                      <input type="text" id="setSenderAddress" class="rh-ctl-input" placeholder="خالی = خواندن از ووکامرس">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 4. Quick Note Templates -->
+          <section class="card stg-card stg-acc" data-stg-acc="notes">
+            <div class="stg-acc-trigger" data-stg-acc-toggle role="button" tabindex="0" aria-expanded="false">
+              <div class="stg-acc-title">
+                <div class="stg-ic" data-tone="indigo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                </div>
+                <div class="stg-acc-meta">
+                  <h3>الگوهای یادداشت سریع</h3>
+                  <p>جملات پرتکرار برای درج یک‌کلیکی در یادداشت سفارش‌ها (هر سطر یک الگو)</p>
+                </div>
+              </div>
+              <div class="stg-acc-right">
+                <span class="stg-acc-pill" id="stgPillNotes">الگوهای آماده</span>
+                <span class="stg-acc-chev" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="stg-acc-panel">
+              <div class="stg-acc-inner">
+                <div class="stg-body">
+                  <div class="stg-block" style="border-bottom:0">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+                      <label class="stg-lbl" for="setQuickNotes" style="margin:0">فهرست الگوهای آماده (هر خط یک یادداشت)</label>
+                      <button type="button" class="btn" id="resetQuickNotesBtn" style="height:28px;padding:0 10px;font-size:11.5px">بازگردانی پیش‌فرض</button>
+                    </div>
+                    <textarea id="setQuickNotes" class="rh-ctl-input stg-textarea" rows="4" placeholder="هر الگوی آماده را در یک خط جداگانه بنویسید…"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 5. Universal SMS Gateway Settings (Moved from Messengers to Settings) -->
+          <section class="card stg-card stg-acc" data-stg-acc="sms" id="stgSmsAccordion">
+            <div class="stg-acc-trigger" data-stg-acc-toggle role="button" tabindex="0" aria-expanded="false">
+              <div class="stg-acc-title">
+                <div class="stg-ic" data-tone="indigo">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2zM8 8h8m-8 4h5"/></svg>
+                </div>
+                <div class="stg-acc-meta">
+                  <h3>سرویس پیامک همگانی (کد رهگیری و فیش)</h3>
+                  <p>تنظیم درگاه پیامک یکپارچه فروشگاه؛ تمام پیامک‌های خودکار، آزمایشی و ارسال مجدد از این سرویس استفاده می‌کنند</p>
+                </div>
+              </div>
+              <div class="stg-acc-right">
+                <span class="stg-acc-pill is-off" id="stgPillSms">غیرفعال</span>
+                <span class="stg-acc-chev" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="stg-acc-panel">
+              <div class="stg-acc-inner">
+                <div class="stg-body">
+                  <div class="stg-row">
+                    <label class="stg-lbl" for="setSmsDriver" style="margin:0">سرویس پیامک</label>
+                    <div class="select" style="min-width:220px">
+                      <select id="setSmsDriver">
+                        <option value="none">غیرفعال</option>
+                        <option value="pwoosms">پیامک ووکامرس فارسی</option>
+                        <option value="ippanel">IPPanel</option>
+                        <option value="kavenegar">کاوه‌نگار</option>
+                        <option value="melipayamak">ملی‌پیامک</option>
+                        <option value="webhook">وب‌هوک HTTPS</option>
+                      </select>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                    </div>
+                  </div>
+                  <div class="stg-grid-2" id="smsProviderFields" hidden>
+                    <?php
+                    $sms_fields = array(
+                      'sms_api_key'                => array( 'setSmsApiKey', 'کلید API', 'password', 'ippanel kavenegar webhook' ),
+                      'sms_username'               => array( 'setSmsUsername', 'نام کاربری', 'text', 'melipayamak' ),
+                      'sms_password'               => array( 'setSmsPassword', 'رمز عبور', 'password', 'melipayamak' ),
+                      'sms_webhook_url'            => array( 'setSmsWebhookUrl', 'نشانی وب‌هوک HTTPS', 'url', 'webhook' ),
+                      'sms_sender'                 => array( 'setSmsSender', 'خط فرستنده', 'text', 'ippanel kavenegar melipayamak webhook' ),
+                      'sms_pattern_tracking'       => array( 'setSmsPatternTracking', 'الگوی کد رهگیری', 'text', 'ippanel kavenegar melipayamak webhook' ),
+                      'sms_pattern_receipt_ok'     => array( 'setSmsPatternReceiptOk', 'الگوی تایید فیش', 'text', 'ippanel kavenegar melipayamak webhook' ),
+                      'sms_pattern_receipt_reject' => array( 'setSmsPatternReceiptReject', 'الگوی رد فیش', 'text', 'ippanel kavenegar melipayamak webhook' ),
+                    );
+                    foreach ( $sms_fields as $key => list( $id, $label, $type, $drivers ) ) :
+                      ?>
+                      <label data-sms-drivers="<?php echo esc_attr( $drivers ); ?>" hidden>
+                        <span class="stg-lbl"><?php echo esc_html( $label ); ?></span>
+                        <input class="rh-ctl-input" dir="ltr" id="<?php echo esc_attr( $id ); ?>" type="<?php echo esc_attr( $type ); ?>" data-sms-key="<?php echo esc_attr( $key ); ?>"
+                          <?php if ( in_array( $key, Rasadkhaneh_Admin::SMS_SECRETS, true ) ) : ?> data-sms-secret autocomplete="new-password" placeholder="خالی = حفظ مقدار همین سرویس"<?php endif; ?> disabled>
+                      </label>
+                    <?php endforeach; ?>
+                  </div>
+                  <div class="stg-block" id="smsTestTools" hidden>
+                    <label class="stg-lbl" for="testSmsPhone">شماره گیرنده آزمایشی</label>
+                    <div class="stg-inline-bar">
+                      <input type="tel" id="testSmsPhone" class="rh-ctl-input num" dir="ltr" placeholder="09123456789">
+                      <button type="button" class="btn" id="testSmsBtn">ارسال پیامک آزمایشی</button>
+                    </div>
+                    <small class="stg-hint">ابتدا «ذخیره تنظیمات» بالای صفحه را بزنید. پیامک آزمایشی با تنظیمات ذخیره‌شده ارسال می‌شود.</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </form>
+
+        <!-- 5. Dedicated Card-to-Card Payment Gateway & Receipt Upload Settings (Collapsed by default) -->
+        <form id="rhC2cSettingsForm" class="stg-stack" style="margin-top:12px">
+          <section class="card stg-card stg-acc" data-stg-acc="c2c">
+            <div class="stg-acc-trigger" data-stg-acc-toggle role="button" tabindex="0" aria-expanded="false">
+              <div class="stg-acc-title">
+                <div class="stg-ic" data-tone="emerald">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+                </div>
+                <div class="stg-acc-meta">
+                  <h3>درگاه پرداخت کارت‌به‌کارت و آپلود فیش واریزی</h3>
+                  <p>مدیریت شماره کارت‌ها، فرم آپلود فیش مشتری، ظاهر صفحه تکمیل خرید و اتصال به ووکامرس</p>
+                </div>
+              </div>
+              <div class="stg-acc-right">
+                <span class="stg-acc-pill" id="c2cStatusPill">در حال بررسی…</span>
+                <span class="stg-acc-chev" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <div class="stg-acc-panel">
+              <div class="stg-acc-inner">
+                <div class="stg-body">
+                  <!-- Sub-group 1: Core & Bank Cards -->
+                  <div class="stg-sub-label">عمومی و کارت‌های بانکی</div>
+
+                  <div class="stg-row">
+                    <div class="stg-info-inline">
+                      <b>فعال‌سازی درگاه پرداخت کارت‌به‌کارت رصدخانه</b>
+                      <span class="rh-tip" tabindex="0" data-tip="به‌صورت خودکار درگاه «پرداخت کارت‌به‌کارت» را در صفحه تسویه‌حساب ووکامرس (کلاسیک و بلوکی) فعال می‌کند.">؟</span>
+                    </div>
+                    <label class="rh-switch"><input type="checkbox" id="c2cEnabled"><span></span></label>
+                  </div>
+
+                  <div class="stg-grid-2">
+                    <div class="stg-field">
+                      <label class="stg-lbl" for="c2cTitle">عنوان درگاه در تسویه‌حساب</label>
+                      <input type="text" id="c2cTitle" class="rh-ctl-input" placeholder="پرداخت کارت‌به‌کارت">
+                    </div>
+                    <div class="stg-field">
+                      <label class="stg-lbl" for="c2cDeadline">مهلت نمایشی ارسال فیش</label>
+                      <select id="c2cDeadline" class="rh-ctl-input">
+                        <option value="0">بدون محدودیت</option>
+                        <option value="2">۲ ساعت</option>
+                        <option value="6">۶ ساعت</option>
+                        <option value="12">۱۲ ساعت</option>
+                        <option value="24">۲۴ ساعت (پیشنهادی)</option>
+                        <option value="48">۴۸ ساعت</option>
+                        <option value="72">۷۲ ساعت</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="stg-grid-2">
+                    <div class="stg-field">
+                      <label class="stg-lbl" for="c2cDesc">توضیح کوتاه در صفحه تسویه‌حساب</label>
+                      <textarea id="c2cDesc" class="rh-ctl-input" rows="2" placeholder="مبلغ سفارش را به یکی از کارت‌های زیر واریز کرده و تصویر فیش را بارگذاری کنید."></textarea>
+                    </div>
+                    <div class="stg-field">
+                      <label class="stg-lbl" for="c2cInstructions">راهنمای نمایش‌داده‌شده در ویجت آپلود فیش</label>
+                      <textarea id="c2cInstructions" class="rh-ctl-input" rows="2" placeholder="پس از واریز وجه، تصویر فیش را در کادر زیر بارگذاری کنید…"></textarea>
+                    </div>
+                  </div>
+
+                  <div class="stg-block">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+                      <b style="font-size:13px">کارت‌های بانکی فروشگاه (حداکثر ۶ کارت)</b>
+                      <button type="button" class="btn" id="c2cAddCardBtn" style="height:30px;padding:0 12px;font-size:12px">+ افزودن کارت بانکی</button>
+                    </div>
+                    <div id="c2cCardsList" class="rh-c2c-admin-cards"></div>
+                  </div>
+
+                  <!-- Sub-group 2: Visibility & Form Fields -->
+                  <div class="stg-sub-label">محل نمایش و فیلدهای فرم آپلود</div>
+
+                  <div class="stg-grid-2 stg-grid-switches">
+                    <div>
+                      <div class="stg-row">
+                        <div class="stg-info-inline"><b>نمایش فیلد کد پیگیری بانکی و ۴ رقم آخر کارت</b></div>
+                        <label class="rh-switch"><input type="checkbox" id="c2cShowRef" checked><span></span></label>
+                      </div>
+                      <div class="stg-row">
+                        <div class="stg-info-inline"><b>الزامی کردن کد پیگیری بانکی هنگام ارسال فیش</b></div>
+                        <label class="rh-switch"><input type="checkbox" id="c2cRequireRef"><span></span></label>
+                      </div>
+                      <div class="stg-row">
+                        <div class="stg-info-inline"><b>فعال‌سازی فرم جدید برای درگاه انتقال بانکی (BACS)</b></div>
+                        <label class="rh-switch"><input type="checkbox" id="c2cShowBacs" checked><span></span></label>
+                      </div>
+                    </div>
+                    <div>
+                      <div class="stg-row">
+                        <div class="stg-info-inline"><b>نمایش در صفحه تکمیل خرید (Thank You)</b></div>
+                        <label class="rh-switch"><input type="checkbox" id="c2cShowThankyou" checked><span></span></label>
+                      </div>
+                      <div class="stg-row">
+                        <div class="stg-info-inline"><b>نمایش در صفحه پیگیری سفارش رصدخانه</b></div>
+                        <label class="rh-switch"><input type="checkbox" id="c2cShowTracking" checked><span></span></label>
+                      </div>
+                      <div class="stg-row">
+                        <div class="stg-info-inline"><b>نمایش در حساب کاربری مشتری (مشاهده سفارش)</b></div>
+                        <label class="rh-switch"><input type="checkbox" id="c2cShowMyaccount" checked><span></span></label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Sub-group 3: Nested Mini-Accordion for Thank You Page & Color Customization -->
+                  <div class="stg-sub-acc stg-acc" data-stg-acc="c2c-custom" data-stg-nested="1">
+                    <div class="stg-acc-trigger stg-sub-trigger" data-stg-acc-toggle role="button" tabindex="0" aria-expanded="false">
+                      <div class="stg-acc-title">
+                        <div class="stg-acc-meta">
+                          <h4>شخصی‌سازی ظاهر و صفحه تکمیل خرید</h4>
+                          <p>مخفی کردن مشخصات سفارش پیش از آپلود فیش، تیترها، متن در دست بررسی و رنگ ویجت</p>
+                        </div>
+                      </div>
+                      <div class="stg-acc-right">
+                        <span class="stg-acc-chev" aria-hidden="true">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div class="stg-acc-panel">
+                      <div class="stg-acc-inner">
+                        <div class="stg-block" style="border-bottom:0">
+                          <div class="stg-row" style="padding:0 0 12px;margin-bottom:12px">
+                            <div class="stg-info-inline">
+                              <b>مخفی کردن مشخصات سفارش تا قبل از ارسال موفق فیش</b>
+                              <span class="rh-tip" tabindex="0" data-tip="در صفحه تکمیل خرید، ابتدا فقط باکس کارت‌به‌کارت و آپلود فیش نمایش داده می‌شود و پس از ارسال موفق فیش، مشخصات سفارش زیر پیام «در دست بررسی» نمایان می‌شود.">؟</span>
+                            </div>
+                            <label class="rh-switch"><input type="checkbox" id="c2cHideDetails" checked><span></span></label>
+                          </div>
+
+                          <div class="stg-grid-2" style="padding:0 0 12px;border-bottom:0">
+                            <div class="stg-field">
+                              <label class="stg-lbl" for="c2cAwaitingTitle">تیتر صفحه پیش از ارسال فیش (جایگزین «سفارش دریافت شد»)</label>
+                              <input type="text" id="c2cAwaitingTitle" class="rh-ctl-input" placeholder="تکمیل پرداخت کارت‌به‌کارت">
+                            </div>
+                            <div class="stg-field">
+                              <label class="stg-lbl" for="c2cPendingTitle">تیتر صفحه و باکس پس از ارسال موفق فیش</label>
+                              <input type="text" id="c2cPendingTitle" class="rh-ctl-input" placeholder="رسید شما ثبت شد و در دست بررسی است">
+                            </div>
+                          </div>
+
+                          <div class="stg-grid-2" style="padding:0;border-bottom:0">
+                            <div class="stg-field">
+                              <label class="stg-lbl" for="c2cPendingMsg">متن توضیحی وضعیت «در دست بررسی»</label>
+                              <textarea id="c2cPendingMsg" class="rh-ctl-input" rows="2" placeholder="سفارش شما هنوز نهایی نشده است. پس از بررسی و تأیید واریز توسط فروشگاه، وضعیت سفارش به‌روزرسانی خواهد شد."></textarea>
+                            </div>
+                            <div class="stg-field">
+                              <label class="stg-lbl" for="c2cAccentColor">رنگ اصلی ویجت و دکمه‌ها (خالی = ارث‌بری خودکار از قالب سایت)</label>
+                              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                                <input type="color" id="c2cAccentPicker" value="#ea580c" style="width:42px;height:36px;padding:2px;border-radius:8px;border:1px solid var(--line);background:transparent;cursor:pointer">
+                                <input type="text" id="c2cAccentColor" class="rh-ctl-input" dir="ltr" placeholder="خودکار از قالب" style="flex:1;min-width:120px">
+                                <button type="button" class="btn" id="c2cAccentResetBtn" style="height:34px;padding:0 10px;font-size:11.5px">خودکار (رنگ قالب)</button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Dedicated C2C Footer inside expanded panel -->
+                <div class="stg-acc-foot">
+                  <a class="btn" id="c2cWcLink" href="<?php echo esc_url( admin_url( 'admin.php?page=wc-settings&tab=checkout&section=rasadkhaneh_c2c' ) ); ?>" style="height:34px;padding:0 12px;font-size:12px">تنظیمات ووکامرس ↗</a>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <span id="c2cSaveMsg" class="muted" style="font-size:12px"></span>
+                    <button type="submit" class="btn primary" id="c2cSaveBtn">ذخیره تنظیمات کارت‌به‌کارت</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </form>
       </section>
 
@@ -1529,9 +1854,33 @@ if ( '' === $currency_sym ) {
 
 <!-- ==================== FLOATING PORTALS, MODALS & DRAWERS ==================== -->
 
+
+<!-- Bulk Chunked Progress Modal -->
+<div class="scrim" id="bulkProgScrim"></div>
+<div class="modal bulk-prog-modal" id="bulkProgressModal" role="dialog" aria-modal="true" aria-labelledby="bulkProgTitle" hidden>
+  <div class="bulk-prog-head">
+    <div style="display:flex;align-items:center;gap:10px">
+      <span class="rh-spin" id="bulkProgSpin"></span>
+      <h3 id="bulkProgTitle" style="margin:0;font-size:15px;font-weight:800">در حال پردازش سفارش‌ها…</h3>
+    </div>
+    <span class="bulk-prog-pct num" id="bulkProgPct">۰٪</span>
+  </div>
+  <div class="bulk-prog-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bulkProgTrack">
+    <div class="bulk-prog-fill" id="bulkProgFill" style="width:0%"></div>
+  </div>
+  <div class="bulk-prog-meta">
+    <span class="num" id="bulkProgCount">۰ از ۰ سفارش پردازش شد</span>
+    <span class="muted num" id="bulkProgSub"></span>
+  </div>
+  <div class="bulk-prog-foot">
+    <button type="button" class="btn" id="bulkProgCancelBtn">توقف عملیات</button>
+  </div>
+</div>
+
 <!-- Bulk Action Bar -->
 <div class="bulk" id="bulk" role="status">
   <span class="sel num" id="bulkCount">۰ سفارش</span>
+  <button type="button" class="bulk-match-btn" id="bulkSelectAllMatching" hidden></button>
   <span class="sep"></span>
   <div class="bulk-normal-acts" id="bulkNormalActs">
     <button type="button" data-bulk="status">
@@ -1826,6 +2175,26 @@ if ( '' === $currency_sym ) {
       <button type="button" class="btn" id="rhShareRegenBtn" title="ساخت لینک جدید و ابطال لینک قبلی">ساخت لینک جدید</button>
       <button type="button" class="btn rh-share-danger" id="rhShareRevokeBtn">ابطال لینک</button>
       <button type="button" class="btn" data-close-share-modal style="margin-inline-start:auto">بستن</button>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt Image Lightbox Modal -->
+<div class="rh-lightbox" id="rhReceiptLightbox" role="dialog" aria-modal="true" aria-label="مشاهده تصویر فیش واریزی" hidden>
+  <div class="rh-lightbox-backdrop" data-close-lightbox></div>
+  <div class="rh-lightbox-box">
+    <div class="rh-lightbox-bar">
+      <b id="rhLightboxTitle">تصویر فیش واریزی</b>
+      <div class="rh-lightbox-acts">
+        <button type="button" class="btn" id="rhLightboxZoomBtn">بزرگنمایی</button>
+        <a class="btn" id="rhLightboxExtLink" href="#" target="_blank" rel="noopener noreferrer">باز کردن در تب جدید ↗</a>
+        <button type="button" class="icon-btn" data-close-lightbox aria-label="بستن">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="rh-lightbox-stage" id="rhLightboxStage">
+      <img id="rhLightboxImg" src="" alt="تصویر فیش واریزی" referrerpolicy="no-referrer">
     </div>
   </div>
 </div>

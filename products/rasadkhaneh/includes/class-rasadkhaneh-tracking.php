@@ -100,6 +100,9 @@ class Rasadkhaneh_Tracking {
 
 		wp_enqueue_style( 'rasadkhaneh-tracking' );
 		wp_enqueue_script( 'rasadkhaneh-tracking' );
+		if ( class_exists( 'Rasadkhaneh_Card_To_Card' ) ) {
+			Rasadkhaneh_Card_To_Card::enqueue_frontend_assets();
+		}
 
 		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		wp_localize_script(
@@ -466,6 +469,9 @@ class Rasadkhaneh_Tracking {
 			'currency'        => $this->get_currency_label( $order ),
 			'customerNotes'   => $customer_notes,
 			'directUrl'       => self::get_tracking_url( $order ),
+			'c2cHtml'         => ( class_exists( 'Rasadkhaneh_Card_To_Card' ) && ! empty( Rasadkhaneh_Card_To_Card::get_settings()['show_on_tracking'] ) )
+				? Rasadkhaneh_Card_To_Card::render_widget_html( $order, 'tracking' )
+				: '',
 		);
 	}
 
@@ -703,6 +709,12 @@ class Rasadkhaneh_Tracking {
 		if ( empty( $settings['tracking_in_myaccount'] ) ) {
 			return;
 		}
+		if ( function_exists( 'is_wc_endpoint_url' ) && is_wc_endpoint_url( 'order-received' ) && class_exists( 'Rasadkhaneh_Card_To_Card' ) && Rasadkhaneh_Card_To_Card::is_order_eligible( $order ) ) {
+			$c2c_st = Rasadkhaneh_Card_To_Card::get_order_receipt_state( $order );
+			if ( in_array( $c2c_st['status'], array( 'awaiting_upload', 'pending', 'rejected' ), true ) ) {
+				return;
+			}
+		}
 
 		$this->ensure_assets_enqueued();
 		$custom_color = ! empty( $settings['tracking_accent'] ) ? sanitize_hex_color( $settings['tracking_accent'] ) : '';
@@ -719,7 +731,7 @@ class Rasadkhaneh_Tracking {
 		$owner    = (int) $order->get_customer_id();
 		$expected = $order->get_order_key();
 		return is_string( $key ) && '' !== $expected && hash_equals( $expected, $key )
-			&& ( ! $owner || $owner === get_current_user_id() );
+			&& ( ! $owner || $owner === get_current_user_id() || current_user_can( 'manage_woocommerce' ) );
 	}
 
 	private function can_upload_receipt( $order ) {
@@ -729,6 +741,9 @@ class Rasadkhaneh_Tracking {
 	}
 
 	public function render_receipt_uploader( $order ) {
+		if ( class_exists( 'Rasadkhaneh_Card_To_Card' ) ) {
+			return;
+		}
 		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		if ( empty( $settings['tg_receipt_uploader'] ) ) {
 			return;
@@ -772,10 +787,15 @@ class Rasadkhaneh_Tracking {
 	}
 
 	public function ajax_upload_receipt() {
-		$order_id = filter_var( $_POST['order_id'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
-		$settings = Rasadkhaneh_Admin::instance()->get_saved_settings();
-		if ( ! $order_id || empty( $settings['tg_receipt_uploader'] ) || ! check_ajax_referer( 'rasadkhaneh_upload_receipt_' . $order_id, '_wpnonce', false ) ) {
-			wp_send_json_error( array( 'message' => __( 'درخواست بارگذاری فیش معتبر نیست.', 'rasadkhaneh' ) ), 403 );
+		if ( ! ob_get_level() ) {
+			ob_start();
+		}
+		$order_id    = filter_var( $_POST['order_id'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
+		$settings    = Rasadkhaneh_Admin::instance()->get_saved_settings();
+		$c2c_enabled = class_exists( 'Rasadkhaneh_Card_To_Card' ) && ( ! empty( Rasadkhaneh_Card_To_Card::get_settings()['enabled'] ) || ! empty( Rasadkhaneh_Card_To_Card::get_settings()['show_on_bacs'] ) );
+		if ( ! $order_id || ( empty( $settings['tg_receipt_uploader'] ) && ! $c2c_enabled ) || ! check_ajax_referer( 'rasadkhaneh_upload_receipt_' . $order_id, '_wpnonce', false ) ) {
+			if ( ob_get_length() ) { ob_clean(); }
+			wp_send_json_error( array( 'message' => __( 'درخواست بارگذاری فیش معتبر نیست. لطفاً صفحه را رفرش کرده و دوباره تلاش کنید.', 'rasadkhaneh' ) ), 403 );
 		}
 
 		$key      = wp_unslash( $_POST['order_key'] ?? '' );
@@ -791,21 +811,35 @@ class Rasadkhaneh_Tracking {
 			if ( is_wp_error( $file ) ) {
 				return $file;
 			}
+			$receipt_ref   = sanitize_text_field( wp_unslash( $_POST['receipt_ref'] ?? '' ) );
+			$receipt_last4 = preg_replace( '/\D+/', '', class_exists( 'Rasadkhaneh_Card_To_Card' ) ? Rasadkhaneh_Card_To_Card::to_en_digits( (string) wp_unslash( $_POST['receipt_card_last4'] ?? '' ) ) : (string) wp_unslash( $_POST['receipt_card_last4'] ?? '' ) );
+			$receipt_last4 = substr( $receipt_last4, 0, 4 );
 			$order->update_meta_data( '_rasadkhaneh_receipt_file', $file );
 			$order->update_meta_data( '_rasadkhaneh_receipt_url', self::receipt_image_url( $order->get_id(), $file ) );
+			if ( '' !== $receipt_ref ) {
+				$order->update_meta_data( '_rasadkhaneh_receipt_ref', $receipt_ref );
+			}
+			if ( '' !== $receipt_last4 ) {
+				$order->update_meta_data( '_rasadkhaneh_receipt_card_last4', $receipt_last4 );
+			}
 			$order->delete_meta_data( '_rasadkhaneh_receipt_rejected' );
+			$order->delete_meta_data( '_rasadkhaneh_receipt_reject_reason' );
 			$order->save_meta_data();
 			return $order;
 		} );
 		if ( is_wp_error( $result ) ) {
+			if ( ob_get_length() ) { ob_clean(); }
 			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
 
-		$sent = $telegram->send_receipt_to_group( $result, Rasadkhaneh_Telegram::get_order_receipt_url( $result ) );
+		try {
+			$telegram->send_receipt_to_group( $result, Rasadkhaneh_Telegram::get_order_receipt_url( $result ) );
+		} catch ( \Throwable $e ) {
+			// Never fail customer upload if Telegram hub is unreachable.
+		}
+		if ( ob_get_length() ) { ob_clean(); }
 		wp_send_json_success( array(
-			'message' => is_wp_error( $sent )
-				? __( 'فیش ثبت شد، اما ارسال آن به گروه انجام نشد.', 'rasadkhaneh' )
-				: __( 'فیش واریزی ثبت شد.', 'rasadkhaneh' ),
+			'message' => __( 'رسید شما ثبت شد و در دست بررسی است. پس از تأیید فروشگاه، وضعیت سفارش به‌روزرسانی خواهد شد.', 'rasadkhaneh' ),
 		) );
 	}
 
@@ -819,6 +853,10 @@ class Rasadkhaneh_Tracking {
 		$tmp        = $file['tmp_name'] ?? '';
 		$size       = UPLOAD_ERR_OK === ( $file['error'] ?? null ) && is_string( $tmp ) && is_uploaded_file( $tmp ) ? filesize( $tmp ) : false;
 		$mime       = $size > 0 && $size <= 5 * MB_IN_BYTES ? wp_get_image_mime( $tmp ) : '';
+		if ( ! $mime && $size > 0 && $size <= 5 * MB_IN_BYTES && function_exists( 'getimagesize' ) ) {
+			$info = @getimagesize( $tmp );
+			$mime = is_array( $info ) && ! empty( $info['mime'] ) ? (string) $info['mime'] : '';
+		}
 		if ( ! isset( $extensions[ $mime ] ) ) {
 			return new WP_Error( 'receipt_invalid_image', __( 'تصویر JPEG، PNG یا WebP تا ۵ مگابایت انتخاب کنید.', 'rasadkhaneh' ), 400 );
 		}
