@@ -13,7 +13,7 @@ class Rasadkhaneh_Roles {
 
 	const VERSION_OPT     = 'rasadkhaneh_roles_ver';
 	const DELETED_OPT     = 'rasadkhaneh_deleted_preset_roles';
-	const CURRENT_VER     = 3;
+	const CURRENT_VER     = 4;
 
 	/**
 	 * Register WordPress / WooCommerce hooks so Rasadkhaneh roles can enter wp-admin.
@@ -63,6 +63,10 @@ class Rasadkhaneh_Roles {
 			'rh_manage_products'  => array(
 				'label' => __( 'مشاهده، ویرایش قیمت، موجودی و مدیریت محصولات', 'rasadkhaneh' ),
 				'short' => __( 'محصولات', 'rasadkhaneh' ),
+			),
+			'rh_manage_warehouse' => array(
+				'label' => __( 'میز انبار، اسکنر بارکد، انبارگردانی، بسته‌بندی و دفتر کل موجودی', 'rasadkhaneh' ),
+				'short' => __( 'میز انبار', 'rasadkhaneh' ),
 			),
 			'rh_manage_shipments' => array(
 				'label' => __( 'ثبت مرسوله، کد رهگیری، چاپ فاکتور و برچسب پستی', 'rasadkhaneh' ),
@@ -120,6 +124,7 @@ class Rasadkhaneh_Roles {
 				'label' => __( 'مسئول انبار و بسته‌بندی (رصدخانه)', 'rasadkhaneh' ),
 				'caps'  => array(
 					'rh_view_orders',
+					'rh_manage_warehouse',
 					'rh_manage_shipments',
 				),
 			),
@@ -156,6 +161,9 @@ class Rasadkhaneh_Roles {
 					}
 				} elseif ( $prev_ver < 3 ) {
 					$role->add_cap( 'rh_manage_products', true );
+					$role->add_cap( 'rh_manage_warehouse', true );
+				} elseif ( $prev_ver < 4 ) {
+					$role->add_cap( 'rh_manage_warehouse', true );
 				}
 			}
 		}

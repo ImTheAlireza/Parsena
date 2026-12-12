@@ -3594,7 +3594,7 @@
 
   /* ================= Section Navigation ================= */
   function switchSection(name, pushHistory = true) {
-    const allowed = ['orders', 'customers', 'products', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
+    const allowed = ['orders', 'customers', 'products', 'warehouse', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
     if (!allowed.includes(name)) name = 'orders';
     if (typeof canAccessSection === 'function' && !canAccessSection(name)) {
       const fallback = typeof getFirstAllowedSection === 'function' ? getFirstAllowedSection() : null;
@@ -3632,7 +3632,7 @@
 
     updateBulkBar();
 
-    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', logistics: 'مرکز لجستیک', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', messages: 'مدیریت پیام‌ها', 'print-studio': 'استودیو چاپ', 'activity-log': 'گزارش فعالیت‌ها', settings: 'تنظیمات' };
+    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', warehouse: 'میز انبار و اسکنر', logistics: 'مرکز لجستیک', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', messages: 'مدیریت پیام‌ها', 'print-studio': 'استودیو چاپ', 'activity-log': 'گزارش فعالیت‌ها', settings: 'تنظیمات' };
     const crumb = document.querySelector('.crumbs .crumb-text');
     if (crumb) crumb.textContent = titles[name] || 'رصدخانه';
 
@@ -3646,6 +3646,8 @@
     if (name === 'print-studio' && window.RasadkhanehPrintStudio) window.RasadkhanehPrintStudio.onOpen();
     if (name === 'messages' && window.RasadkhanehMessagesStudio) window.RasadkhanehMessagesStudio.onOpen();
     if (name === 'logistics') loadLogisticsDashboard();
+    if (name === 'warehouse' && window.RasadkhanehWarehouse) window.RasadkhanehWarehouse.onOpen();
+    else if (window.RasadkhanehWarehouse && window.RasadkhanehWarehouse.stopCamera) window.RasadkhanehWarehouse.stopCamera();
     if (name === 'activity-log') loadActivityLogs(1);
     if (name === 'orders') setTimeout(renderKpiCharts, 50);
   }
@@ -6348,7 +6350,7 @@
         return;
       }
       const hashSec = (window.location.hash || '').replace(/^#/, '');
-      const allowed = ['orders', 'customers', 'products', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
+      const allowed = ['orders', 'customers', 'products', 'warehouse', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
       if (allowed.includes(hashSec) && hashSec !== state.section) {
         switchSection(hashSec, null);
       } else if (state.section === 'order-detail') {
@@ -8319,6 +8321,7 @@
     return {
       orders: 'rh_view_orders',
       products: 'rh_manage_products',
+      warehouse: 'rh_manage_warehouse',
       customers: 'rh_view_customers',
       reports: 'rh_view_reports',
       tracking: 'rh_manage_settings',
@@ -8333,6 +8336,7 @@
 
   function canAccessSection(sec) {
     if (sec === 'settings') return canCap('rh_manage_settings') || canCap('rh_manage_roles');
+    if (sec === 'warehouse') return canCap('rh_manage_warehouse') || canCap('rh_manage_products') || canCap('rh_manage_shipments');
     const cap = getNavCaps()[sec];
     return cap ? canCap(cap) : canCap('rh_view_orders');
   }
@@ -8359,7 +8363,7 @@
     });
 
     const grpVisibility = {
-      navLabelSales: ['orders', 'products', 'customers', 'logistics', 'tracking'].some(canAccessSection),
+      navLabelSales: ['orders', 'products', 'warehouse', 'customers', 'logistics', 'tracking'].some(canAccessSection),
       navLabelAnalytics: ['reports', 'activity-log'].some(canAccessSection),
       navLabelComms: ['telegram', 'messages', 'print-studio'].some(canAccessSection),
       navLabelConfig: canAccessSection('settings')
@@ -9831,7 +9835,7 @@
       openOrderPage(bootOrderId, false);
       return;
     }
-    const allowedSections = ['orders', 'customers', 'products', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
+    const allowedSections = ['orders', 'customers', 'products', 'warehouse', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
     let bootSection = '';
     try {
       const hashSec = (window.location.hash || '').replace(/^#/, '');

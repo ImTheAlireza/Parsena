@@ -336,6 +336,13 @@ class Rasadkhaneh_Admin {
 			self::asset_version( 'assets/css/ocr-certificate.css' )
 		);
 
+		wp_enqueue_style(
+			'rasadkhaneh-warehouse',
+			RASADKHANEH_URL . 'assets/css/warehouse.css',
+			array( 'rasadkhaneh-admin' ),
+			self::asset_version( 'assets/css/warehouse.css' )
+		);
+
 		wp_enqueue_script(
 			'rasadkhaneh-print-codes',
 			RASADKHANEH_URL . 'assets/js/print-codes.js',
@@ -380,6 +387,15 @@ class Rasadkhaneh_Admin {
 			true
 		);
 		wp_script_add_data( 'rasadkhaneh-ocr-certificate', 'strategy', 'defer' );
+
+		wp_enqueue_script(
+			'rasadkhaneh-warehouse',
+			RASADKHANEH_URL . 'assets/js/warehouse.js',
+			array( 'rasadkhaneh-print-codes' ),
+			self::asset_version( 'assets/js/warehouse.js' ),
+			true
+		);
+		wp_script_add_data( 'rasadkhaneh-warehouse', 'strategy', 'defer' );
 
 		wp_enqueue_script(
 			'rasadkhaneh-admin',

@@ -80,6 +80,7 @@ class Rasadkhaneh_Activity_Log {
 			'shipments' => __( 'مرسوله و چاپ', 'rasadkhaneh' ),
 			'receipts'  => __( 'فیش واریزی', 'rasadkhaneh' ),
 			'products'  => __( 'محصولات', 'rasadkhaneh' ),
+			'warehouse' => __( 'انبار و موجودی', 'rasadkhaneh' ),
 			'customers' => __( 'مشتریان', 'rasadkhaneh' ),
 			'messages'  => __( 'پیام‌رسان و پیامک', 'rasadkhaneh' ),
 			'print'     => __( 'استودیو چاپ', 'rasadkhaneh' ),

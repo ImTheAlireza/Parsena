@@ -48,7 +48,7 @@ $rh_hide = static function ( $allowed ) {
     var s = localStorage.getItem('rh-active-section') || '';
     var target = h || s;
     var hasOrdersCap = <?php echo $rh_can( 'rh_view_orders' ) ? 'true' : 'false'; ?>;
-    if (!hasOrdersCap || (target && target !== 'orders' && ['customers','products','logistics','reports','tracking','telegram','messages','print-studio','activity-log','settings'].indexOf(target) !== -1)) {
+    if (!hasOrdersCap || (target && target !== 'orders' && ['customers','products','warehouse','logistics','reports','tracking','telegram','messages','print-studio','activity-log','settings'].indexOf(target) !== -1)) {
       r.classList.add('rh-booting');
     }
   } catch (e) {}
@@ -65,7 +65,7 @@ $rh_hide = static function ( $allowed ) {
       </div>
     </div>
 
-    <div class="nav-label" id="navLabelSales"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) || $rh_can( 'rh_manage_products' ) || $rh_can( 'rh_view_customers' ) || $rh_can( 'rh_manage_shipments' ) || $rh_can( 'rh_manage_settings' ) ); ?>>فروش و عملیات</div>
+    <div class="nav-label" id="navLabelSales"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) || $rh_can( 'rh_manage_products' ) || $rh_can( 'rh_manage_warehouse' ) || $rh_can( 'rh_view_customers' ) || $rh_can( 'rh_manage_shipments' ) || $rh_can( 'rh_manage_settings' ) ); ?>>فروش و عملیات</div>
     <nav class="nav" aria-label="ناوبری اصلی">
       <a href="#orders" data-section="orders" aria-current="page"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg>
@@ -75,6 +75,10 @@ $rh_hide = static function ( $allowed ) {
       <a href="#products" data-section="products"<?php echo $rh_hide( $rh_can( 'rh_manage_products' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3.3 8.3L12 13l8.7-4.7M12 21v-8"/></svg>
         <span>محصولات</span>
+      </a>
+      <a href="#warehouse" data-section="warehouse"<?php echo $rh_hide( $rh_can( 'rh_manage_warehouse' ) || $rh_can( 'rh_manage_products' ) || $rh_can( 'rh_manage_shipments' ) ); ?>>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><path d="M7 8v8M11 8v8M15 8v8M17 8v8"/></svg>
+        <span>میز انبار</span>
       </a>
       <a href="#customers" data-section="customers"<?php echo $rh_hide( $rh_can( 'rh_view_customers' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.2 3.2 0 010 6"/></svg>
@@ -1427,6 +1431,7 @@ $rh_hide = static function ( $allowed ) {
 
       <!-- ==================== SETTINGS SECTION (CLEAN ACCORDION UX) ==================== -->
       <?php include RASADKHANEH_PATH . 'templates/logistics-center.php'; ?>
+      <?php include RASADKHANEH_PATH . 'templates/warehouse-desk.php'; ?>
 
       <section id="section-activity-log" class="app-section" aria-label="گزارش فعالیت‌ها">
         <div class="pagehead">
