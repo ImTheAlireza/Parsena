@@ -38,6 +38,16 @@
       codes: 'QR کد و بارکد سفارش',
       footer: 'شرایط مرجوعی و پاورقی',
     },
+    certificate: {
+      header: 'سربرگ، لوگو و نشان تأیید',
+      tracking_hero: 'باکس اصلی کد رهگیری',
+      recipient: 'مشخصات گیرنده و مقصد',
+      shipment_meta: 'مشخصات بسته (تعداد / وزن)',
+      items_summary: 'خلاصه اقلام مرسوله',
+      codes: 'بارکد و QR کد پیگیری',
+      stamp: 'مهر و برچسب تحویل به پست',
+      footer: 'پیام تشکر و راه‌های ارتباطی',
+    },
   };
 
   function deepClone(obj) {
@@ -89,7 +99,7 @@
     activeDoc: 'thermal',
     activeTab: 'paper',
     settings: null,
-    presets: { thermal: [], label: [], invoice: [] },
+    presets: { thermal: [], label: [], invoice: [], certificate: [] },
     dirtyDocs: new Set(),
     zoom: 1,
     codPreview: false,
@@ -175,10 +185,17 @@
     }
     if (dimBadge && rendered.meta) {
       const m = rendered.meta;
-      dimBadge.textContent = m.heightMm
-        ? `${faNum(m.widthMm)}×${faNum(m.heightMm)} mm`
-        : `رول ${faNum(m.widthMm)} mm`;
+      dimBadge.textContent = m.label
+        ? m.label
+        : (m.heightMm ? `${faNum(m.widthMm)}×${faNum(m.heightMm)} mm` : `رول ${faNum(m.widthMm)} mm`);
     }
+    const isCert = state.activeDoc === 'certificate';
+    const dlCertBtn = document.getElementById('psDownloadCertBtn');
+    if (dlCertBtn) dlCertBtn.hidden = !isCert;
+    const batchChk = document.getElementById('psToggleBatch');
+    if (batchChk && batchChk.closest('label')) batchChk.closest('label').hidden = isCert;
+    const guidesChk = document.getElementById('psToggleGuides');
+    if (guidesChk && guidesChk.closest('label')) guidesChk.closest('label').hidden = isCert;
 
     applyFocusedOutline();
     applyZoom();
@@ -203,7 +220,7 @@
     const vp = document.getElementById('psCanvasViewport');
     const frame = document.getElementById('psPaperFrame');
     if (!vp || !frame) return;
-    const sheet = frame.querySelector('.rh-th-sheet, .rh-lbl-sheet, .rh-inv-sheet');
+    const sheet = frame.querySelector('.rh-th-sheet, .rh-lbl-sheet, .rh-inv-sheet, .rh-cert-sheet');
     if (!sheet) {
       state.zoom = 1;
       applyZoom();
@@ -256,7 +273,7 @@
 
     return `
       <div class="ps-group">
-        <div class="ps-group-title">لوگو و مهر فروشگاه (مشترک در هر ۳ سند)</div>
+        <div class="ps-group-title">لوگو و مهر فروشگاه (مشترک در هر ۴ سند)</div>
         <div class="ps-media-box">
           <div class="ps-media-thumb">${logoPreview}</div>
           <div class="ps-media-acts">
@@ -270,7 +287,7 @@
         <div class="ps-media-box">
           <div class="ps-media-thumb">${stampPreview}</div>
           <div class="ps-media-acts">
-            <span style="font-size:12px;font-weight:700">مهر و امضای فروشگاه (فاکتور)</span>
+            <span style="font-size:12px;font-weight:700">مهر و امضای فروشگاه (فاکتور و گواهی)</span>
             <div class="ps-media-btns">
               <button type="button" class="btn" data-ps-media="stamp">انتخاب از رسانه</button>
               ${sh.stamp_url ? `<button type="button" class="btn" data-ps-media-clear="stamp">حذف</button>` : ''}
@@ -554,9 +571,23 @@
       cur = cur[parts[i]];
     }
     cur[parts[parts.length - 1]] = val;
+    if (path === 'certificate.style.theme' && state.settings.certificate && state.settings.certificate.style) {
+      const themePalettes = {
+        light: { bg_color: '#ffffff', surface_color: '#f8fafc', text_color: '#0f172a' },
+        dark: { bg_color: '#11131a', surface_color: '#1b1f2a', text_color: '#f8fafc' },
+        gradient: { bg_color: '#1e1b4b', surface_color: '#2e2a63', text_color: '#ffffff' },
+        postal: { bg_color: '#fffdf9', surface_color: '#f1f5f9', text_color: '#0f172a' },
+      };
+      if (themePalettes[val]) {
+        Object.assign(state.settings.certificate.style, themePalettes[val]);
+      }
+    }
     if (parts[0] === 'shared' || parts.length === 1) markDirty('shared');
     else {
-      if (state.settings[parts[0]]) state.settings[parts[0]].preset = 'custom';
+      if (state.settings[parts[0]] && state.settings[parts[0]].preset !== 'custom') {
+        state.settings[parts[0]].preset = 'custom';
+        renderPresets();
+      }
       markDirty(parts[0]);
     }
   }
@@ -644,7 +675,7 @@
   }
 
   async function resetCurrentDoc() {
-    const names = { thermal: 'فیش حرارتی', label: 'برچسب پستی', invoice: 'فاکتور فروش' };
+    const names = { thermal: 'فیش حرارتی', label: 'برچسب پستی', invoice: 'فاکتور فروش', certificate: 'گواهی ارسال تصویری' };
     if (!global.confirm(`تنظیمات «${names[state.activeDoc]}» به حالت پیش‌فرض بازگردانی شود؟`)) return;
     try {
       const data = await ajaxPost('rasadkhaneh_reset_print_settings', { scope: state.activeDoc });
@@ -679,11 +710,11 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || '{}'));
-        if (!parsed || typeof parsed !== 'object' || (!parsed.thermal && !parsed.label && !parsed.invoice)) {
+        if (!parsed || typeof parsed !== 'object' || (!parsed.thermal && !parsed.label && !parsed.invoice && !parsed.certificate)) {
           throw new Error('فایل انتخاب‌شده ساختار معتبر استودیو چاپ رصدخانه را ندارد');
         }
         state.settings = Object.assign(deepClone(state.settings), parsed);
-        ['thermal', 'label', 'invoice'].forEach(d => markDirty(d));
+        ['thermal', 'label', 'invoice', 'certificate'].forEach(d => markDirty(d));
         renderPresets();
         renderInspector();
         renderPreview();
@@ -741,6 +772,7 @@
     if (inspBody) {
       const onFieldChange = e => {
         const el = e.target;
+        if (e.type === 'input' && (el.type === 'checkbox' || el.tagName === 'SELECT')) return;
         if (el.hasAttribute('data-bind')) {
           const path = el.getAttribute('data-bind');
           const type = el.getAttribute('data-type');
@@ -751,7 +783,12 @@
           // Update live range value display if present
           if (el.type === 'range') {
             const lblSpan = el.closest('.ps-field')?.querySelector('label span');
-            if (lblSpan) lblSpan.textContent = faNum(val) + (el.getAttribute('data-unit') || '');
+            if (lblSpan) {
+              const fmtMode = el.getAttribute('data-format');
+              lblSpan.textContent = fmtMode === 'pct'
+                ? `${faNum(Math.round(val * 100))}٪`
+                : faNum(val) + (el.getAttribute('data-unit') || '');
+            }
           }
           renderPreview();
           if (path.includes('.paper.')) setTimeout(fitZoom, 30);
@@ -941,14 +978,14 @@
     if (state.initialized) return;
     const pc = (global.RASADKHANEH && global.RASADKHANEH.printConfig) || {};
     state.settings = deepClone(pc.settings || {});
-    state.presets = deepClone(pc.presets || { thermal: [], label: [], invoice: [] });
+    state.presets = deepClone(pc.presets || { thermal: [], label: [], invoice: [], certificate: [] });
     state.initialized = true;
     bindEvents();
   }
 
   function onOpen(preferredDoc) {
     init();
-    if (preferredDoc && ['thermal', 'label', 'invoice'].includes(preferredDoc)) {
+    if (preferredDoc && ['thermal', 'label', 'invoice', 'certificate'].includes(preferredDoc)) {
       state.activeDoc = preferredDoc;
       document.querySelectorAll('[data-ps-doc]').forEach(b => {
         const active = b.getAttribute('data-ps-doc') === preferredDoc;
@@ -1582,7 +1619,7 @@
         </div>
         <label class="ps-switch-row">
           <span>نمایش مهر وضعیت پرداخت</span>
-          <label class="rh-switch"><input type="checkbox" data-bind-bool="invoice.style.show_watermark" ${st.show_watermark ? 'checked' : ''}><span></span></label>
+          <label class="rh-switch"><input type="checkbox" data-bind-bool="invoice.style.show_watermark" data-rerender-inspector="1" ${st.show_watermark ? 'checked' : ''}><span></span></label>
         </label>
         ${st.show_watermark ? `
           <div class="ps-field" style="margin-top:8px">
@@ -1634,6 +1671,157 @@
     `;
   };
 
+
+  /* ==================== Certificate Inspector Renderers ==================== */
+  tabRenderers.paper.certificate = function (doc) {
+    const p = doc.paper || {};
+    return `
+      <div class="ps-group">
+        <h4>ابعاد و نسبت تصویر گواهی (PNG)</h4>
+        <div class="ps-field">
+          <label>قالب کادر</label>
+          <select data-bind="certificate.paper.aspect">
+            <option value="square" ${p.aspect === 'square' ? 'selected' : ''}>مربع ۱:۱ — ۱۰۸۰×۱۰۸۰ (واتساپ / تلگرام / اینستاگرام)</option>
+            <option value="landscape" ${p.aspect === 'landscape' ? 'selected' : ''}>افقی ۱۶:۱۰ — ۱۲۰۰×۷۶۰ (کارت رسمی پستی)</option>
+            <option value="portrait" ${p.aspect === 'portrait' ? 'selected' : ''}>عمودی ۴:۵ — ۱۰۸۰×۱۳۵۰ (پست موبایل)</option>
+            <option value="story" ${p.aspect === 'story' ? 'selected' : ''}>استوری ۹:۱۶ — ۱۰۸۰×۱۹۲۰ (استوری / موبایل)</option>
+          </select>
+        </div>
+        <div class="ps-field">
+          <label>حاشیه داخلی (Padding) <span>${faNum(p.padding_px || 32)} px</span></label>
+          <input type="range" min="16" max="52" step="2" value="${p.padding_px || 32}" data-bind="certificate.paper.padding_px" data-type="int" data-unit=" px">
+        </div>
+        <div class="ps-field">
+          <label>انحنای گوشه‌ها <span>${faNum(p.radius_px ?? 24)} px</span></label>
+          <input type="range" min="0" max="40" step="2" value="${p.radius_px ?? 24}" data-bind="certificate.paper.radius_px" data-type="int" data-unit=" px">
+        </div>
+      </div>
+    `;
+  };
+
+  tabRenderers.blockOptions.certificate = function (blk, idx) {
+    const o = blk.opts || blk.options || {};
+    const base = `certificate.blocks.${idx}.opts`;
+    const chk = (k, lbl) => `<label class="ps-chk"><input type="checkbox" data-bind-bool="${base}.${k}" ${o[k] ? 'checked' : ''}><span>${lbl}</span></label>`;
+    if (blk.id === 'header') {
+      return chk('show_logo', 'نمایش لوگوی فروشگاه')
+        + chk('show_store_name', 'نمایش نام فروشگاه')
+        + chk('show_subtitle', 'نمایش زیرعنوان')
+        + chk('show_verified_badge', 'نمایش نشان «تأیید ارسال»');
+    }
+    if (blk.id === 'tracking_hero') {
+      return chk('show_carrier', 'نمایش نام شرکت حمل (پست/تیپاکس)')
+        + chk('show_order_number', 'نمایش شماره سفارش')
+        + chk('show_date', 'نمایش تاریخ شمسی صدور');
+    }
+    if (blk.id === 'recipient') {
+      return chk('show_name', 'نمایش نام گیرنده')
+        + chk('show_phone', 'نمایش شماره موبایل')
+        + chk('mask_phone', 'مخفی‌سازی ارقام میانی موبایل (حریم خصوصی)')
+        + chk('show_city', 'نمایش شهر مقصد')
+        + chk('show_postcode', 'نمایش کد پستی')
+        + chk('show_address', 'نمایش نشانی کامل');
+    }
+    if (blk.id === 'shipment_meta') {
+      return chk('show_items_count', 'نمایش تعداد اقلام')
+        + chk('show_weight', 'نمایش وزن مرسوله')
+        + chk('show_payment_status', 'نمایش وضعیت پرداخت');
+    }
+    if (blk.id === 'items_summary') {
+      return `<div class="ps-field"><label>حداکثر تعداد اقلام نمایشی <span>${faNum(o.max_items || 4)}</span></label><input type="range" min="1" max="10" value="${o.max_items || 4}" data-bind="${base}.max_items" data-type="int"></div>`;
+    }
+    if (blk.id === 'codes') {
+      return chk('show_barcode', 'نمایش بارکد خطی (Code128)')
+        + chk('show_qr', 'نمایش QR Code پیگیری')
+        + `<div class="ps-field"><label>لینک QR Code</label><select data-bind="${base}.qr_target">
+            <option value="tracking" ${o.qr_target === 'tracking' ? 'selected' : ''}>برگه پیگیری سفارش فروشگاه</option>
+            <option value="post_ir" ${o.qr_target === 'post_ir' ? 'selected' : ''}>سامانه رسمی شرکت پست (tracking.post.ir)</option>
+            <option value="custom" ${o.qr_target === 'custom' ? 'selected' : ''}>لینک دلخواه (از بخش متون)</option>
+          </select></div>`
+        + `<div class="ps-field"><label>ارتفاع بارکد <span>${faNum(o.barcode_height || 44)} px</span></label><input type="range" min="28" max="72" value="${o.barcode_height || 44}" data-bind="${base}.barcode_height" data-type="int" data-unit=" px"></div>`
+        + `<div class="ps-field"><label>اندازه QR <span>${faNum(o.qr_size || 96)} px</span></label><input type="range" min="64" max="140" step="4" value="${o.qr_size || 96}" data-bind="${base}.qr_size" data-type="int" data-unit=" px"></div>`;
+    }
+    if (blk.id === 'stamp') {
+      return chk('show_seal_text', 'نمایش مهر متنی «تحویل به پست شد»')
+        + chk('show_stamp_img', 'نمایش تصویر مهر فروشگاه (از برندینگ)');
+    }
+    if (blk.id === 'footer') {
+      return chk('show_thank_you', 'نمایش پیام تشکر')
+        + chk('show_phone', 'نمایش تلفن پشتیبانی')
+        + chk('show_instagram', 'نمایش آیدی اینستاگرام')
+        + chk('show_website', 'نمایش آدرس وب‌سایت');
+    }
+    return '';
+  };
+
+  tabRenderers.style.certificate = function (doc) {
+    const s = doc.style || {};
+    const tx = doc.texts || {};
+    return `
+      <div class="ps-group">
+        <h4>ظاهر و رنگ‌بندی گواهی تصویری</h4>
+        <div class="ps-field">
+          <label>تم پس‌زمینه</label>
+          <select data-bind="certificate.style.theme" data-rerender-inspector="1">
+            <option value="light" ${s.theme === 'light' ? 'selected' : ''}>روشن مینیمال</option>
+            <option value="dark" ${s.theme === 'dark' ? 'selected' : ''}>تیره مدرن (Dark)</option>
+            <option value="gradient" ${s.theme === 'gradient' ? 'selected' : ''}>گرادیانت رنگی</option>
+            <option value="postal" ${s.theme === 'postal' ? 'selected' : ''}>پستی رسمی</option>
+          </select>
+        </div>
+        <div class="ps-field">
+          <label>سبک حاشیه کارت</label>
+          <select data-bind="certificate.style.border_style">
+            <option value="subtle" ${s.border_style === 'subtle' ? 'selected' : ''}>خط ظریف</option>
+            <option value="postal_stripes" ${s.border_style === 'postal_stripes' ? 'selected' : ''}>نوار راه‌راه پستی (قرمز/آبی)</option>
+            <option value="double" ${s.border_style === 'double' ? 'selected' : ''}>قاب دولایه رسمی</option>
+            <option value="none" ${s.border_style === 'none' ? 'selected' : ''}>بدون حاشیه</option>
+          </select>
+        </div>
+        <div class="ps-grid-2">
+          <div class="ps-field"><label>رنگ تاکیدی</label><input type="color" value="${esc(s.accent_color || '#e11d48')}" data-bind="certificate.style.accent_color"></div>
+          <div class="ps-field"><label>رنگ پس‌زمینه</label><input type="color" value="${esc(s.bg_color || '#ffffff')}" data-bind="certificate.style.bg_color"></div>
+          <div class="ps-field"><label>رنگ کارت‌های داخلی</label><input type="color" value="${esc(s.surface_color || '#f8fafc')}" data-bind="certificate.style.surface_color"></div>
+          <div class="ps-field"><label>رنگ متن اصلی</label><input type="color" value="${esc(s.text_color || '#0f172a')}" data-bind="certificate.style.text_color"></div>
+        </div>
+        <div class="ps-field">
+          <label>مقیاس فونت <span>${faNum(Math.round((s.font_scale || 1) * 100))}٪</span></label>
+          <input type="range" min="0.85" max="1.25" step="0.05" value="${s.font_scale || 1}" data-bind="certificate.style.font_scale" data-type="float" data-format="pct">
+        </div>
+        <div class="ps-field">
+          <label>ارتفاع لوگو <span>${faNum(s.logo_height_px || 46)} px</span></label>
+          <input type="range" min="28" max="84" step="2" value="${s.logo_height_px || 46}" data-bind="certificate.style.logo_height_px" data-type="int" data-unit=" px">
+        </div>
+        <div class="ps-field">
+          <label>نمایش ارقام</label>
+          <select data-bind="certificate.style.digits">
+            <option value="fa" ${s.digits === 'fa' ? 'selected' : ''}>اعداد فارسی (۱۲۳)</option>
+            <option value="en" ${s.digits === 'en' ? 'selected' : ''}>اعداد لاتین (123)</option>
+          </select>
+        </div>
+      </div>
+      <div class="ps-group">
+        <h4>متون سفارشی گواهی</h4>
+        <div class="ps-field"><label>عنوان اصلی گواهی</label><input type="text" data-bind="certificate.texts.title" value="${esc(tx.title || '')}"></div>
+        <div class="ps-field"><label>زیرعنوان</label><input type="text" data-bind="certificate.texts.subtitle" value="${esc(tx.subtitle || '')}"></div>
+        <div class="ps-field"><label>متن نشان تأیید (بالای کارت)</label><input type="text" data-bind="certificate.texts.badge_text" value="${esc(tx.badge_text || '')}"></div>
+        <div class="ps-field"><label>متن مهر ارسال</label><input type="text" data-bind="certificate.texts.seal_text" value="${esc(tx.seal_text || '')}"></div>
+        <div class="ps-field"><label>پیام تشکر</label><input type="text" data-bind="certificate.texts.thank_you" value="${esc(tx.thank_you || '')}"></div>
+        <div class="ps-field"><label>یادداشت پاورقی اضافی</label><input type="text" data-bind="certificate.texts.footer_note" value="${esc(tx.footer_note || '')}"></div>
+        <div class="ps-field"><label>لینک دلخواه QR</label><input type="url" dir="ltr" style="text-align:right" data-bind="certificate.texts.custom_qr_url" value="${esc(tx.custom_qr_url || '')}" placeholder="https://example.com"></div>
+      </div>
+    `;
+  };
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#psDownloadCertBtn')) return;
+    if (global.RasadkhanehCertificate && typeof global.RasadkhanehCertificate.openModal === 'function') {
+      global.RasadkhanehCertificate.openModal(getActiveOrders()[0] || {}, state.settings || {}, { allowSample: true });
+    } else {
+      showToast('ماژول صدور گواهی تصویری بارگذاری نشده است');
+    }
+  });
+
   global.RasadkhanehPrintStudio = {
     init,
     onOpen,
@@ -1644,4 +1832,8 @@
     esc,
     faNum,
   };
+
+  if (document.querySelector('#section-print-studio')?.classList.contains('active')) {
+    global.RasadkhanehPrintStudio.onOpen();
+  }
 })(window);

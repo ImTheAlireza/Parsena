@@ -5,12 +5,27 @@
     var(
       --wd-primary-color,
       var(
-        --wp--preset--color--primary,
+        --e-global-color-primary,
         var(
-          --e-global-color-primary,
+          --e-global-color-accent,
           var(
-            --ast-global-color-0,
-            var(--flatsome-primary-color, #2563eb)
+            --wp--preset--color--primary,
+            var(
+              --ast-global-color-0,
+              var(
+                --flatsome-primary-color,
+                var(
+                  --global-palette1,
+                  var(
+                    --nv-primary-accent,
+                    var(
+                      --primary-color,
+                      var(--color-primary, #2563eb)
+                    )
+                  )
+                )
+              )
+            )
           )
         )
       )

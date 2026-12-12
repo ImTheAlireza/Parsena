@@ -10,7 +10,6 @@ if ( ! defined( 'ABSPATH' ) ) {
     <div class="ps-head">
       <div class="ps-head-title">
         <h1>استودیو چاپ</h1>
-        <p>طراحی یکپارچه فیش حرارتی، برچسب پستی و فاکتور فروش با پیش‌نمایش زنده</p>
       </div>
 
       <!-- 3-in-1 Document Switcher -->
@@ -30,6 +29,11 @@ if ( ! defined( 'ABSPATH' ) ) {
           <span>فاکتور فروش</span>
           <span class="ps-dirty-dot" data-dirty-doc="invoice" hidden></span>
         </button>
+        <button type="button" class="ps-doc-btn" role="tab" aria-selected="false" data-ps-doc="certificate">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          <span>گواهی ارسال تصویری</span>
+          <span class="ps-dirty-dot" data-dirty-doc="certificate" hidden></span>
+        </button>
       </div>
 
       <!-- Studio Actions -->
@@ -42,6 +46,10 @@ if ( ! defined( 'ABSPATH' ) ) {
         </button>
         <input type="file" id="psImportFileInput" accept="application/json,.json" hidden>
         <button type="button" class="btn" id="psResetBtn" title="بازگردانی تب فعلی به پیش‌فرض">بازگردانی</button>
+        <button type="button" class="btn" id="psDownloadCertBtn" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          پیش‌نمایش و دانلود PNG
+        </button>
         <button type="button" class="btn" id="psTestPrintBtn">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>
           چاپ آزمایشی

@@ -3,7 +3,7 @@
  * Plugin Name:       رصدخانه — میز کار سفارش‌های ووکامرس
  * Plugin URI:        https://github.com/ImTheAlireza/Parsena
  * Description:       رصدخانه، اتاق فرمان سفارش‌های ووکامرس: دید کامل بر سفارش‌ها، پیگیری مشتری، ربات و گروه تلگرام و گزارش‌های فروش.
- * Version:           2.0.3
+ * Version:           2.0.17
  * Author:            Rasadkhaneh
  * Text Domain:       rasadkhaneh
  * Domain Path:       /languages
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'RASADKHANEH_VERSION', '2.0.3' );
+define( 'RASADKHANEH_VERSION', '2.0.17' );
 define( 'RASADKHANEH_FILE', __FILE__ );
 define( 'RASADKHANEH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'RASADKHANEH_URL', plugin_dir_url( __FILE__ ) );
@@ -60,6 +60,9 @@ function rasadkhaneh_init() {
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-messages.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-sms-log.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-activity-log.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-wizard.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-logistics-providers.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-logistics.php';
 	require_once RASADKHANEH_PATH . 'includes/class-legacy-bridge.php';
 
 	Rasadkhaneh_Roles::ensure_roles();
@@ -73,6 +76,8 @@ function rasadkhaneh_init() {
 	Rasadkhaneh_Messages::instance();
 	Rasadkhaneh_Sms_Log::instance();
 	Rasadkhaneh_Activity_Log::instance();
+	Rasadkhaneh_Wizard::instance();
+	Rasadkhaneh_Logistics::instance();
 }
 add_action( 'plugins_loaded', 'rasadkhaneh_init' );
 
@@ -87,4 +92,3 @@ add_action(
 		}
 	}
 );
-

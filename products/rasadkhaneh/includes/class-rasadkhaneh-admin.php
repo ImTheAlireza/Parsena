@@ -329,6 +329,13 @@ class Rasadkhaneh_Admin {
 			self::asset_version( 'assets/css/messages-studio.css' )
 		);
 
+		wp_enqueue_style(
+			'rasadkhaneh-ocr-certificate',
+			RASADKHANEH_URL . 'assets/css/ocr-certificate.css',
+			array( 'rasadkhaneh-admin' ),
+			self::asset_version( 'assets/css/ocr-certificate.css' )
+		);
+
 		wp_enqueue_script(
 			'rasadkhaneh-print-codes',
 			RASADKHANEH_URL . 'assets/js/print-codes.js',
@@ -364,6 +371,15 @@ class Rasadkhaneh_Admin {
 			true
 		);
 		wp_script_add_data( 'rasadkhaneh-messages-studio', 'strategy', 'defer' );
+
+		wp_enqueue_script(
+			'rasadkhaneh-ocr-certificate',
+			RASADKHANEH_URL . 'assets/js/ocr-certificate.js',
+			array( 'rasadkhaneh-print-codes' ),
+			self::asset_version( 'assets/js/ocr-certificate.js' ),
+			true
+		);
+		wp_script_add_data( 'rasadkhaneh-ocr-certificate', 'strategy', 'defer' );
 
 		wp_enqueue_script(
 			'rasadkhaneh-admin',
@@ -430,6 +446,7 @@ class Rasadkhaneh_Admin {
 				'themeAccent'     => $this->detect_site_theme_accent(),
 				'initialSettings' => self::settings_for_browser( $settings ),
 				'printConfig'     => class_exists( 'Rasadkhaneh_Print' ) ? Rasadkhaneh_Print::instance()->get_browser_payload() : null,
+				'wizard'          => class_exists( 'Rasadkhaneh_Wizard' ) ? Rasadkhaneh_Wizard::instance()->get_state_payload() : null,
 				'user'            => array(
 					'name'    => $current_user ? $current_user->display_name : '',
 					'initial' => ( $current_user && $current_user->display_name )

@@ -1081,10 +1081,251 @@
     return { css, bodyHtml: stampFilterSvg + sheets.join(''), pageCss, meta: { widthMm: pageW, heightMm: pageH } };
   }
 
+
+  /* ==================== 4. VISUAL DISPATCH CERTIFICATE RENDERER ==================== */
+  function maskPhoneStr(phone) {
+    const clean = String(phone || '').replace(/[^\d+]/g, '');
+    if (clean.length < 7) return phone || '';
+    return clean.slice(0, 4) + '***' + clean.slice(-4);
+  }
+
+  function renderCertificate(ordersList, config, opts) {
+    const o = opts || {};
+    const env = o.env || global.RASADKHANEH || {};
+    const shared = resolveShared(config, env);
+    const cert = (config && config.certificate) || {};
+    const paper = cert.paper || {};
+    const style = cert.style || {};
+    const texts = cert.texts || {};
+    const blocks = Array.isArray(cert.blocks) ? cert.blocks : [];
+
+    const aspectMap = {
+      square:    { w: 540, h: 540, label: '۱۰۸۰×۱۰۸۰ px (مربع ۱:۱)' },
+      landscape: { w: 600, h: 380, label: '۱۲۰۰×۷۶۰ px (افقی)' },
+      portrait:  { w: 500, h: 625, label: '۱۰۸۰×۱۳۵۰ px (عمودی ۴:۵)' },
+      story:     { w: 420, h: 746, label: '۱۰۸۰×۱۹۲۰ px (استوری ۹:۱۶)' },
+    };
+    const dim = aspectMap[paper.aspect] || aspectMap.square;
+    const pad = Math.max(16, Math.min(60, Number(paper.padding_px ?? 32)));
+    const rad = Math.max(0, Math.min(40, Number(paper.radius_px ?? 24)));
+    const accent = style.accent_color || '#e11d48';
+    const bg = style.bg_color || '#ffffff';
+    const surf = style.surface_color || '#f8fafc';
+    const ink = style.text_color || '#0f172a';
+    const isDark = style.theme === 'dark' || style.theme === 'gradient';
+    const muted = isDark ? 'rgba(248,250,252,.68)' : '#64748b';
+    const borderCol = isDark ? 'rgba(255,255,255,.12)' : 'rgba(15,23,42,.10)';
+    const scale = Number(style.font_scale) || 1;
+    const digitsMode = style.digits || 'fa';
+    const fmt = (v) => digitsMode === 'en' ? toEnDigits(v) : toFaDigits(v);
+
+    const bgCss = style.theme === 'gradient'
+      ? `linear-gradient(145deg, ${bg} 0%, ${surf} 55%, ${accent}33 100%)`
+      : bg;
+
+    const borderCss = style.border_style === 'double'
+      ? `border:3px double ${accent}66;`
+      : style.border_style === 'subtle'
+        ? `border:1px solid ${borderCol};`
+        : '';
+
+    const stripeBar = style.border_style === 'postal_stripes'
+      ? `<div class="rh-cert-stripes"></div>`
+      : '';
+
+    const css = `
+      .rh-cert-sheet{
+        position:relative;width:${dim.w}px;min-height:${dim.h}px;margin:0 auto;
+        background:${bgCss};color:${ink};border-radius:${rad}px;padding:${pad}px;
+        ${borderCss}
+        box-shadow:0 24px 60px -24px rgba(0,0,0,.38);
+        font-family:'Vazirmatn',Tahoma,Arial,sans-serif;font-size:${(13 * scale).toFixed(1)}px;
+        direction:rtl;display:flex;flex-direction:column;gap:14px;overflow:hidden;
+      }
+      .rh-cert-stripes{
+        position:absolute;top:0;left:0;right:0;height:8px;
+        background:repeating-linear-gradient(-45deg,#dc2626 0 14px,#fff 14px 22px,#2563eb 22px 36px,#fff 36px 44px);
+      }
+      .rh-cert-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+      .rh-cert-brand{display:flex;align-items:center;gap:10px;min-width:0}
+      .rh-cert-logo{height:${Number(style.logo_height_px) || 46}px;max-width:130px;object-fit:contain;border-radius:8px}
+      .rh-cert-title{margin:0;font-size:${(17 * scale).toFixed(1)}px;font-weight:800;line-height:1.35;color:${ink}}
+      .rh-cert-sub{margin:2px 0 0;font-size:${(11.5 * scale).toFixed(1)}px;color:${muted}}
+      .rh-cert-badge{
+        display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;
+        background:${accent}1f;color:${accent};border:1px solid ${accent}44;
+        font-size:${(11.5 * scale).toFixed(1)}px;font-weight:800;white-space:nowrap;flex:none;
+      }
+      .rh-cert-hero{
+        background:${surf};border:1px solid ${borderCol};border-radius:16px;padding:14px 16px;
+        display:flex;flex-direction:column;gap:8px;text-align:center;
+      }
+      .rh-cert-hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:${(11.5 * scale).toFixed(1)}px;color:${muted}}
+      .rh-cert-hero-top b{color:${ink};font-weight:700}
+      .rh-cert-code{
+        font-size:${(20 * scale).toFixed(1)}px;font-weight:900;letter-spacing:1.4px;
+        color:${accent};direction:ltr;unicode-bidi:isolate;
+        background:${isDark ? 'rgba(0,0,0,.22)' : '#fff'};
+        border:1px dashed ${accent}55;border-radius:12px;padding:10px 12px;word-break:break-all;
+      }
+      .rh-cert-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .rh-cert-box{
+        background:${surf};border:1px solid ${borderCol};border-radius:14px;padding:11px 13px;
+        display:flex;flex-direction:column;gap:5px;
+      }
+      .rh-cert-box h5{margin:0;font-size:${(11 * scale).toFixed(1)}px;font-weight:700;color:${muted}}
+      .rh-cert-kv{display:flex;justify-content:space-between;gap:8px;font-size:${(12 * scale).toFixed(1)}px}
+      .rh-cert-kv span{color:${muted}}
+      .rh-cert-kv b{color:${ink};font-weight:700;text-align:left}
+      .rh-cert-items{
+        background:${surf};border:1px solid ${borderCol};border-radius:14px;padding:10px 13px;
+        display:flex;flex-direction:column;gap:5px;
+      }
+      .rh-cert-items h5{margin:0 0 2px;font-size:${(11 * scale).toFixed(1)}px;color:${muted}}
+      .rh-cert-item-row{display:flex;justify-content:space-between;gap:8px;font-size:${(11.5 * scale).toFixed(1)}px}
+      .rh-cert-codes{
+        display:flex;align-items:center;justify-content:space-between;gap:14px;
+        background:${isDark ? '#ffffff' : surf};color:#0f172a;
+        border:1px solid ${borderCol};border-radius:14px;padding:12px 14px;
+      }
+      .rh-cert-bc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+      .rh-cert-bc svg{max-width:100%;height:auto}
+      .rh-cert-qr{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px}
+      .rh-cert-qr small{font-size:10px;color:#475569;font-weight:600}
+      .rh-cert-stamp-row{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+      .rh-cert-seal{
+        display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:10px;
+        border:2px solid ${accent}88;color:${accent};font-weight:800;font-size:${(12 * scale).toFixed(1)}px;
+        transform:rotate(-3deg);
+      }
+      .rh-cert-stamp-img{max-height:54px;max-width:110px;object-fit:contain;opacity:.92}
+      .rh-cert-foot{
+        margin-top:auto;padding-top:10px;border-top:1px dashed ${borderCol};
+        display:flex;flex-direction:column;gap:5px;text-align:center;
+      }
+      .rh-cert-thanks{font-size:${(11.5 * scale).toFixed(1)}px;color:${ink};font-weight:600}
+      .rh-cert-contacts{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:${(11 * scale).toFixed(1)}px;color:${muted}}
+    `;
+
+    const sheets = (ordersList || []).slice(0, 1).map(order => {
+      const code = order.trackingCode || (order.shipments && order.shipments[0] && order.shipments[0].code) || '248590123456789012345678';
+      const carrier = order.trackingCarrier || (order.shipments && order.shipments[0] && order.shipments[0].carrier) || 'پست پیشتاز';
+      const ordNum = fmt(order.orderNumber || order.id || '4821');
+      const dateStr = fmt(order.date || order.createdAt || '۱۴۰۵/۰۹/۲۱');
+      const custName = order.name || 'مشتری گرامی';
+      const custPhone = order.phone || '';
+      const city = order.city || (order.shipping && order.shipping.city) || (order.billing && order.billing.city) || order.state || (order.shipping && order.shipping.stateName) || '—';
+      const postcode = order.postcode || '';
+      const addr = order.addr || '';
+      const items = Array.isArray(order.items) ? order.items : [];
+      const qtyTotal = order.qty || items.reduce((s, it) => s + (Number(it.q || it.qty) || 1), 0) || 1;
+      const weightTxt = order.weightG ? fmt(order.weightG) + ' گرم' : (order.weight ? fmt(order.weight) + ' گرم' : (order.totalWeight ? fmt(order.totalWeight) + ' ' + (order.weightUnit || 'کیلوگرم') : 'ثبت‌شده در پست'));
+      const payTxt = order.isPaid === false ? 'پس‌کرایه / پرداخت در محل' : 'تسویه‌شده';
+
+      const parts = blocks.filter(b => b && b.enabled).map(b => {
+        const bo = b.opts || b.options || {};
+        if (b.id === 'header') {
+          return `<div class="rh-cert-head" data-print-block="header">
+            <div class="rh-cert-brand">
+              ${bo.show_logo && shared.logo_url ? `<img class="rh-cert-logo" src="${esc(shared.logo_url)}" alt="">` : ''}
+              <div>
+                <h2 class="rh-cert-title">${esc(texts.title || 'گواهی ثبت و ارسال مرسوله')}</h2>
+                ${bo.show_subtitle && texts.subtitle ? `<p class="rh-cert-sub">${esc(texts.subtitle)}</p>` : ''}
+                ${bo.show_store_name && shared.store_name ? `<p class="rh-cert-sub" style="font-weight:700;color:${ink}">${esc(shared.store_name)}</p>` : ''}
+              </div>
+            </div>
+            ${bo.show_verified_badge ? `<span class="rh-cert-badge">✓ ${esc(texts.badge_text || 'تأیید ارسال')}</span>` : ''}
+          </div>`;
+        }
+        if (b.id === 'tracking_hero') {
+          return `<div class="rh-cert-hero" data-print-block="tracking_hero">
+            <div class="rh-cert-hero-top">
+              ${bo.show_carrier ? `<span>شرکت حمل: <b>${esc(carrier)}</b></span>` : '<span></span>'}
+              ${bo.show_order_number ? `<span>سفارش: <b>#${esc(ordNum)}</b></span>` : ''}
+              ${bo.show_date ? `<span>تاریخ: <b>${esc(dateStr)}</b></span>` : ''}
+            </div>
+            <div class="rh-cert-code">${esc(fmt(code))}</div>
+          </div>`;
+        }
+        if (b.id === 'recipient') {
+          const ph = bo.mask_phone ? maskPhoneStr(custPhone) : custPhone;
+          return `<div class="rh-cert-box" data-print-block="recipient">
+            <h5>مشخصات گیرنده و مقصد</h5>
+            ${bo.show_name ? `<div class="rh-cert-kv"><span>گیرنده</span><b>${esc(custName)}</b></div>` : ''}
+            ${bo.show_phone && ph ? `<div class="rh-cert-kv"><span>تلفن تماس</span><b dir="ltr">${esc(fmt(ph))}</b></div>` : ''}
+            ${bo.show_city ? `<div class="rh-cert-kv"><span>شهر مقصد</span><b>${esc(city)}</b></div>` : ''}
+            ${bo.show_postcode && postcode ? `<div class="rh-cert-kv"><span>کد پستی</span><b dir="ltr">${esc(fmt(postcode))}</b></div>` : ''}
+            ${bo.show_address && addr ? `<div class="rh-cert-kv"><span>نشانی</span><b>${esc(addr)}</b></div>` : ''}
+          </div>`;
+        }
+        if (b.id === 'shipment_meta') {
+          return `<div class="rh-cert-box" data-print-block="shipment_meta">
+            <h5>مشخصات مرسوله</h5>
+            ${bo.show_items_count ? `<div class="rh-cert-kv"><span>تعداد اقلام</span><b>${esc(fmt(qtyTotal))} عدد</b></div>` : ''}
+            ${bo.show_weight ? `<div class="rh-cert-kv"><span>وزن بسته</span><b>${esc(weightTxt)}</b></div>` : ''}
+            ${bo.show_payment_status ? `<div class="rh-cert-kv"><span>وضعیت پرداخت</span><b>${esc(payTxt)}</b></div>` : ''}
+          </div>`;
+        }
+        if (b.id === 'items_summary') {
+          const lim = Math.max(1, Number(bo.max_items) || 4);
+          const rows = items.slice(0, lim).map(it =>
+            `<div class="rh-cert-item-row"><span>${esc(it.n || it.name || 'کالا')}</span><b>×${esc(fmt(it.q || it.qty || 1))}</b></div>`
+          ).join('');
+          const more = items.length > lim ? `<div style="font-size:10.5px;color:${muted}">و ${esc(fmt(items.length - lim))} قلم دیگر…</div>` : '';
+          return `<div class="rh-cert-items" data-print-block="items_summary">
+            <h5>محتویات مرسوله</h5>
+            ${rows || '<div class="rh-cert-item-row"><span>کالای سفارش</span><b>×۱</b></div>'}
+            ${more}
+          </div>`;
+        }
+        if (b.id === 'codes') {
+          const qrUrl = bo.qr_target === 'custom' && texts.custom_qr_url
+            ? texts.custom_qr_url
+            : (bo.qr_target === 'post_ir'
+              ? `https://tracking.post.ir/?id=${encodeURIComponent(toEnDigits(code))}`
+              : (order.customerTrackingUrl || (env.trackingPageUrl ? `${env.trackingPageUrl}${env.trackingPageUrl.includes('?') ? '&' : '?'}code=${encodeURIComponent(toEnDigits(code))}` : `https://tracking.post.ir/?id=${encodeURIComponent(toEnDigits(code))}`)));
+          const bcSvg = bo.show_barcode ? renderCodesHelper('barcode', toEnDigits(code), { height: Number(bo.barcode_height) || 44, showText: false }) : '';
+          const qrSvg = bo.show_qr ? renderCodesHelper('qr', qrUrl, { size: Number(bo.qr_size) || 96 }) : '';
+          if (!bcSvg && !qrSvg) return '';
+          return `<div class="rh-cert-codes" data-print-block="codes">
+            ${bcSvg ? `<div class="rh-cert-bc">${bcSvg}<small style="font-size:10px;color:#475569;direction:ltr">${esc(toEnDigits(code))}</small></div>` : ''}
+            ${qrSvg ? `<div class="rh-cert-qr">${qrSvg}<small>اسکن برای پیگیری</small></div>` : ''}
+          </div>`;
+        }
+        if (b.id === 'stamp') {
+          const hasSeal = !!(bo.show_seal_text && texts.seal_text);
+          const hasImg = !!(bo.show_stamp_img && shared.stamp_url);
+          if (!hasSeal && !hasImg) return '';
+          return `<div class="rh-cert-stamp-row" data-print-block="stamp">
+            ${hasSeal ? `<span class="rh-cert-seal">${esc(texts.seal_text)}</span>` : ''}
+            ${hasImg ? `<img class="rh-cert-stamp-img" src="${esc(shared.stamp_url)}" alt="">` : ''}
+          </div>`;
+        }
+        if (b.id === 'footer') {
+          const contacts = [];
+          if (bo.show_phone && shared.phone) contacts.push(`📞 ${fmt(shared.phone)}`);
+          if (bo.show_instagram && shared.instagram) contacts.push(`@${shared.instagram.replace(/^@/, '')}`);
+          if (bo.show_website && shared.website) contacts.push(shared.website.replace(/^https?:\/\//, ''));
+          return `<div class="rh-cert-foot" data-print-block="footer">
+            ${bo.show_thank_you && texts.thank_you ? `<div class="rh-cert-thanks">${esc(texts.thank_you)}</div>` : ''}
+            ${texts.footer_note ? `<div style="font-size:11px;color:${muted}">${esc(texts.footer_note)}</div>` : ''}
+            ${contacts.length ? `<div class="rh-cert-contacts">${contacts.map(c => `<span>${esc(c)}</span>`).join(' · ')}</div>` : ''}
+          </div>`;
+        }
+        return '';
+      });
+
+      return `<div class="rh-cert-sheet" data-aspect="${esc(paper.aspect || 'square')}">${stripeBar}${parts.join('')}</div>`;
+    });
+
+    return { css, bodyHtml: sheets.join(''), pageCss: '@page{size:auto;margin:8mm;}', meta: { widthMm: dim.w, heightMm: dim.h, label: dim.label } };
+  }
+
   /* ==================== Unified Render & Document Builder ==================== */
   function render(docType, ordersList, config, opts) {
     if (docType === 'thermal') return renderThermal(ordersList, config, opts);
     if (docType === 'label') return renderLabel(ordersList, config, opts);
+    if (docType === 'certificate') return renderCertificate(ordersList, config, opts);
     return renderInvoice(ordersList, config, opts);
   }
 
@@ -1100,6 +1341,7 @@
       thermal: 'چاپ فیش حرارتی',
       label: 'چاپ برچسب پستی',
       invoice: 'چاپ فاکتور فروش',
+      certificate: 'گواهی ارسال تصویری',
     };
     const title = `${titles[docType] || 'چاپ'} — ${shared.store_name}`;
 

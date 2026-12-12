@@ -43,7 +43,14 @@ if ( ! defined( 'ABSPATH' ) ) {
     </div>
 
     <!-- Main 3-Part Workspace: Template List | Editor | Live Preview -->
-    <div class="msg-studio-grid">
+    <div class="msg-studio-grid is-loading" id="msgStudioGrid">
+      <div class="msg-loading-overlay" id="msgLoadingOverlay" aria-live="polite">
+        <div class="msg-loading-box">
+          <span class="msg-loading-spinner" aria-hidden="true"></span>
+          <b>در حال بارگذاری قالب‌های پیام…</b>
+          <span>لطفاً چند لحظه صبر کنید</span>
+        </div>
+      </div>
       <!-- Right Column: Template Picker -->
       <aside class="card msg-list-card" aria-label="فهرست قالب‌های پیام">
         <div class="msg-list-head">

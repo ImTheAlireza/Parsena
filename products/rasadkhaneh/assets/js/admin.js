@@ -763,10 +763,10 @@
         ${thumb}
         <b>${esc(it.n || '')}</b>
         <span class="muted num">×${fa(it.q || 1)}</span>`;
-      const editLink = it.e
-        ? `<a class="ip-edit" href="${esc(it.e)}" target="_blank" rel="noopener" title="ویرایش محصول در پیشخوان" aria-label="ویرایش محصول">
+      const editLink = (it.id && canCap('rh_manage_products'))
+        ? `<button type="button" class="ip-edit" data-ip-edit-prod="${esc(it.id)}" data-ip-edit-name="${esc(it.n || '')}" title="ویرایش محصول در رصدخانه" aria-label="ویرایش محصول">
              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
-           </a>`
+           </button>`
         : '';
       return it.u
         ? `<div class="ip-row-wrap"><a class="ip-row is-link" href="${esc(it.u)}" target="_blank" rel="noopener" title="مشاهده صفحه محصول">${inner}</a>${editLink}</div>`
@@ -802,6 +802,18 @@
   $('#itemsPreviewPop')?.addEventListener('pointerenter', cancelPreviewHide);
   $('#itemsPreviewPop')?.addEventListener('pointerleave', () => schedulePreviewHide(160));
   $('#itemsPreviewPop')?.addEventListener('click', e => {
+    const editBtn = e.target.closest('[data-ip-edit-prod]');
+    if (editBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const pid = Number(editBtn.dataset.ipEditProd) || 0;
+      const pname = editBtn.dataset.ipEditName || '';
+      const pop = $('#itemsPreviewPop');
+      if (pop) pop.hidden = true;
+      previewOrderId = null;
+      if (pid) openProductInRasadkhaneh(pid, pname);
+      return;
+    }
     if (e.target.closest('a')) schedulePreviewHide(60);
   });
 
@@ -993,10 +1005,12 @@
         : `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>بدون تأخیر`;
     }
 
-    const promoB = document.querySelector('#sidebarPromo b');
-    const promoP = document.querySelector('#sidebarPromo p');
+    const tbPill = document.querySelector('#topbarOrdersStatus');
+    const promoB = tbPill ? tbPill.querySelector('b') : null;
+    const promoP = tbPill ? tbPill.querySelector('.tb-orders-sub') : null;
+    if (tbPill) tbPill.classList.toggle('is-urgent', urgent > 0);
     if (promoB) promoB.textContent = urgent > 0 ? `${fa(urgent)} سفارش نیازمند بررسی` : (stats.pendingCount > 0 ? `${fa(stats.pendingCount)} سفارش در جریان` : 'همه سفارش‌ها بررسی شده‌اند');
-    if (promoP) promoP.textContent = urgent > 0 ? 'بیش از ۲۴ ساعت در انتظار اقدام مانده‌اند.' : 'سفارش فوریِ عقب‌افتاده‌ای وجود ندارد.';
+    if (promoP) promoP.textContent = urgent > 0 ? 'بیش از ۲۴ ساعت در انتظار اقدام' : 'سفارش فوریِ عقب‌افتاده‌ای وجود ندارد';
 
     const aovEl = document.querySelector('#section-orders .kpi[data-tone="indigo"] .kpi-value');
     if (aovEl) aovEl.innerHTML = `${fa(Math.round(stats.aov30 || 0))} <small>${esc(CURRENCY)}</small>`;
@@ -1184,7 +1198,7 @@
             ${logs.map(l => `
               <div class="drw-sms-item">
                 <div class="drw-sms-meta">
-                  <b>${esc(l.event_label || l.event)} · <span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
+                  <b><span>${esc(l.event_label || l.event)}</span><span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
                   <span>${esc(l.date_label || '')}${l.error_message ? ` — ${esc(l.error_message)}` : ''}</span>
                 </div>
                 <button type="button" class="btn" style="height:28px;padding:0 9px;font-size:11px" data-drw-sms-resend="${l.id}">ارسال مجدد ↻</button>
@@ -1211,7 +1225,7 @@
               ${logs.map(l => `
                 <div class="drw-sms-item">
                   <div class="drw-sms-meta">
-                    <b>${esc(l.event_label || l.event)} · <span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
+                    <b><span>${esc(l.event_label || l.event)}</span><span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
                     <span>${esc(l.date_label || '')}${l.retry_count > 0 ? ` · ارسال مجدد: ${fa(l.retry_count)} بار` : ''}</span>
                     ${l.status !== 'sent' && l.error_message ? `<span style="color:var(--danger)">${esc(l.error_message)}</span>` : ''}
                   </div>
@@ -1431,6 +1445,11 @@
             <input type="text" id="trkCode" class="rh-ctl-input num" dir="ltr" style="text-align:right;height:34px" placeholder="بارکد رهگیری مرسوله…" value="${esc(o.trackingCode || '')}">
             <button type="submit" class="btn primary" style="height:34px;padding:0 12px;flex:none">ثبت</button>
           </form>
+          <div class="rh-trk-tools-row">
+            <button type="button" class="btn" id="drwSorenapostIssueBtn" data-sp-order="${o.id}" data-existing-code="${esc(o.trackingCode || (Array.isArray(o.shipments) && o.shipments[0] && o.shipments[0].code) || '')}" title="${(o.trackingCode || (Array.isArray(o.shipments) && o.shipments.some(s => s && s.code))) ? 'این سفارش قبلاً کد رهگیری دارد — صدور بارکد جدید' : 'صدور آنی بارکد از مرکز لجستیک'}">${(o.trackingCode || (Array.isArray(o.shipments) && o.shipments.some(s => s && s.code))) ? 'صدور بارکد جدید' : 'صدور آنی بارکد'}</button>
+            <button type="button" class="btn" data-open-ocr="drawer" data-ocr-order="${o.id}" title="تشخیص کد از تصویر رسید">تشخیص از رسید</button>
+            ${(o.trackingCode || (Array.isArray(o.shipments) && o.shipments.some(s => s && s.code))) ? `<button type="button" class="btn rh-cert-ic-btn" data-open-cert="drawer" data-cert-order="${o.id}" title="گواهی تصویری ارسال" aria-label="گواهی تصویری ارسال"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg></button>` : ''}
+          </div>
           ` : `<div class="muted" style="font-size:12px">${o.trackingCode ? esc(faId(o.trackingCode)) + ' (' + esc(o.trackingCarrier || 'پست') + ')' : 'کد رهگیری ثبت نشده است.'}</div>`}
         </section>
         ${renderDrawerSmsLogs(o)}
@@ -1774,8 +1793,8 @@
         if (it.viewUrl) {
           metaPills.push(`<a class="od-meta-pill" href="${esc(it.viewUrl)}" target="_blank" rel="noopener" style="text-decoration:none;color:var(--accent-ink)">نمایش در سایت ↗</a>`);
         }
-        const titleHtml = it.editUrl
-          ? `<a class="od-prod-title" href="${esc(it.editUrl)}" target="_blank" rel="noopener">${esc(it.n || 'محصول')}</a>`
+        const titleHtml = (it.productId && canCap('rh_manage_products'))
+          ? `<a href="#products" class="od-prod-title" data-od-open-prod="${esc(it.productId)}" data-od-open-name="${esc(it.n || '')}">${esc(it.n || 'محصول')}</a>`
           : `<span class="od-prod-title">${esc(it.n || 'محصول')}</span>`;
         const lineTotal = it.t ?? ((it.q || 0) * (it.p || 0));
         const hasLineDisc = (it.sub || 0) > lineTotal + 1;
@@ -2292,6 +2311,11 @@
                   <label class="note-type-lbl"><input type="checkbox" id="odTrkComplete" ${o.status !== 'completed' ? 'checked' : ''}> تغییر وضعیت سفارش به «تکمیل‌شده»</label>
                 </div>
                 <button type="submit" class="btn primary" style="width:100%;justify-content:center;margin-top:7px">${(Array.isArray(o.shipments) && o.shipments.length) ? '+ افزودن مرسوله جدید' : 'ثبت مرسوله و کد رهگیری'}</button>
+                <div class="rh-trk-tools-row">
+                  <button type="button" class="btn" id="odSorenapostIssueBtn" data-sp-order="${o.id}" data-existing-code="${esc(o.trackingCode || (Array.isArray(o.shipments) && o.shipments[0] && o.shipments[0].code) || '')}" title="${(o.trackingCode || (Array.isArray(o.shipments) && o.shipments.some(s => s && s.code))) ? 'این سفارش قبلاً کد رهگیری دارد — صدور بارکد جدید' : 'صدور آنی بارکد از مرکز لجستیک'}">${(o.trackingCode || (Array.isArray(o.shipments) && o.shipments.some(s => s && s.code))) ? 'صدور بارکد جدید' : 'صدور آنی بارکد'}</button>
+                  <button type="button" class="btn" data-open-ocr="detail" data-ocr-order="${o.id}" title="تشخیص کد از تصویر رسید">تشخیص از رسید</button>
+                  ${(o.trackingCode || (Array.isArray(o.shipments) && o.shipments.some(s => s && s.code))) ? `<button type="button" class="btn rh-cert-ic-btn" data-open-cert="detail" data-cert-order="${o.id}" title="گواهی تصویری ارسال" aria-label="گواهی تصویری ارسال"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg></button>` : ''}
+                </div>
               </form>
               ` : (!(Array.isArray(o.shipments) && o.shipments.length) ? '<div class="muted" style="font-size:12px">مرسوله‌ای ثبت نشده است.</div>' : '')}
             </div>
@@ -2333,7 +2357,7 @@
                     ${o.smsLogs.map(l => `
                       <div class="drw-sms-item">
                         <div class="drw-sms-meta">
-                          <b>${esc(l.event_label || l.event)} · <span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
+                          <b><span>${esc(l.event_label || l.event)}</span><span class="sms-log-badge ${l.status === 'sent' ? 'is-sent' : 'is-failed'}" style="padding:1px 7px;font-size:10px">${l.status === 'sent' ? 'ارسال شد' : 'ناموفق'}</span></b>
                           <span>${esc(l.date_label || '')}${l.retry_count > 0 ? ` · ارسال مجدد: ${fa(l.retry_count)} بار` : ''}</span>
                           ${l.message ? `<span style="color:var(--ink-2);margin-top:3px">${esc(l.message)}</span>` : ''}
                           ${l.status !== 'sent' && l.error_message ? `<span style="color:var(--danger)">${esc(l.error_message)}</span>` : ''}
@@ -2355,10 +2379,13 @@
 
   /* ================= Unified Print Engine Bridge (Thermal / Label / Invoice) ================= */
   function getActivePrintSettings() {
+    if (SB && SB.printConfig && SB.printConfig.settings) {
+      return SB.printConfig.settings;
+    }
     if (window.RasadkhanehPrintStudio && window.RasadkhanehPrintStudio.state && window.RasadkhanehPrintStudio.state.settings) {
       return window.RasadkhanehPrintStudio.state.settings;
     }
-    return (SB && SB.printConfig && SB.printConfig.settings) || {};
+    return {};
   }
 
   async function runUnifiedPrint(ordersList, docType) {
@@ -2607,7 +2634,8 @@
       box.classList.add('show');
     }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $('#toast')?.classList.remove('show'), isErr ? 3600 : 2800);
+    const duration = isErr ? (text.length > 120 ? 5200 : 3800) : 2800;
+    toastTimer = setTimeout(() => $('#toast')?.classList.remove('show'), duration);
   }
 
   /* ================= Order Actions (Status, Note, Details, Tracking, Refund, Restore, Trash) ================= */
@@ -3566,7 +3594,7 @@
 
   /* ================= Section Navigation ================= */
   function switchSection(name, pushHistory = true) {
-    const allowed = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
+    const allowed = ['orders', 'customers', 'products', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
     if (!allowed.includes(name)) name = 'orders';
     if (typeof canAccessSection === 'function' && !canAccessSection(name)) {
       const fallback = typeof getFirstAllowedSection === 'function' ? getFirstAllowedSection() : null;
@@ -3604,7 +3632,7 @@
 
     updateBulkBar();
 
-    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', messages: 'مدیریت پیام‌ها', 'print-studio': 'استودیو چاپ', 'activity-log': 'گزارش فعالیت‌ها', settings: 'تنظیمات' };
+    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', logistics: 'مرکز لجستیک', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', messages: 'مدیریت پیام‌ها', 'print-studio': 'استودیو چاپ', 'activity-log': 'گزارش فعالیت‌ها', settings: 'تنظیمات' };
     const crumb = document.querySelector('.crumbs .crumb-text');
     if (crumb) crumb.textContent = titles[name] || 'رصدخانه';
 
@@ -3617,6 +3645,7 @@
     }
     if (name === 'print-studio' && window.RasadkhanehPrintStudio) window.RasadkhanehPrintStudio.onOpen();
     if (name === 'messages' && window.RasadkhanehMessagesStudio) window.RasadkhanehMessagesStudio.onOpen();
+    if (name === 'logistics') loadLogisticsDashboard();
     if (name === 'activity-log') loadActivityLogs(1);
     if (name === 'orders') setTimeout(renderKpiCharts, 50);
   }
@@ -5353,13 +5382,33 @@
     let p = state.products.find(x => +x.id === +id);
     if (!p) {
       try {
-        const d = await api('rasadkhaneh_get_products', { search: name, page: 1, per_page: 20 });
+        const d = await api('rasadkhaneh_get_products', { search: name || String(id), page: 1, per_page: 20 });
         p = (d.rows || []).find(x => +x.id === +id);
+        if (!p && name) {
+          const d2 = await api('rasadkhaneh_get_products', { search: String(id), page: 1, per_page: 20 });
+          p = (d2.rows || []).find(x => +x.id === +id);
+        }
       } catch (e) { console.error(e); }
     }
     if (p) openProductModal(id, p);
-    else toast('اطلاعات این محصول یافت نشد');
+    else toast('اطلاعات این محصول یافت نشد', 'error');
   }
+
+  async function openProductInRasadkhaneh(id, name) {
+    if (!canCap('rh_manage_products')) return;
+    switchSection('products');
+    await openProductByName(id, name);
+  }
+
+  document.addEventListener('click', e => {
+    const odProd = e.target.closest('[data-od-open-prod]');
+    if (odProd) {
+      e.preventDefault();
+      const pid = Number(odProd.dataset.odOpenProd) || 0;
+      const pname = odProd.dataset.odOpenName || '';
+      if (pid) openProductInRasadkhaneh(pid, pname);
+    }
+  });
 
   const REP_DRILLS = {
     '#repStatusList': ['[data-rep-status]', el => drillToOrders(() => { state.status = el.dataset.repStatus; })],
@@ -5776,7 +5825,7 @@
     toast(i18n.refresh || 'فهرست سفارش‌ها به‌روز شد');
   });
 
-  $('#sidebarPromo button')?.addEventListener('click', () => {
+  $('#topbarOrdersStatus button')?.addEventListener('click', () => {
     switchSection('orders');
     const stCounts = state.statusCounts || {};
     if ((stCounts.pending || 0) > 0) state.status = 'pending';
@@ -6296,6 +6345,12 @@
       const oid = Number(params.get('order_id')) || 0;
       if (oid > 0) {
         openOrderPage(oid, null);
+        return;
+      }
+      const hashSec = (window.location.hash || '').replace(/^#/, '');
+      const allowed = ['orders', 'customers', 'products', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
+      if (allowed.includes(hashSec) && hashSec !== state.section) {
+        switchSection(hashSec, null);
       } else if (state.section === 'order-detail') {
         switchSection('orders', null);
       }
@@ -6613,6 +6668,8 @@
     btnBg: '',
     btnFg: '#ffffff',
     btnRadius: '10px',
+    btnShadow: '',
+    btnBorder: '',
     fontFamily: '',
     pageBg: '',
     cardBg: '',
@@ -6630,8 +6687,15 @@
     const c = raw.trim().toLowerCase();
     if (!c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)' || c === 'inherit' || c === 'initial') return false;
     if (/^#([f0]{3}|[f0]{6})$/i.test(c)) return false;
-    if (/^rgba?\(\s*(255\s*,\s*255\s*,\s*255|0\s*,\s*0\s*,\s*0)(\s*,\s*0(\.0+)?)?\s*\)$/.test(c)) return false;
+    if (/^rgba?\(\s*(255\s*,\s*255\s*,\s*255|0\s*,\s*0\s*,\s*0)(\s*,\s*[\d.]+)?\s*\)$/.test(c)) return false;
+    const am = c.match(/rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)/i);
+    if (am && parseFloat(am[1]) < 0.25) return false;
     return true;
+  }
+
+  function isFallbackBlue(raw) {
+    const c = String(raw || '').trim().toLowerCase().replace(/\s+/g, '');
+    return c === '#2563eb' || c === 'rgb(37,99,235)' || c === 'rgba(37,99,235,1)';
   }
 
   function isOpaqueBgColor(raw) {
@@ -6644,8 +6708,19 @@
   }
 
   function isLightRgb(colorStr) {
-    const m = String(colorStr || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/i);
-    if (!m) return false;
+    const s = String(colorStr || '').trim().toLowerCase();
+    if (!s || s === 'transparent') return true;
+    const hm = s.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (hm) {
+      let hex = hm[1];
+      if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255 >= 0.55;
+    }
+    const m = s.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/i);
+    if (!m) return true;
     if (m[4] !== undefined && parseFloat(m[4]) < 0.2) return true; // transparent defaults to light browser canvas
     const lum = (0.299 * +m[1] + 0.587 * +m[2] + 0.114 * +m[3]) / 255;
     return lum >= 0.55;
@@ -6665,163 +6740,231 @@
     return '#ffffff';
   }
 
+  function resolveSameOriginProbeUrl(rawUrl) {
+    if (!rawUrl) return '';
+    try {
+      const parsed = new URL(rawUrl, window.location.origin);
+      // Align http/https protocol when host matches to prevent mixed-content/same-origin rejection
+      if (parsed.host === window.location.host && parsed.protocol !== window.location.protocol) {
+        parsed.protocol = window.location.protocol;
+      }
+      if (parsed.origin !== window.location.origin) return '';
+      return parsed.href;
+    } catch (e) {
+      return '';
+    }
+  }
+
   function probeSiteThemeStyle(force = false) {
-    const targetUrl = trackingPageUrl || SB.siteUrl || '';
+    const rawTarget = trackingPageUrl || SB.siteUrl || '';
+    const targetUrl = resolveSameOriginProbeUrl(rawTarget) || resolveSameOriginProbeUrl(SB.siteUrl || '');
     if (!targetUrl || typeof document === 'undefined' || !document.createElement || !document.body) return;
     if (siteThemeProbe.probing || (!force && siteThemeProbe.probedUrl === targetUrl)) return;
-
-    try {
-      const parsed = new URL(targetUrl, window.location.origin);
-      if (parsed.origin !== window.location.origin) return;
-    } catch (e) {
-      return;
-    }
 
     siteThemeProbe.probing = true;
     setTrackingPreviewLoading(true);
     const frame = document.createElement('iframe');
     frame.setAttribute('aria-hidden', 'true');
     frame.tabIndex = -1;
-    frame.style.cssText = 'position:fixed;width:320px;height:200px;opacity:0;pointer-events:none;left:-9999px;top:-9999px;border:0;';
+    frame.style.cssText = 'position:fixed;width:1024px;height:768px;opacity:0;pointer-events:none;left:-9999px;top:-9999px;border:0;';
 
+    let cleaned = false;
     const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
       siteThemeProbe.probing = false;
       setTrackingPreviewLoading(false);
       if (frame.parentNode) frame.parentNode.removeChild(frame);
     };
 
-    const timeoutId = setTimeout(cleanup, 6000);
+    const timeoutId = setTimeout(cleanup, 7000);
 
-    frame.onload = () => {
-      clearTimeout(timeoutId);
+    const extractFromFrame = () => {
       try {
         const win = frame.contentWindow;
         const doc = win && win.document;
-        if (doc && doc.documentElement && doc.body) {
-          const rootCs = win.getComputedStyle(doc.documentElement);
-          const bodyCs = win.getComputedStyle(doc.body);
+        if (!doc || !doc.documentElement || !doc.body) return;
 
-          // If probing the live tracking page itself, strip any previously saved custom accent so Auto reflects true theme styles
-          const trackWrap = doc.querySelector('.rh-track-wrap');
-          if (trackWrap && trackWrap.style) {
-            trackWrap.style.removeProperty('--rh-custom-accent');
-          }
-          const trackBox = doc.querySelector('.rh-track-search-box');
-          const trackIc = doc.querySelector('.rh-track-ic');
-          const trackBtn = doc.querySelector('.rh-track-btn');
-          const trackInp = doc.querySelector('.rh-track-input');
+        const rootCs = win.getComputedStyle(doc.documentElement);
+        const bodyCs = win.getComputedStyle(doc.body);
 
-          // 1. Accent color (mirrors .rh-track-ic / --sbt-accent cascade)
-          let detectedAcc = '';
-          if (trackIc) {
-            const icCol = win.getComputedStyle(trackIc).color;
-            if (isUsableThemeColor(icCol)) detectedAcc = icCol;
-          }
-          if (!detectedAcc) {
-            const varNames = [
-              '--wd-primary-color',
-              '--wp--preset--color--primary',
-              '--e-global-color-primary',
-              '--ast-global-color-0',
-              '--flatsome-primary-color'
-            ];
-            for (const vn of varNames) {
-              const v = (rootCs.getPropertyValue(vn) || bodyCs.getPropertyValue(vn) || '').trim();
-              if (isUsableThemeColor(v)) {
-                detectedAcc = v;
-                break;
-              }
-            }
-          }
-
-          // 2. Real CTA Button styles (theme .button.alt / .wp-element-button / .rh-track-btn)
-          let detectedBtnBg = '';
-          let detectedBtnFg = '#ffffff';
-          let detectedBtnRadius = '10px';
-          const btnEl = trackBtn || Array.from(doc.querySelectorAll(
-            '.woocommerce .button.alt, .button.alt, .wp-element-button, .wp-block-button__link, .elementor-button, .btn-primary, button[type="submit"], input[type="submit"]'
-          )).find(el => isUsableThemeColor(win.getComputedStyle(el).backgroundColor));
-          if (btnEl) {
-            const bCs = win.getComputedStyle(btnEl);
-            if (isUsableThemeColor(bCs.backgroundColor)) detectedBtnBg = bCs.backgroundColor;
-            if (bCs.color) detectedBtnFg = bCs.color;
-            if (bCs.borderRadius && bCs.borderRadius !== '0px') detectedBtnRadius = bCs.borderRadius;
-          }
-
-          if (!detectedAcc && detectedBtnBg) detectedAcc = detectedBtnBg;
-          if (!detectedAcc) {
-            const linkProbe = doc.querySelector('main a, article a, .entry-content a, a');
-            if (linkProbe) {
-              const lc = win.getComputedStyle(linkProbe).color;
-              if (isUsableThemeColor(lc)) detectedAcc = lc;
-            }
-          }
-
-          // 3. Outer page canvas background behind tracking box
-          const canvasAnchor = (trackWrap && trackWrap.parentElement)
-            || doc.querySelector('main, #main, #content, .site-content, .entry-content, article')
-            || doc.body;
-          const finalBg = findCanvasBg(win, doc, canvasAnchor);
-          const isLight = isLightRgb(finalBg);
-          const boxTextCol = ((trackWrap ? win.getComputedStyle(trackWrap).color : '') || bodyCs.color || '').trim()
-            || (isLight ? '#1f2937' : '#f4f4f5');
-
-          // 4. Card box surface & border
-          let cardBg = '';
-          let cardBorder = '';
-          if (trackBox) {
-            const tbCs = win.getComputedStyle(trackBox);
-            if (tbCs.backgroundColor && tbCs.backgroundColor !== 'transparent') cardBg = tbCs.backgroundColor;
-            if (tbCs.borderTopColor) cardBorder = tbCs.borderTopColor;
-          }
-          if (!cardBg) {
-            cardBg = isLight ? 'rgba(15, 23, 42, 0.045)' : 'rgba(255, 255, 255, 0.05)';
-          }
-
-          // 5. Text input surface & border
-          let inputBg = '';
-          let inputFg = '';
-          let inputBorder = '';
-          let inputRadius = '10px';
-          const inpEl = trackInp || doc.querySelector('input.input-text, input[type="search"], input[type="text"]');
-          if (inpEl) {
-            const iCs = win.getComputedStyle(inpEl);
-            if (iCs.backgroundColor && iCs.backgroundColor !== 'transparent' && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(iCs.backgroundColor)) {
-              inputBg = iCs.backgroundColor;
-            }
-            if (iCs.color) inputFg = iCs.color;
-            if (iCs.borderTopColor && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(iCs.borderTopColor)) {
-              inputBorder = iCs.borderTopColor;
-            }
-            if (iCs.borderRadius && iCs.borderRadius !== '0px') inputRadius = iCs.borderRadius;
-          }
-          if (!inputBg) inputBg = isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.06)';
-
-          siteThemeProbe = {
-            probing: false,
-            probedUrl: targetUrl,
-            accent: detectedAcc || SB.themeAccent || '#2563eb',
-            btnBg: detectedBtnBg || detectedAcc || SB.themeAccent || '#2563eb',
-            btnFg: detectedBtnFg || '#ffffff',
-            btnRadius: detectedBtnRadius || '10px',
-            fontFamily: ((trackWrap ? win.getComputedStyle(trackWrap).fontFamily : '') || bodyCs.fontFamily || '').trim(),
-            pageBg: finalBg,
-            cardBg: cardBg,
-            cardBorder: cardBorder,
-            inputBg: inputBg,
-            inputFg: inputFg,
-            inputBorder: inputBorder,
-            inputRadius: inputRadius,
-            textColor: boxTextCol,
-            isLightSurface: isLight
-          };
-          renderTrackingLivePreview();
+        // Strip any previously saved custom accent so Auto reflects true theme styles
+        const trackWrap = doc.querySelector('.rh-track-wrap');
+        if (trackWrap && trackWrap.style) {
+          trackWrap.style.removeProperty('--rh-custom-accent');
         }
+        const trackBox = doc.querySelector('.rh-track-search-box');
+        const trackIc = doc.querySelector('.rh-track-ic');
+        const trackBtn = doc.querySelector('.rh-track-btn');
+        const trackInp = doc.querySelector('.rh-track-input');
+
+        // 1. Theme CSS variables first (most reliable across WoodMart, Elementor, FSE, Astra, Flatsome, Kadence, Neve)
+        let detectedAcc = '';
+        const varNames = [
+          '--wd-primary-color',
+          '--e-global-color-primary',
+          '--e-global-color-accent',
+          '--wp--preset--color--primary',
+          '--ast-global-color-0',
+          '--flatsome-primary-color',
+          '--global-palette1',
+          '--nv-primary-accent',
+          '--primary-color',
+          '--color-primary',
+          '--main-color',
+          '--theme-palette-color-1'
+        ];
+        for (const vn of varNames) {
+          const v = (rootCs.getPropertyValue(vn) || bodyCs.getPropertyValue(vn) || '').trim();
+          if (isUsableThemeColor(v)) {
+            detectedAcc = v;
+            break;
+          }
+        }
+        // Only trust .rh-track-ic color if it's NOT our own hardcoded #2563eb fallback
+        if (!detectedAcc && trackIc) {
+          const icCol = win.getComputedStyle(trackIc).color;
+          if (isUsableThemeColor(icCol) && !isFallbackBlue(icCol)) detectedAcc = icCol;
+        }
+
+        // 2. Real CTA Button styles — prefer the actual .rh-track-btn on the page first (exact radius/shadow/color)
+        let detectedBtnBg = '';
+        let detectedBtnFg = '#ffffff';
+        let detectedBtnRadius = '10px';
+        let detectedBtnShadow = '';
+        let detectedBtnBorder = '';
+        const themeBtnCandidates = Array.from(doc.querySelectorAll(
+          '.woocommerce .button.alt, .button.alt, .wp-element-button, .wp-block-button__link, .elementor-button, .btn-primary, a.button, button[type="submit"], input[type="submit"]'
+        )).filter(el => el !== trackBtn && !el.closest('.rh-track-wrap'));
+
+        let btnEl = null;
+        if (trackBtn) {
+          const tbBg = win.getComputedStyle(trackBtn).backgroundColor;
+          if (isUsableThemeColor(tbBg) && !isFallbackBlue(tbBg)) btnEl = trackBtn;
+        }
+        if (!btnEl) {
+          btnEl = themeBtnCandidates.find(el => {
+            const bg = win.getComputedStyle(el).backgroundColor;
+            return isUsableThemeColor(bg) && !isFallbackBlue(bg);
+          });
+        }
+        if (!btnEl) {
+          btnEl = themeBtnCandidates.find(el => isUsableThemeColor(win.getComputedStyle(el).backgroundColor)) || trackBtn;
+        }
+        if (btnEl) {
+          const bCs = win.getComputedStyle(btnEl);
+          if (isUsableThemeColor(bCs.backgroundColor)) detectedBtnBg = bCs.backgroundColor;
+          if (bCs.color) detectedBtnFg = bCs.color;
+          if (bCs.borderRadius && bCs.borderRadius !== '0px') detectedBtnRadius = bCs.borderRadius;
+          if (bCs.boxShadow && bCs.boxShadow !== 'none') detectedBtnShadow = bCs.boxShadow;
+          if (bCs.borderTopStyle && bCs.borderTopStyle !== 'none' && parseFloat(bCs.borderTopWidth) > 0) {
+            detectedBtnBorder = `${bCs.borderTopWidth} ${bCs.borderTopStyle} ${bCs.borderTopColor}`;
+          }
+        }
+        if (trackBtn && btnEl !== trackBtn) {
+          const tCs = win.getComputedStyle(trackBtn);
+          if (tCs.borderRadius && tCs.borderRadius !== '0px') detectedBtnRadius = tCs.borderRadius;
+          if (tCs.boxShadow && tCs.boxShadow !== 'none') detectedBtnShadow = tCs.boxShadow;
+        }
+
+        if (!detectedAcc && detectedBtnBg && !isFallbackBlue(detectedBtnBg)) detectedAcc = detectedBtnBg;
+        if (!detectedAcc) {
+          const linkProbe = Array.from(doc.querySelectorAll('main a, article a, .entry-content a, header a, a'))
+            .find(a => !a.closest('.rh-track-wrap') && isUsableThemeColor(win.getComputedStyle(a).color));
+          if (linkProbe) {
+            const lc = win.getComputedStyle(linkProbe).color;
+            if (isUsableThemeColor(lc)) detectedAcc = lc;
+          }
+        }
+        if (!detectedAcc && SB.themeAccent && isUsableThemeColor(SB.themeAccent)) {
+          detectedAcc = SB.themeAccent;
+        }
+
+        // 3. Outer page canvas background behind tracking box
+        const canvasAnchor = (trackWrap && trackWrap.parentElement)
+          || doc.querySelector('main, #main, #content, .site-content, .entry-content, article')
+          || doc.body;
+        const finalBg = findCanvasBg(win, doc, canvasAnchor);
+        const isLight = isLightRgb(finalBg);
+
+        // Text color: verify it has proper contrast against finalBg
+        let boxTextCol = ((trackWrap ? win.getComputedStyle(trackWrap).color : '') || bodyCs.color || '').trim();
+        if (!boxTextCol || (isLight && isLightRgb(boxTextCol)) || (!isLight && !isLightRgb(boxTextCol))) {
+          boxTextCol = isLight ? '#1f2937' : '#f4f4f5';
+        }
+
+        // 4. Card box surface & border
+        let cardBg = '';
+        let cardBorder = '';
+        if (trackBox) {
+          const tbCs = win.getComputedStyle(trackBox);
+          if (tbCs.backgroundColor && tbCs.backgroundColor !== 'transparent' && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(tbCs.backgroundColor)) {
+            cardBg = tbCs.backgroundColor;
+          }
+          if (tbCs.borderTopColor && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(tbCs.borderTopColor)) {
+            cardBorder = tbCs.borderTopColor;
+          }
+        }
+        if (!cardBg) {
+          cardBg = isLight ? 'rgba(15, 23, 42, 0.035)' : 'rgba(255, 255, 255, 0.05)';
+        }
+
+        // 5. Text input surface & border
+        let inputBg = '';
+        let inputFg = '';
+        let inputBorder = '';
+        let inputRadius = '10px';
+        const inpEl = trackInp || doc.querySelector('input.input-text, input[type="search"], input[type="text"]');
+        if (inpEl) {
+          const iCs = win.getComputedStyle(inpEl);
+          if (iCs.backgroundColor && iCs.backgroundColor !== 'transparent' && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(iCs.backgroundColor)) {
+            inputBg = iCs.backgroundColor;
+          }
+          if (iCs.color) inputFg = iCs.color;
+          if (iCs.borderTopColor && !/rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)/.test(iCs.borderTopColor)) {
+            inputBorder = iCs.borderTopColor;
+          }
+          if (iCs.borderRadius && iCs.borderRadius !== '0px') inputRadius = iCs.borderRadius;
+        }
+        if (!inputBg) inputBg = isLight ? '#ffffff' : 'rgba(255, 255, 255, 0.06)';
+        if (!inputFg) inputFg = isLight ? '#1f2937' : '#f4f4f5';
+
+        const finalAcc = detectedAcc || SB.themeAccent || '#2563eb';
+        const finalBtnBg = (detectedBtnBg && (!isFallbackBlue(detectedBtnBg) || isFallbackBlue(finalAcc)))
+          ? detectedBtnBg
+          : finalAcc;
+
+        siteThemeProbe = {
+          probing: false,
+          probedUrl: targetUrl,
+          accent: finalAcc,
+          btnBg: finalBtnBg,
+          btnFg: detectedBtnFg || '#ffffff',
+          btnRadius: detectedBtnRadius || '10px',
+          btnShadow: detectedBtnShadow || '',
+          btnBorder: detectedBtnBorder || '',
+          fontFamily: ((trackWrap ? win.getComputedStyle(trackWrap).fontFamily : '') || bodyCs.fontFamily || '').trim(),
+          pageBg: finalBg,
+          cardBg: cardBg,
+          cardBorder: cardBorder,
+          inputBg: inputBg,
+          inputFg: inputFg,
+          inputBorder: inputBorder,
+          inputRadius: inputRadius,
+          textColor: boxTextCol,
+          isLightSurface: isLight
+        };
+        renderTrackingLivePreview();
       } catch (e) {
         /* ignore cross-origin or blocked frames */
       } finally {
         cleanup();
       }
+    };
+
+    frame.onload = () => {
+      clearTimeout(timeoutId);
+      setTimeout(extractFromFrame, 120);
     };
 
     frame.onerror = () => {
@@ -6871,6 +7014,8 @@
       `--tpv-btn-r:${esc(btnRadius)}`,
       `--tpv-r:${esc(radiusPx)}`
     ];
+    if (siteThemeProbe.btnShadow) styleParts.push(`--tpv-btn-shadow:${esc(siteThemeProbe.btnShadow)}`);
+    if (siteThemeProbe.btnBorder) styleParts.push(`--tpv-btn-border:${esc(siteThemeProbe.btnBorder)}`);
     if (siteThemeProbe.probedUrl) {
       const fg = siteThemeProbe.textColor || '#1f2937';
       const isLight = siteThemeProbe.isLightSurface;
@@ -7318,28 +7463,7 @@
   fetchStats();
   fetchOrders();
 
-  let bootOrderId = Number(SB.initialOrderId) || 0;
-  try {
-    const urlOid = Number(new URLSearchParams(window.location.search || '').get('order_id')) || 0;
-    if (urlOid > 0) bootOrderId = urlOid;
-  } catch (e) { /* ignore */ }
-  if (bootOrderId > 0) {
-    if (root) root.classList.remove('rh-booting');
-    openOrderPage(bootOrderId, false);
-  } else {
-    const allowedSections = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'settings'];
-    let bootSection = '';
-    try {
-      const hashSec = (window.location.hash || '').replace(/^#/, '');
-      const savedSec = localStorage.getItem('rh-active-section') || '';
-      if (allowedSections.includes(hashSec)) bootSection = hashSec;
-      else if (allowedSections.includes(savedSec)) bootSection = savedSec;
-    } catch (e) {}
-    if (bootSection && bootSection !== 'orders') {
-      switchSection(bootSection, false);
-    }
-    if (root) root.classList.remove('rh-booting');
-  }
+  // Initial section/order routing runs after all modules & role permissions initialize (bottom of IIFE).
 
   /* ==================== Receipt Lightbox, Reject Reason & C2C Settings ==================== */
   function openReceiptLightbox(url, title) {
@@ -8201,6 +8325,7 @@
       telegram: 'rh_manage_messages',
       messages: 'rh_manage_messages',
       'print-studio': 'rh_manage_print',
+      logistics: 'rh_manage_shipments',
       'activity-log': 'rh_manage_settings',
       settings: 'rh_manage_settings'
     };
@@ -8233,13 +8358,21 @@
       });
     });
 
-    const cfgLabel = $('#navLabelConfig');
-    if (cfgLabel) cfgLabel.style.display = canAccessSection('settings') ? '' : 'none';
+    const grpVisibility = {
+      navLabelSales: ['orders', 'products', 'customers', 'logistics', 'tracking'].some(canAccessSection),
+      navLabelAnalytics: ['reports', 'activity-log'].some(canAccessSection),
+      navLabelComms: ['telegram', 'messages', 'print-studio'].some(canAccessSection),
+      navLabelConfig: canAccessSection('settings')
+    };
+    Object.entries(grpVisibility).forEach(([id, show]) => {
+      const lbl = $('#' + id);
+      if (lbl) lbl.style.display = show ? '' : 'none';
+    });
 
     const newOrderBtn = $('#newOrderBtn');
     if (newOrderBtn) newOrderBtn.style.display = canCap('rh_view_orders') ? '' : 'none';
 
-    const promoBox = $('#sidebarPromo');
+    const promoBox = $('#topbarOrdersStatus');
     if (promoBox) promoBox.style.display = canCap('rh_view_orders') ? '' : 'none';
 
     const goReportsBtn = document.querySelector('[data-more-action="go-reports"]');
@@ -8736,7 +8869,974 @@
     if (row) row.classList.toggle('is-open');
   });
 
+
+  /* ==================== Quick Setup Wizard ==================== */
+  const wizState = {
+    step: 1,
+    total: 5,
+    messenger: 'none',
+    printPreset: 'invoice',
+    data: (SB.wizard && typeof SB.wizard === 'object') ? SB.wizard : null
+  };
+
+  function wizRenderLogo(url) {
+    const box = $('#wizLogoPreview');
+    const rmBtn = $('#wizRemoveLogoBtn');
+    if (!box) return;
+    if (url) {
+      box.innerHTML = `<img src="${esc(url)}" alt="لوگوی فروشگاه">`;
+      if (rmBtn) rmBtn.hidden = false;
+    } else {
+      box.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>';
+      if (rmBtn) rmBtn.hidden = true;
+    }
+  }
+
+  function wizPopulatePages(selectedId, pageUrl) {
+    const sel = $('#wizTrackingPageId');
+    const link = $('#wizTrackPageLink');
+    if (sel) {
+      const opts = ['<option value="0">— انتخاب برگه موجود —</option>'];
+      (wpPages || []).forEach(p => {
+        opts.push(`<option value="${esc(p.id)}">${esc(p.title || ('برگه #' + p.id))}</option>`);
+      });
+      if (selectedId && !wpPages.some(p => Number(p.id) === Number(selectedId))) {
+        opts.push(`<option value="${esc(selectedId)}">برگه پیگیری (#${fa(selectedId)})</option>`);
+      }
+      sel.innerHTML = opts.join('');
+      sel.value = String(selectedId || 0);
+    }
+    if (link) {
+      if (pageUrl) {
+        link.href = pageUrl;
+        link.hidden = false;
+      } else {
+        link.hidden = true;
+      }
+    }
+  }
+
+  function wizUpdateMessengerUI(ms) {
+    wizState.messenger = ms || 'none';
+    $$('#wizMessengerPills .rh-wiz-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.wizMs === wizState.messenger);
+    });
+    const box = $('#wizMsFields');
+    if (box) box.hidden = (wizState.messenger === 'none');
+    $$('#wizMsFields [data-wiz-ms-group]').forEach(g => {
+      g.hidden = (g.dataset.wizMsGroup !== wizState.messenger);
+    });
+  }
+
+  function wizUpdateSmsUI() {
+    const drv = $('#wizSmsDriver')?.value || 'none';
+    const showKey = ['ippanel', 'kavenegar', 'melipayamak', 'webhook'].includes(drv);
+    const showSender = ['ippanel', 'kavenegar', 'melipayamak'].includes(drv);
+    if ($('#wizSmsKeyWrap')) $('#wizSmsKeyWrap').hidden = !showKey;
+    if ($('#wizSmsSenderWrap')) $('#wizSmsSenderWrap').hidden = !showSender;
+  }
+
+  function wizUpdatePrintUI(preset) {
+    wizState.printPreset = preset || 'invoice';
+    $$('#wizPrintGrid .rh-wiz-print-card').forEach(card => {
+      card.classList.toggle('active', card.dataset.wizPrint === wizState.printPreset);
+    });
+  }
+
+  function wizHydrate(d) {
+    if (!d) return;
+    wizState.data = d;
+    if ($('#wizStoreName')) $('#wizStoreName').value = d.storeName || '';
+    if ($('#wizPhone')) $('#wizPhone').value = d.phone || '';
+    if ($('#wizPostcode')) $('#wizPostcode').value = d.postcode || '';
+    if ($('#wizAddress')) $('#wizAddress').value = d.address || '';
+    if ($('#wizLogoId')) $('#wizLogoId').value = String(d.logoId || 0);
+    if ($('#wizLogoUrl')) $('#wizLogoUrl').value = d.logoUrl || '';
+    wizRenderLogo(d.logoUrl || '');
+
+    wizPopulatePages(d.trackingPageId || 0, d.trackingPageUrl || '');
+    if ($('#wizTrackingMyAccount')) $('#wizTrackingMyAccount').checked = !!d.trackingInMyaccount;
+    if ($('#wizTrackingInvoice')) $('#wizTrackingInvoice').checked = !!d.trackingAllowInvoice;
+    if ($('#wizClickMode')) $('#wizClickMode').value = d.orderClickMode || 'drawer';
+    if ($('#wizSoundAlert')) $('#wizSoundAlert').checked = !!d.soundAlert;
+
+    if ($('#wizTgToken')) $('#wizTgToken').value = d.tgGroupToken || '';
+    if ($('#wizBaleToken')) $('#wizBaleToken').value = d.baleGroupToken || '';
+    if ($('#wizEitaaToken')) $('#wizEitaaToken').value = d.eitaaToken || '';
+    if ($('#wizEitaaChat')) $('#wizEitaaChat').value = d.eitaaChatId || '';
+    if ($('#wizRubikaToken')) $('#wizRubikaToken').value = d.rubikaToken || '';
+    if ($('#wizRubikaChat')) $('#wizRubikaChat').value = d.rubikaChatId || '';
+    wizUpdateMessengerUI(d.messenger || 'none');
+
+    if ($('#wizSmsDriver')) $('#wizSmsDriver').value = d.smsDriver || 'none';
+    if ($('#wizSmsApiKey')) $('#wizSmsApiKey').value = d.smsApiKey || '';
+    if ($('#wizSmsSender')) $('#wizSmsSender').value = d.smsSender || '';
+    wizUpdateSmsUI();
+
+    wizUpdatePrintUI(d.printPreset || 'invoice');
+    if ($('#wizAutoMarkPrinted')) $('#wizAutoMarkPrinted').checked = !!d.autoMarkPrinted;
+    if ($('#wizC2cEnabled')) $('#wizC2cEnabled').checked = !!d.c2cEnabled;
+    if ($('#wizC2cHint')) $('#wizC2cHint').hidden = !d.c2cEnabled;
+    if ($('#wizGoRolesBtn')) $('#wizGoRolesBtn').hidden = !d.canManageRoles;
+  }
+
+  function wizRenderSummary() {
+    const el = $('#wizSummaryList');
+    if (!el) return;
+    const msLabels = { none: 'غیرفعال', telegram: 'تلگرام', bale: 'بله', eitaa: 'ایتا', rubika: 'روبیکا' };
+    const smsLabels = { none: 'غیرفعال', pwoosms: 'پیامک ووکامرس فارسی', ippanel: 'IPPanel', kavenegar: 'کاوه‌نگار', melipayamak: 'ملی‌پیامک', webhook: 'وب‌هوک' };
+    const prLabels = { invoice: 'فاکتور فروش A4/A5', thermal_80: 'فیش حرارتی ۸۰mm', thermal_58: 'فیش حرارتی ۵۸mm', label: 'برچسب پستی ۱۰×۱۵' };
+    const storeName = $('#wizStoreName')?.value.trim() || 'ثبت نشده';
+    const trackSel = $('#wizTrackingPageId');
+    const trackText = (trackSel && Number(trackSel.value) > 0) ? (trackSel.options[trackSel.selectedIndex]?.text || 'فعال') : 'انتخاب نشده';
+    const smsDrv = $('#wizSmsDriver')?.value || 'none';
+    const c2cOn = !!$('#wizC2cEnabled')?.checked;
+
+    const rows = [
+      { k: 'نام فروشگاه', v: storeName, ok: storeName !== 'ثبت نشده' },
+      { k: 'لوگوی چاپی', v: ($('#wizLogoUrl')?.value ? 'تنظیم شده' : 'بدون لوگو'), ok: !!$('#wizLogoUrl')?.value },
+      { k: 'برگه پیگیری', v: trackText, ok: !!(trackSel && Number(trackSel.value) > 0) },
+      { k: 'پیام‌رسان تیم', v: msLabels[wizState.messenger] || 'غیرفعال', ok: wizState.messenger !== 'none' },
+      { k: 'سرویس پیامک', v: smsLabels[smsDrv] || 'غیرفعال', ok: smsDrv !== 'none' },
+      { k: 'چاپ پیش‌فرض', v: prLabels[wizState.printPreset] || 'فاکتور فروش', ok: true },
+      { k: 'کارت‌به‌کارت و فیش', v: c2cOn ? 'فعال' : 'غیرفعال', ok: c2cOn },
+      { k: 'باز شدن سفارش', v: ($('#wizClickMode')?.value === 'page' ? 'صفحه کامل' : 'کشوی سریع'), ok: true },
+    ];
+    el.innerHTML = rows.map(r => `
+      <div class="rh-wiz-sum-item">
+        <span>${esc(r.k)}</span>
+        <b class="${r.ok ? 'is-ok' : ''}">${esc(r.v)}</b>
+      </div>
+    `).join('');
+  }
+
+  function wizGoToStep(stepNum) {
+    const n = Math.max(1, Math.min(wizState.total, Number(stepNum) || 1));
+    wizState.step = n;
+    $$('#rhWizSteps .rh-wiz-step').forEach(btn => {
+      const s = Number(btn.dataset.wizStep);
+      btn.classList.toggle('active', s === n);
+      btn.classList.toggle('is-done', s < n);
+      btn.setAttribute('aria-selected', s === n ? 'true' : 'false');
+    });
+    $$('#rhWizardModal .rh-wiz-pane').forEach(p => {
+      p.classList.toggle('active', Number(p.dataset.wizPane) === n);
+    });
+    if ($('#wizStepCounter')) $('#wizStepCounter').textContent = `مرحله ${fa(n)} از ${fa(wizState.total)}`;
+    if ($('#wizPrevBtn')) $('#wizPrevBtn').hidden = (n === 1);
+    if ($('#wizNextBtn')) $('#wizNextBtn').hidden = (n === wizState.total);
+    if ($('#wizFinishBtn')) $('#wizFinishBtn').hidden = (n !== wizState.total);
+    if (n === wizState.total) wizRenderSummary();
+  }
+
+  function wizCollectPayload(complete = 0) {
+    return {
+      store_name: $('#wizStoreName')?.value.trim() || '',
+      logo_id: Number($('#wizLogoId')?.value) || 0,
+      logo_url: $('#wizLogoUrl')?.value.trim() || '',
+      phone: $('#wizPhone')?.value.trim() || '',
+      postcode: $('#wizPostcode')?.value.trim() || '',
+      address: $('#wizAddress')?.value.trim() || '',
+      tracking_page_id: Number($('#wizTrackingPageId')?.value) || 0,
+      tracking_in_myaccount: $('#wizTrackingMyAccount')?.checked ? 1 : 0,
+      tracking_allow_invoice: $('#wizTrackingInvoice')?.checked ? 1 : 0,
+      order_click_mode: $('#wizClickMode')?.value || 'drawer',
+      sound_alert: $('#wizSoundAlert')?.checked ? 1 : 0,
+      messenger: wizState.messenger,
+      tg_group_token: $('#wizTgToken')?.value.trim() || '',
+      bale_group_token: $('#wizBaleToken')?.value.trim() || '',
+      eitaa_token: $('#wizEitaaToken')?.value.trim() || '',
+      eitaa_chat_id: $('#wizEitaaChat')?.value.trim() || '',
+      rubika_token: $('#wizRubikaToken')?.value.trim() || '',
+      rubika_chat_id: $('#wizRubikaChat')?.value.trim() || '',
+      sms_driver: $('#wizSmsDriver')?.value || 'none',
+      sms_api_key: $('#wizSmsApiKey')?.value.trim() || '',
+      sms_sender: $('#wizSmsSender')?.value.trim() || '',
+      print_preset: wizState.printPreset,
+      auto_mark_printed: $('#wizAutoMarkPrinted')?.checked ? 1 : 0,
+      c2c_enabled: $('#wizC2cEnabled')?.checked ? 1 : 0,
+      complete: complete ? 1 : 0
+    };
+  }
+
+  async function openSetupWizard(fetchFresh = false) {
+    const modal = $('#rhWizardModal');
+    if (!modal || !canCap('rh_manage_settings')) return;
+    if (fetchFresh) {
+      try {
+        const res = await api('rasadkhaneh_wizard_get_state');
+        if (res && res.wizard) wizHydrate(res.wizard);
+      } catch (_) {}
+    } else if (wizState.data) {
+      wizHydrate(wizState.data);
+    }
+    wizGoToStep(1);
+    modal.hidden = false;
+  }
+
+  function closeSetupWizard(dismiss = false) {
+    const modal = $('#rhWizardModal');
+    if (modal) modal.hidden = true;
+    if (dismiss && wizState.data && !wizState.data.completed) {
+      api('rasadkhaneh_wizard_dismiss').then(res => {
+        if (res && res.wizard) wizState.data = res.wizard;
+      }).catch(() => {});
+    }
+  }
+
+  async function saveSetupWizard(complete = true, afterNav = null) {
+    const btn = $('#wizFinishBtn');
+    const prevTxt = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'در حال ذخیره…'; }
+    try {
+      const res = await api('rasadkhaneh_wizard_save', wizCollectPayload(complete ? 1 : 0));
+      if (res) {
+        if (res.settings) applySettings(res.settings, false);
+        if (res.trackingPageUrl) trackingPageUrl = res.trackingPageUrl;
+        if (res.printConfig) SB.printConfig = res.printConfig;
+        if (res.wizard) wizState.data = res.wizard;
+        if (typeof window.__rhRefreshSettingsPills === 'function') window.__rhRefreshSettingsPills();
+        if (typeof loadC2cSettings === 'function') loadC2cSettings();
+      }
+      toast('تنظیمات ویزارد راه‌اندازی سریع با موفقیت ذخیره شد');
+      closeSetupWizard(false);
+      if (afterNav === 'roles') {
+        switchSection('settings');
+        setTimeout(() => {
+          const acc = document.querySelector('[data-stg-acc="roles"]');
+          if (acc) { acc.classList.add('is-open'); acc.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+        }, 120);
+      } else if (afterNav === 'print') {
+        switchSection('print-studio');
+      }
+    } catch (err) {
+      toast(err.message || 'خطا در ذخیره تنظیمات ویزارد', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = prevTxt; }
+    }
+  }
+
+  (function bindSetupWizard() {
+    if (!$('#rhWizardModal')) return;
+    $('#rhOpenWizardBtn')?.addEventListener('click', () => openSetupWizard(true));
+    $$('#rhWizardModal [data-wiz-close]').forEach(el => el.addEventListener('click', () => closeSetupWizard(true)));
+    $('#wizSkipBtn')?.addEventListener('click', () => closeSetupWizard(true));
+    $$('#rhWizSteps .rh-wiz-step').forEach(btn => btn.addEventListener('click', () => wizGoToStep(btn.dataset.wizStep)));
+    $('#wizPrevBtn')?.addEventListener('click', () => wizGoToStep(wizState.step - 1));
+    $('#wizNextBtn')?.addEventListener('click', () => wizGoToStep(wizState.step + 1));
+    $('#wizFinishBtn')?.addEventListener('click', () => saveSetupWizard(true));
+    $('#wizGoRolesBtn')?.addEventListener('click', () => saveSetupWizard(true, 'roles'));
+    $('#wizGoPrintBtn')?.addEventListener('click', () => saveSetupWizard(true, 'print'));
+
+    $$('#wizMessengerPills .rh-wiz-pill').forEach(btn => {
+      btn.addEventListener('click', () => wizUpdateMessengerUI(btn.dataset.wizMs));
+    });
+    $('#wizSmsDriver')?.addEventListener('change', wizUpdateSmsUI);
+    $$('#wizPrintGrid .rh-wiz-print-card').forEach(card => {
+      card.addEventListener('click', () => wizUpdatePrintUI(card.dataset.wizPrint));
+    });
+    $('#wizC2cEnabled')?.addEventListener('change', e => {
+      if ($('#wizC2cHint')) $('#wizC2cHint').hidden = !e.target.checked;
+    });
+
+    $('#wizPickLogoBtn')?.addEventListener('click', () => {
+      if (!window.wp || !window.wp.media) {
+        toast('کتابخانه رسانه وردپرس در دسترس نیست', 'error');
+        return;
+      }
+      const frame = window.wp.media({
+        title: 'انتخاب لوگوی فروشگاه',
+        button: { text: 'انتخاب به عنوان لوگو' },
+        library: { type: 'image' },
+        multiple: false
+      });
+      frame.on('select', () => {
+        const att = frame.state().get('selection').first()?.toJSON();
+        if (att && att.url) {
+          if ($('#wizLogoId')) $('#wizLogoId').value = String(att.id || 0);
+          if ($('#wizLogoUrl')) $('#wizLogoUrl').value = att.url;
+          wizRenderLogo(att.url);
+        }
+      });
+      frame.open();
+    });
+
+    $('#wizRemoveLogoBtn')?.addEventListener('click', () => {
+      if ($('#wizLogoId')) $('#wizLogoId').value = '0';
+      if ($('#wizLogoUrl')) $('#wizLogoUrl').value = '';
+      wizRenderLogo('');
+    });
+
+    $('#wizCreateTrackPageBtn')?.addEventListener('click', async () => {
+      const btn = $('#wizCreateTrackPageBtn');
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'در حال ساخت…';
+      try {
+        const res = await api('rasadkhaneh_create_tracking_page');
+        if (res && res.pageId) {
+          if (!wpPages.some(p => Number(p.id) === Number(res.pageId))) {
+            wpPages.unshift({ id: res.pageId, title: res.title || 'پیگیری سفارش' });
+          }
+          wizPopulatePages(res.pageId, res.url || '');
+          if (res.url) trackingPageUrl = res.url;
+          if (res.settings) applySettings(res.settings, false);
+          toast(res.reused ? 'برگه پیگیری موجود متصل شد' : 'برگه پیگیری سفارش با موفقیت ساخته شد');
+        }
+      } catch (err) {
+        toast(err.message || 'خطا در ساخت برگه پیگیری', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    });
+
+    if (wizState.data && wizState.data.autoOpen && canCap('rh_manage_settings')) {
+      setTimeout(() => openSetupWizard(false), 320);
+    }
+  })();
+
+
+  /* ==================== Logistics Center & Multi-Provider Bridge ==================== */
+  const logiState = {
+    tab: 'queue',
+    search: '',
+    data: null,
+    selected: new Set()
+  };
+
+  function logiProviderLabel(provider, mode) {
+    if (provider === 'tapin') return 'تاپین (پست رسمی)';
+    if (provider === 'tipax') return 'ای‌تیپاکس (API v3)';
+    if (provider === 'postex') return 'پستکس (API v1)';
+    if (provider === 'sorenapost') {
+      return mode === 'plugin_adapter' ? 'سورناپست (آداپتور افزونه)' : 'سورناپست (وب‌سرویس مستقیم)';
+    }
+    return 'حالت آزمایشی (Sandbox)';
+  }
+
+  function logiUpdateModeBadge(s) {
+    const badge = $('#logiModeBadge');
+    if (!badge || !s) return;
+    const prov = s.provider || (s.mode === 'direct_api' || s.mode === 'plugin_adapter' ? 'sorenapost' : 'sandbox');
+    badge.classList.remove('is-live', 'is-sandbox');
+    badge.textContent = logiProviderLabel(prov, s.mode);
+    badge.classList.add(prov === 'sandbox' ? 'is-sandbox' : 'is-live');
+  }
+
+  function logiRenderInstalledPlugins(installed) {
+    const wrap = $('#logiPluginsChips');
+    if (!wrap) return;
+    const map = [
+      { key: 'amadast', label: 'آمادست (نرخ و روش ارسال)' },
+      { key: 'tapin', label: 'تاپین / PWS' },
+      { key: 'tipax', label: 'تیپاکس' },
+      { key: 'postex', label: 'پستکس' },
+      { key: 'sorenapost', label: 'سورناپست' }
+    ];
+    wrap.innerHTML = map.map(item => {
+      const on = !!(installed && installed[item.key]);
+      return `<span class="logi-plugin-pill ${on ? 'is-on' : ''}">${on ? '✓' : '•'} ${esc(item.label)}</span>`;
+    }).join('');
+  }
+
+  function logiRenderQueue(rows) {
+    const tbody = $('#logiQueueBody');
+    if (!tbody) return;
+    logiState.selected.clear();
+    logiUpdateBulkBar();
+    if (!rows || !rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="logi-empty">سفارش آماده ارسالی در صف باقی نمانده است.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r => `
+      <tr data-logi-oid="${r.id}">
+        <td><input type="checkbox" class="logi-row-cb" value="${r.id}"></td>
+        <td>
+          <a href="#orders" data-logi-open-order="${r.id}" style="font-weight:700;color:var(--ink);text-decoration:none">#${esc(faId(r.orderNumber || r.id))}</a>
+          <div class="muted" style="font-size:10.5px">${esc(r.date || '')}</div>
+        </td>
+        <td>
+          <b>${esc(r.customer)}</b>
+          <div class="muted" style="font-size:11px">${esc(r.city)}${r.postcode ? ' · ' + esc(faId(r.postcode)) : ''}</div>
+          ${r.shippingMethod && r.shippingMethod !== '—' ? `<div class="logi-ship-method">${r.isAmadast ? '<span class="logi-amadast-tag">آمادست</span> ' : ''}${esc(r.shippingMethod)}</div>` : ''}
+        </td>
+        <td><input type="number" class="rh-ctl-input logi-w-in num" min="50" max="30000" value="${Number(r.weightG) || 500}"></td>
+        <td>
+          <select class="rh-ctl-input logi-srv-sel">
+            <option value="pishtaz" ${r.service === 'pishtaz' ? 'selected' : ''}>پست پیشتاز</option>
+            <option value="sefareshi" ${r.service === 'sefareshi' ? 'selected' : ''}>پست سفارشی</option>
+            <option value="tipax" ${r.service === 'tipax' ? 'selected' : ''}>تیپاکس</option>
+            <option value="chapar" ${r.service === 'chapar' ? 'selected' : ''}>چاپار</option>
+          </select>
+        </td>
+        <td>
+          <div class="num" style="font-weight:700">${fa(r.paidShipping || 0)} <small class="muted">${esc(CURRENCY)}</small></div>
+          <div class="muted num" style="font-size:10.5px">تخمینی: ${fa(r.estCost || 0)}</div>
+        </td>
+        <td>
+          <div class="logi-acts-cell">
+            <button type="button" class="btn primary" data-logi-issue-one="${r.id}">صدور بارکد آنی</button>
+            <button type="button" class="btn" data-logi-ocr-order="${r.id}" data-logi-ocr-num="${esc(r.orderNumber || r.id)}" title="تشخیص کد رهگیری از تصویر رسید">تشخیص کد از تصویر رسید</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function logiRenderShipments(rows) {
+    const tbody = $('#logiShipmentsBody');
+    if (!tbody) return;
+    if (!rows || !rows.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="logi-empty">هنوز مرسوله‌ای صادر یا ثبت نشده است.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r => {
+      const stCls = r.status === 'delivered' ? 'is-delivered' : (r.status === 'in_transit' ? 'is-transit' : 'is-issued');
+      return `
+        <tr>
+          <td>
+            <a href="#orders" data-logi-open-order="${r.id}" style="font-weight:700;color:var(--ink);text-decoration:none">#${esc(faId(r.orderNumber || r.id))}</a>
+            <div class="muted" style="font-size:10.5px">${esc(r.issuedAt || '')}</div>
+          </td>
+          <td>
+            <b>${esc(r.customer)}</b>
+            <div class="muted" style="font-size:11px">${esc(r.city)}</div>
+          </td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:4px">
+              <span>${esc(r.carrier)}</span>
+              ${r.providerLabel ? `<span class="logi-prov-pill">${esc(r.providerLabel)}</span>` : ''}
+            </div>
+            <span class="logi-code">${esc(r.barcode)}</span>
+          </td>
+          <td class="num">${fa(r.weightG || 500)} گرم</td>
+          <td><span class="logi-st ${stCls}">${esc(r.statusLabel || 'صادرشده')}</span></td>
+          <td>
+            <div class="logi-acts-cell">
+              <button type="button" class="btn logi-ic-btn" data-logi-cert-order="${r.id}" title="گواهی تصویری ارسال" aria-label="گواهی تصویری ارسال"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg></button>
+              <button type="button" class="btn" data-logi-track="${r.id}">استعلام وضعیت</button>
+              <button type="button" class="btn logi-ic-btn" data-copy-val="${esc(r.barcode)}" data-copy-lbl="بارکد رهگیری" title="کپی کد رهگیری" aria-label="کپی کد رهگیری"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
+              ${r.labelUrl ? `<a class="btn" href="${esc(r.labelUrl)}" target="_blank" rel="noopener">برچسب PDF</a>` : ''}
+              ${r.trackingUrl ? `<a class="btn" href="${esc(r.trackingUrl)}" target="_blank" rel="noopener">رهگیری ↗</a>` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function logiRenderFinance(rows, kpis) {
+    const sumEl = $('#logiFinSummary');
+    const tbody = $('#logiFinanceBody');
+    if (sumEl && kpis) {
+      const diff = (kpis.paidTotal || 0) - (kpis.costTotal || 0);
+      sumEl.innerHTML = `
+        <div class="logi-fin-box"><span>مجموع هزینه ارسال دریافتی از مشتریان</span><b class="num">${fa(kpis.paidTotal || 0)} ${esc(CURRENCY)}</b></div>
+        <div class="logi-fin-box"><span>مجموع تعرفه ارسال مرسولات</span><b class="num">${fa(kpis.costTotal || 0)} ${esc(CURRENCY)}</b></div>
+        <div class="logi-fin-box"><span>تراز خالص لجستیک</span><b class="num" style="color:${diff >= 0 ? '#10b981' : 'var(--danger)'}">${diff >= 0 ? '+' : '−'}${fa(Math.abs(diff))} ${esc(CURRENCY)}</b></div>
+      `;
+    }
+    if (!tbody) return;
+    if (!rows || !rows.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="logi-empty">داده‌ای برای نمایش وجود ندارد.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td><a href="#orders" data-logi-open-order="${r.id}" style="font-weight:700;color:var(--ink);text-decoration:none">#${esc(faId(r.orderNumber || r.id))}</a></td>
+        <td><b>${esc(r.customer)}</b> <span class="muted">(${esc(r.city)})</span></td>
+        <td>${esc(r.carrier)}</td>
+        <td class="num">${fa(r.weightG || 500)} گرم</td>
+        <td class="num">${fa(r.paidShipping || 0)}</td>
+        <td class="num">${fa(r.actualCost || 0)}</td>
+        <td class="num" style="font-weight:700;color:${r.diff >= 0 ? '#10b981' : 'var(--danger)'}">${r.diff >= 0 ? '+' : '−'}${fa(Math.abs(r.diff))}</td>
+      </tr>
+    `).join('');
+  }
+
+  function logiApplySecretPlaceholders(sec) {
+    if (!sec) return;
+    const savedHint = 'ذخیره شده (برای تغییر، مقدار جدید وارد کنید)';
+    const pairs = [
+      ['#logiTapinToken', 'tapin_token', 'توکن وب‌سرویس تاپین را وارد کنید'],
+      ['#logiTipaxPass', 'tipax_password', 'رمز عبور حساب تیپاکس'],
+      ['#logiTipaxApiKey', 'tipax_api_key', 'API Key تیپاکس'],
+      ['#logiPostexApiKey', 'postex_api_key', 'کلید x-api-key پستکس را وارد کنید'],
+      ['#logiApiPass', 'api_password', 'در صورت عدم تغییر خالی بگذارید'],
+      ['#logiApiToken', 'api_token', 'اختیاری — در صورت عدم تغییر خالی بگذارید']
+    ];
+    pairs.forEach(([sel, key, defPh]) => {
+      const el = $(sel);
+      if (!el) return;
+      el.value = '';
+      el.placeholder = sec[key] ? savedHint : defPh;
+    });
+  }
+
+  function logiHydrateBridgeForm(d) {
+    if (!d || !d.settings) return;
+    const s = d.settings;
+    const tabBtn = $('#logiTabBridgeBtn');
+    if (tabBtn) tabBtn.hidden = !d.canSettings;
+    logiRenderInstalledPlugins(d.installedPlugins || {});
+    if ($('#logiServerIp')) $('#logiServerIp').textContent = d.serverIp || 'نامشخص';
+
+    if ($('#logiProvider')) $('#logiProvider').value = s.provider || 'sandbox';
+    if ($('#logiOriginCity')) $('#logiOriginCity').value = s.origin_city || 'تهران';
+    if ($('#logiDefaultService')) $('#logiDefaultService').value = s.default_service || 'pishtaz';
+    if ($('#logiDefaultWeight')) $('#logiDefaultWeight').value = String(s.default_weight_g || 500);
+
+    // Tapin
+    if ($('#logiTapinShopId')) $('#logiTapinShopId').value = s.tapin_shop_id || '';
+    if ($('#logiTapinBoxId')) $('#logiTapinBoxId').value = String(s.tapin_box_id || 1);
+
+    // e-Tipax
+    if ($('#logiTipaxEnv')) $('#logiTipaxEnv').value = s.tipax_env || 'production';
+    if ($('#logiTipaxUser')) $('#logiTipaxUser').value = s.tipax_username || '';
+    if ($('#logiTipaxPackType')) $('#logiTipaxPackType').value = String(s.tipax_pack_type || 20);
+    if ($('#logiTipaxPayType')) $('#logiTipaxPayType').value = String(s.tipax_payment_type || 10);
+
+    // Postex
+    if ($('#logiPostexEnv')) $('#logiPostexEnv').value = s.postex_env || 'production';
+    if ($('#logiPostexCourier')) $('#logiPostexCourier').value = s.postex_courier || 'IRAN_POST';
+
+    // Sorenapost
+    if ($('#logiMode')) $('#logiMode').value = (s.mode === 'plugin_adapter' ? 'plugin_adapter' : 'direct_api');
+    if ($('#logiPostOfficeCode')) $('#logiPostOfficeCode').value = s.post_office_code || '';
+    if ($('#logiApiBaseUrl')) $('#logiApiBaseUrl').value = s.api_base_url || 'https://gateway.post.ir/api';
+    if ($('#logiApiUser')) $('#logiApiUser').value = s.api_username || '';
+
+    // Checkboxes
+    if ($('#logiEnableInsurance')) $('#logiEnableInsurance').checked = !!s.enable_insurance;
+    if ($('#logiEnableCod')) $('#logiEnableCod').checked = !!s.enable_cod;
+    if ($('#logiNotifyCustomer')) $('#logiNotifyCustomer').checked = !!s.notify_customer;
+    if ($('#logiAutoComplete')) $('#logiAutoComplete').checked = !!s.auto_complete_on_issue;
+
+    if ($('#logiPluginStatus')) {
+      $('#logiPluginStatus').textContent = d.pluginDetected
+        ? 'افزونه رسمی سورناپست روی وردپرس شناسایی شد.'
+        : 'افزونه سورناپست در حال حاضر روی وردپرس فعال نیست.';
+    }
+
+    logiApplySecretPlaceholders(d.secretStatus || {});
+    logiToggleModeFields();
+    logiUpdateModeBadge(s);
+  }
+
+  function logiToggleModeFields() {
+    const prov = $('#logiProvider')?.value || 'sandbox';
+    if ($('#logiBoxTapin')) $('#logiBoxTapin').hidden = (prov !== 'tapin');
+    if ($('#logiBoxTipax')) $('#logiBoxTipax').hidden = (prov !== 'tipax');
+    if ($('#logiBoxPostex')) $('#logiBoxPostex').hidden = (prov !== 'postex');
+    if ($('#logiBoxSorenapost')) $('#logiBoxSorenapost').hidden = (prov !== 'sorenapost');
+
+    if (prov === 'sorenapost') {
+      const mode = $('#logiMode')?.value || 'direct_api';
+      if ($('#logiDirectApiBox')) $('#logiDirectApiBox').hidden = (mode !== 'direct_api');
+      if ($('#logiPluginBox')) $('#logiPluginBox').hidden = (mode !== 'plugin_adapter');
+    }
+  }
+
+  function logiUpdateBulkBar() {
+    const bar = $('#logiBulkBar');
+    const cnt = $('#logiSelCount');
+    if (cnt) cnt.textContent = fa(logiState.selected.size);
+    if (bar) bar.hidden = logiState.selected.size === 0;
+  }
+
+  async function loadLogisticsDashboard() {
+    if (!canCap('rh_manage_shipments')) return;
+    try {
+      const d = await api('rasadkhaneh_logistics_dashboard', { search: logiState.search });
+      logiState.data = d;
+      if (d && d.kpis) {
+        if ($('#logiKpiQueue')) $('#logiKpiQueue').textContent = fa(d.kpis.queueCount || 0);
+        if ($('#logiKpiToday')) $('#logiKpiToday').textContent = fa(d.kpis.issuedToday || 0);
+        if ($('#logiKpiTransit')) $('#logiKpiTransit').textContent = fa(d.kpis.inTransit || 0);
+        if ($('#logiKpiDelivered')) $('#logiKpiDelivered').textContent = fa(d.kpis.delivered || 0);
+      }
+      logiRenderQueue(d.queue || []);
+      logiRenderShipments(d.shipments || []);
+      logiRenderFinance(d.finance || [], d.kpis || {});
+      logiHydrateBridgeForm(d);
+    } catch (err) {
+      toast(err.message || 'خطا در بارگذاری مرکز لجستیک', 'error');
+    }
+  }
+
+  async function logiIssueEntries(entries, btnEl = null) {
+    if (!entries || !entries.length) return;
+    const prev = btnEl ? btnEl.textContent : '';
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'در حال صدور…'; }
+    try {
+      const res = await api('rasadkhaneh_logistics_issue', { items: JSON.stringify(entries) });
+      toast((res && res.message) || 'بارکد ارسال صادر شد');
+      await loadLogisticsDashboard();
+      if (typeof fetchOrders === 'function') fetchOrders();
+      return res;
+    } catch (err) {
+      toast(err.message || 'خطا در صدور بارکد ارسال', 'error');
+    } finally {
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = prev; }
+    }
+  }
+
+  function logiPrintManifestWindow() {
+    const rows = (logiState.data && logiState.data.shipments) ? logiState.data.shipments : [];
+    if (!rows.length) { toast('مرسوله‌ای برای چاپ مانیفست وجود ندارد', 'error'); return; }
+    const w = window.open('', '_blank', 'width=920,height=720');
+    if (!w) { toast('پاپ‌آپ مرورگر مسدود است', 'error'); return; }
+    const trs = rows.map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td>#${esc(r.orderNumber || r.id)}</td>
+        <td>${esc(r.customer)}</td>
+        <td>${esc(r.city)}</td>
+        <td>${esc(r.carrier)}${r.providerLabel ? ' (' + esc(r.providerLabel) + ')' : ''}</td>
+        <td style="direction:ltr;font-family:monospace;font-weight:700">${esc(r.barcode)}</td>
+        <td>${r.weightG || 500} گرم</td>
+        <td></td>
+      </tr>
+    `).join('');
+    w.document.write(`<!doctype html><html dir="rtl" lang="fa"><head><meta charset="utf-8"><title>مانیفست تحویل مرسولات</title>
+      <style>
+        body{font-family:Tahoma,sans-serif;padding:24px;color:#111;font-size:12px}
+        h2{margin:0 0 6px;font-size:16px}
+        p{margin:0 0 16px;color:#555}
+        table{width:100%;border-collapse:collapse}
+        th,td{border:1px solid #bbb;padding:7px 8px;text-align:right}
+        th{background:#f3f4f6}
+        .sig{margin-top:28px;display:flex;justify-content:space-between;font-weight:700}
+      </style></head><body>
+      <h2>مانیفست تحویل مرسولات — ${esc(storeInfo.name || 'فروشگاه')}</h2>
+      <p>تعداد کل مرسولات: ${rows.length} بسته · صادرشده از مرکز لجستیک رصدخانه</p>
+      <table><thead><tr><th>ردیف</th><th>سفارش</th><th>گیرنده</th><th>شهر مقصد</th><th>سرویس</th><th>بارکد رهگیری</th><th>وزن</th><th>تایید تحویل</th></tr></thead><tbody>${trs}</tbody></table>
+      <div class="sig"><span>امضا و مهر فرستنده: ........................</span><span>امضا و مهر مامور/باجه تحویل: ........................</span></div>
+      <script>window.onload=function(){window.print();};</script></body></html>`);
+    w.document.close();
+  }
+
+  (function bindLogisticsCenter() {
+    $$('#logiTabs .logi-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.logiTab;
+        logiState.tab = t;
+        $$('#logiTabs .logi-tab').forEach(b => {
+          b.classList.toggle('active', b === btn);
+          b.setAttribute('aria-selected', b === btn ? 'true' : 'false');
+        });
+        $$('#section-logistics .logi-pane').forEach(p => {
+          p.classList.toggle('active', p.dataset.logiPane === t);
+        });
+        if ($('#logiSearchWrap')) $('#logiSearchWrap').hidden = (t === 'bridge');
+      });
+    });
+
+    $('#logiRefreshBtn')?.addEventListener('click', loadLogisticsDashboard);
+    $('#logiPrintManifestBtn')?.addEventListener('click', logiPrintManifestWindow);
+    $('#logiExportCsvBtn')?.addEventListener('click', async () => {
+      try {
+        const res = await api('rasadkhaneh_logistics_manifest_csv');
+        if (res && res.csv) {
+          const blob = new Blob([res.csv], { type: 'text/csv;charset=utf-8;' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = res.filename || 'rasadkhaneh-manifest.csv';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          toast('فایل CSV مانیفست دانلود شد');
+        }
+      } catch (err) { toast(err.message || 'خطا در خروجی CSV', 'error'); }
+    });
+
+    let logiSearchTimer;
+    $('#logiSearchInput')?.addEventListener('input', e => {
+      logiState.search = e.target.value.trim();
+      clearTimeout(logiSearchTimer);
+      logiSearchTimer = setTimeout(loadLogisticsDashboard, 280);
+    });
+
+    $('#logiCheckAll')?.addEventListener('change', e => {
+      const checked = e.target.checked;
+      logiState.selected.clear();
+      $$('#logiQueueBody .logi-row-cb').forEach(cb => {
+        cb.checked = checked;
+        if (checked) logiState.selected.add(Number(cb.value));
+      });
+      logiUpdateBulkBar();
+    });
+
+    $('#logiQueueBody')?.addEventListener('change', e => {
+      const cb = e.target.closest('.logi-row-cb');
+      if (!cb) return;
+      const oid = Number(cb.value);
+      if (cb.checked) logiState.selected.add(oid);
+      else logiState.selected.delete(oid);
+      logiUpdateBulkBar();
+    });
+
+    $('#logiBatchIssueBtn')?.addEventListener('click', () => {
+      const entries = [];
+      logiState.selected.forEach(oid => {
+        const tr = document.querySelector(`#logiQueueBody tr[data-logi-oid="${oid}"]`);
+        entries.push({
+          order_id: oid,
+          weight_g: Number(tr?.querySelector('.logi-w-in')?.value) || 500,
+          service: tr?.querySelector('.logi-srv-sel')?.value || 'pishtaz'
+        });
+      });
+      logiIssueEntries(entries, $('#logiBatchIssueBtn'));
+    });
+
+    $('#section-logistics')?.addEventListener('click', async e => {
+      const issueOne = e.target.closest('[data-logi-issue-one]');
+      if (issueOne) {
+        const tr = issueOne.closest('tr');
+        logiIssueEntries([{
+          order_id: Number(issueOne.dataset.logiIssueOne),
+          weight_g: Number(tr?.querySelector('.logi-w-in')?.value) || 500,
+          service: tr?.querySelector('.logi-srv-sel')?.value || 'pishtaz'
+        }], issueOne);
+        return;
+      }
+      const trackBtn = e.target.closest('[data-logi-track]');
+      if (trackBtn) {
+        const oid = Number(trackBtn.dataset.logiTrack);
+        trackBtn.disabled = true;
+        try {
+          const res = await api('rasadkhaneh_logistics_track', { order_id: oid });
+          toast((res && res.message) || 'وضعیت مرسوله به‌روز شد');
+          loadLogisticsDashboard();
+        } catch (err) { toast(err.message || 'خطا در استعلام وضعیت', 'error'); }
+        finally { trackBtn.disabled = false; }
+        return;
+      }
+      const ordLink = e.target.closest('[data-logi-open-order]');
+      if (ordLink) {
+        e.preventDefault();
+        const oid = Number(ordLink.dataset.logiOpenOrder);
+        if (oid) { switchSection('orders'); setTimeout(() => openOrderView(oid), 80); }
+      }
+    });
+
+    $('#logiProvider')?.addEventListener('change', logiToggleModeFields);
+    $('#logiMode')?.addEventListener('change', logiToggleModeFields);
+    $('#logiCopyIpBtn')?.addEventListener('click', () => {
+      const ip = $('#logiServerIp')?.textContent || '';
+      if (ip && navigator.clipboard) {
+        navigator.clipboard.writeText(ip).then(() => toast('آدرس IP سرور کپی شد'));
+      }
+    });
+    $('#logiTestConnBtn')?.addEventListener('click', async () => {
+      const btn = $('#logiTestConnBtn');
+      btn.disabled = true;
+      try {
+        const res = await api('rasadkhaneh_logistics_test_connection');
+        toast((res && res.message) || 'اتصال برقرار است');
+      } catch (err) { toast(err.message || 'خطا در تست اتصال', 'error'); }
+      finally { btn.disabled = false; }
+    });
+    $('#logiBridgeForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = $('#logiSaveBridgeBtn');
+      btn.disabled = true;
+      try {
+        const res = await api('rasadkhaneh_logistics_save_settings', {
+          enabled: 1,
+          provider: $('#logiProvider')?.value || 'sandbox',
+          mode: $('#logiMode')?.value || 'direct_api',
+          origin_city: $('#logiOriginCity')?.value.trim() || 'تهران',
+          // Sorenapost
+          api_base_url: $('#logiApiBaseUrl')?.value.trim() || '',
+          api_username: $('#logiApiUser')?.value.trim() || '',
+          api_password: $('#logiApiPass')?.value || '',
+          api_token: $('#logiApiToken')?.value || '',
+          post_office_code: $('#logiPostOfficeCode')?.value.trim() || '',
+          // Tapin
+          tapin_token: $('#logiTapinToken')?.value || '',
+          tapin_shop_id: $('#logiTapinShopId')?.value.trim() || '',
+          tapin_box_id: Number($('#logiTapinBoxId')?.value) || 1,
+          // e-Tipax
+          tipax_env: $('#logiTipaxEnv')?.value || 'production',
+          tipax_username: $('#logiTipaxUser')?.value.trim() || '',
+          tipax_password: $('#logiTipaxPass')?.value || '',
+          tipax_api_key: $('#logiTipaxApiKey')?.value || '',
+          tipax_pack_type: Number($('#logiTipaxPackType')?.value) || 20,
+          tipax_payment_type: Number($('#logiTipaxPayType')?.value) || 10,
+          // Postex
+          postex_env: $('#logiPostexEnv')?.value || 'production',
+          postex_api_key: $('#logiPostexApiKey')?.value || '',
+          postex_courier: $('#logiPostexCourier')?.value || 'IRAN_POST',
+          // Common
+          default_service: $('#logiDefaultService')?.value || 'pishtaz',
+          default_weight_g: Number($('#logiDefaultWeight')?.value) || 500,
+          enable_insurance: $('#logiEnableInsurance')?.checked ? 1 : 0,
+          enable_cod: $('#logiEnableCod')?.checked ? 1 : 0,
+          notify_customer: $('#logiNotifyCustomer')?.checked ? 1 : 0,
+          auto_complete_on_issue: $('#logiAutoComplete')?.checked ? 1 : 0
+        });
+        toast((res && res.message) || 'تنظیمات پل ارسال ذخیره شد');
+        if (res && res.settings) logiUpdateModeBadge(res.settings);
+        if (res && res.secretStatus) logiApplySecretPlaceholders(res.secretStatus);
+      } catch (err) { toast(err.message || 'خطا در ذخیره تنظیمات', 'error'); }
+      finally { btn.disabled = false; }
+    });
+
+    // Order Detail & Quick Drawer one-click Logistics barcode buttons
+    document.addEventListener('click', async e => {
+      const spBtn = e.target.closest('#odSorenapostIssueBtn, #drwSorenapostIssueBtn');
+      if (!spBtn) return;
+      const isDrawer = spBtn.id === 'drwSorenapostIssueBtn';
+      const oid = Number(spBtn.dataset.spOrder) || Number(isDrawer ? state.openId : state.pageOrderId) || 0;
+      if (!oid) return;
+      const existingCode = (spBtn.dataset.existingCode || '').trim();
+      const payload = { order_id: oid };
+      if (existingCode) {
+        const ok = window.confirm(
+          `برای این سفارش قبلاً کد رهگیری «${existingCode}» ثبت شده است.\n` +
+          'صدور مجدد از مرکز لجستیک ممکن است باعث ثبت مرسوله تکراری و کسر هزینه از کیف پول شود.\n\n' +
+          'آیا از صدور بارکد جدید مطمئن هستید؟'
+        );
+        if (!ok) return;
+        payload.force = 1;
+      }
+      if (isDrawer) {
+        const cVal = $('#trkCarrier')?.value || '';
+        if (cVal.includes('سفارشی')) payload.service = 'sefareshi';
+        else if (cVal.includes('تیپاکس')) payload.service = 'tipax';
+        else if (cVal.includes('چاپار')) payload.service = 'chapar';
+      }
+      const res = await logiIssueEntries([payload], spBtn);
+      if (res && res.issued && res.issued.length) {
+        if (isDrawer) {
+          try {
+            const d = await api('rasadkhaneh_get_order', { order_id: oid });
+            if (d && d.order) refreshActiveOrderViews(oid, d.order);
+          } catch (_) {
+            const inp = $('#trkCode');
+            if (inp && res.issued[0].barcode) inp.value = res.issued[0].barcode;
+          }
+        } else if (typeof openOrderPage === 'function') {
+          openOrderPage(oid);
+        }
+      }
+    });
+  })();
+
+  // OCR Postal Receipt & Visual Dispatch Certificate Triggers
+  document.addEventListener('click', async e => {
+    const ocrBtn = e.target.closest('[data-open-ocr], [data-logi-ocr-order]');
+    if (ocrBtn) {
+      if (!window.RasadkhanehOCR) { toast('ماژول OCR هنوز بارگذاری نشده است', 'error'); return; }
+      const mode = ocrBtn.dataset.openOcr || 'logistics';
+      const oid = Number(ocrBtn.dataset.ocrOrder || ocrBtn.dataset.logiOcrOrder) || 0;
+      const ordLbl = ocrBtn.dataset.logiOcrNum
+        ? `سفارش #${faId(ocrBtn.dataset.logiOcrNum)}`
+        : (oid ? `سفارش #${faId(oid)}` : '');
+
+      window.RasadkhanehOCR.openModal({
+        orderLabel: ordLbl,
+        onApply: async ({ code, carrier }) => {
+          if (mode === 'drawer') {
+            const inp = $('#trkCode');
+            const sel = $('#trkCarrier');
+            if (inp) inp.value = code;
+            if (sel && Array.from(sel.options).some(o => o.value === carrier)) sel.value = carrier;
+            toast('کد رهگیری در فرم درج شد؛ برای ذخیره دکمه «ثبت» را بزنید.');
+          } else if (mode === 'detail') {
+            const inp = $('#odNewShipCode');
+            const sel = $('#odNewShipCarrier');
+            if (inp) inp.value = code;
+            if (sel && Array.from(sel.options).some(o => o.value === carrier)) sel.value = carrier;
+            toast('کد رهگیری در فرم مرسوله درج شد؛ برای ذخیره دکمه «افزودن مرسوله» را بزنید.');
+          } else if (oid) {
+            try {
+              await api('rasadkhaneh_save_tracking', {
+                order_id: oid,
+                tracking_code: code,
+                carrier: carrier || 'پست پیشتاز',
+                notify_customer: 1,
+                mark_completed: 0
+              });
+              toast(`کد رهگیری سفارش #${faId(oid)} از طریق OCR ثبت شد ✓`);
+              await loadLogisticsDashboard();
+              if (typeof fetchOrders === 'function') fetchOrders();
+            } catch (err) {
+              toast(err.message || 'خطا در ذخیره کد رهگیری', 'error');
+            }
+          }
+        }
+      });
+      return;
+    }
+
+    const certBtn = e.target.closest('[data-open-cert], [data-logi-cert-order]');
+    if (certBtn) {
+      if (!window.RasadkhanehCertificate) { toast('ماژول گواهی تصویری هنوز بارگذاری نشده است', 'error'); return; }
+      const mode = certBtn.dataset.openCert || 'logistics';
+      if (mode === 'drawer' && state.openDetail) {
+        window.RasadkhanehCertificate.openModal(state.openDetail);
+        return;
+      }
+      if (mode === 'detail' && state.pageOrderDetail) {
+        window.RasadkhanehCertificate.openModal(state.pageOrderDetail);
+        return;
+      }
+      const oid = Number(certBtn.dataset.certOrder || certBtn.dataset.logiCertOrder) || 0;
+      if (!oid) return;
+      const prevTxt = certBtn.textContent;
+      certBtn.disabled = true;
+      certBtn.textContent = 'در حال آماده‌سازی…';
+      if (typeof window.RasadkhanehCertificate.showLoading === 'function') {
+        window.RasadkhanehCertificate.showLoading('در حال دریافت اطلاعات مرسوله و ساخت گواهی…');
+      }
+      try {
+        const d = await api('rasadkhaneh_get_order', { order_id: oid });
+        if (d && d.order) {
+          await window.RasadkhanehCertificate.openModal(d.order);
+        } else {
+          if (typeof window.RasadkhanehCertificate.hideModal === 'function') window.RasadkhanehCertificate.hideModal();
+          toast('اطلاعات سفارش یافت نشد', 'error');
+        }
+      } catch (err) {
+        if (typeof window.RasadkhanehCertificate.hideModal === 'function') window.RasadkhanehCertificate.hideModal();
+        toast(err.message || 'خطا در دریافت اطلاعات سفارش برای گواهی تصویری', 'error');
+      } finally {
+        certBtn.disabled = false;
+        certBtn.textContent = prevTxt;
+      }
+    }
+  });
+
   applyRolePermissions();
   if (canCap('rh_manage_roles')) setTimeout(() => loadRolesMatrix(false), 60);
+
+  // Restore active order or section on page load / refresh
+  (function bootInitialRoute() {
+    let bootOrderId = Number(SB.initialOrderId) || 0;
+    try {
+      const urlOid = Number(new URLSearchParams(window.location.search || '').get('order_id')) || 0;
+      if (urlOid > 0) bootOrderId = urlOid;
+    } catch (e) { /* ignore */ }
+    if (bootOrderId > 0) {
+      if (root) root.classList.remove('rh-booting');
+      openOrderPage(bootOrderId, false);
+      return;
+    }
+    const allowedSections = ['orders', 'customers', 'products', 'logistics', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
+    let bootSection = '';
+    try {
+      const hashSec = (window.location.hash || '').replace(/^#/, '');
+      const savedSec = localStorage.getItem('rh-active-section') || '';
+      if (allowedSections.includes(hashSec)) bootSection = hashSec;
+      else if (allowedSections.includes(savedSec)) bootSection = savedSec;
+    } catch (e) {}
+    if (bootSection && bootSection !== 'orders') {
+      switchSection(bootSection, false);
+    }
+    if (root) root.classList.remove('rh-booting');
+  })();
 
 })();

@@ -16,7 +16,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .rasadkhaneh-root .ps-head-title h1 {
@@ -35,25 +35,36 @@
 .rasadkhaneh-root .ps-doc-switcher {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 4px;
   border-radius: 14px;
   background: var(--surface-2);
   border: 1px solid var(--border);
+  max-width: 100%;
+  overflow-x: auto;
+  margin-inline: auto;
+}
+@media (max-width: 1180px) {
+  .rasadkhaneh-root .ps-doc-switcher {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
+  }
 }
 .rasadkhaneh-root .ps-doc-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  height: 36px;
-  padding: 0 14px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 11px;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   transition: background .18s ease, color .18s ease, box-shadow .18s ease;
 }

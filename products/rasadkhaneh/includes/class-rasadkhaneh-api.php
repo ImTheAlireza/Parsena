@@ -514,6 +514,7 @@ class Rasadkhaneh_API {
 				$p_view = $cached['u'];
 				$p_edit = $cached['e'];
 				$items_preview[] = array(
+					'id'  => $p_id,
 					'n'   => $item->get_name(),
 					'q'   => $item_qty,
 					'p'   => (float) $order->get_item_subtotal( $item, false, false ),

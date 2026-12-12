@@ -429,24 +429,44 @@
     }
   }
 
-  async function loadAll() {
-    bindEvents();
-    try {
-      const data = await api('rasadkhaneh_get_message_templates');
-      state.templates = data.templates || {};
-      state.orders = Array.isArray(data.orders) ? data.orders : [];
-      if (data.store_name) FALLBACK_SAMPLE.store_name = data.store_name;
-      state.loaded = true;
-      renderOrderPicker();
-      if (!state.templates[state.activeId]) {
-        const firstKey = Object.keys(state.templates)[0];
-        if (firstKey) state.activeId = firstKey;
-      }
-      selectTemplate(state.activeId);
-    } catch (err) {
-      const host = $('#msgTplList');
-      if (host) host.innerHTML = `<div style="font-size:12px;color:var(--danger);padding:10px">${escHtml(err.message || 'خطا در بارگذاری قالب‌ها')}</div>`;
+  function setStudioLoading(loading) {
+    const grid = $('#msgStudioGrid');
+    if (grid) grid.classList.toggle('is-loading', !!loading);
+    const host = $('#msgTplList');
+    if (loading && host && !host.children.length) {
+      host.innerHTML = Array.from({ length: 6 }).map(() => (
+        '<div class="msg-tpl-skel"><span class="sk-line sk-w60"></span><span class="sk-line sk-w90"></span></div>'
+      )).join('');
     }
+  }
+
+  let loadingPromise = null;
+  async function loadAll() {
+    if (loadingPromise) return loadingPromise;
+    bindEvents();
+    setStudioLoading(true);
+    loadingPromise = (async () => {
+      try {
+        const data = await api('rasadkhaneh_get_message_templates');
+        state.templates = data.templates || {};
+        state.orders = Array.isArray(data.orders) ? data.orders : [];
+        if (data.store_name) FALLBACK_SAMPLE.store_name = data.store_name;
+        state.loaded = true;
+        renderOrderPicker();
+        if (!state.templates[state.activeId]) {
+          const firstKey = Object.keys(state.templates)[0];
+          if (firstKey) state.activeId = firstKey;
+        }
+        selectTemplate(state.activeId);
+      } catch (err) {
+        const host = $('#msgTplList');
+        if (host) host.innerHTML = `<div style="font-size:12px;color:var(--danger);padding:10px">${escHtml(err.message || 'خطا در بارگذاری قالب‌ها')}</div>`;
+      } finally {
+        setStudioLoading(false);
+        loadingPromise = null;
+      }
+    })();
+    return loadingPromise;
   }
 
   window.RasadkhanehMessagesStudio = {
@@ -455,4 +475,9 @@
       else renderPreview();
     },
   };
+
+  // Auto-load if page refreshed directly on #messages (script is deferred after admin.js)
+  if ($('#section-messages')?.classList.contains('active')) {
+    window.RasadkhanehMessagesStudio.onOpen();
+  }
 })();

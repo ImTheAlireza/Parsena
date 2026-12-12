@@ -48,7 +48,7 @@ $rh_hide = static function ( $allowed ) {
     var s = localStorage.getItem('rh-active-section') || '';
     var target = h || s;
     var hasOrdersCap = <?php echo $rh_can( 'rh_view_orders' ) ? 'true' : 'false'; ?>;
-    if (!hasOrdersCap || (target && target !== 'orders' && ['customers','products','reports','tracking','telegram','messages','print-studio','activity-log','settings'].indexOf(target) !== -1)) {
+    if (!hasOrdersCap || (target && target !== 'orders' && ['customers','products','logistics','reports','tracking','telegram','messages','print-studio','activity-log','settings'].indexOf(target) !== -1)) {
       r.classList.add('rh-booting');
     }
   } catch (e) {}
@@ -65,7 +65,7 @@ $rh_hide = static function ( $allowed ) {
       </div>
     </div>
 
-    <div class="nav-label">منوی اصلی</div>
+    <div class="nav-label" id="navLabelSales"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) || $rh_can( 'rh_manage_products' ) || $rh_can( 'rh_view_customers' ) || $rh_can( 'rh_manage_shipments' ) || $rh_can( 'rh_manage_settings' ) ); ?>>فروش و عملیات</div>
     <nav class="nav" aria-label="ناوبری اصلی">
       <a href="#orders" data-section="orders" aria-current="page"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg>
@@ -80,14 +80,26 @@ $rh_hide = static function ( $allowed ) {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.2 3.2 0 010 6"/></svg>
         <span>مشتریان</span>
       </a>
-      <a href="#reports" data-section="reports"<?php echo $rh_hide( $rh_can( 'rh_view_reports' ) ); ?>>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>
-        <span>گزارش‌ها</span>
+      <a href="#logistics" data-section="logistics"<?php echo $rh_hide( $rh_can( 'rh_manage_shipments' ) ); ?>>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+        <span>مرکز لجستیک</span>
       </a>
       <a href="#tracking" data-section="tracking"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v3l2 1.5"/></svg>
         <span>پیگیری سفارش</span>
       </a>
+
+      <div class="nav-label" id="navLabelAnalytics"<?php echo $rh_hide( $rh_can( 'rh_view_reports' ) || $rh_can( 'rh_manage_settings' ) ); ?>>گزارش و پایش</div>
+      <a href="#reports" data-section="reports"<?php echo $rh_hide( $rh_can( 'rh_view_reports' ) ); ?>>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>
+        <span>گزارش‌ها</span>
+      </a>
+      <a href="#activity-log" data-section="activity-log"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) ); ?>>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>گزارش فعالیت‌ها</span>
+      </a>
+
+      <div class="nav-label" id="navLabelComms"<?php echo $rh_hide( $rh_can( 'rh_manage_messages' ) || $rh_can( 'rh_manage_print' ) ); ?>>ارتباطات و چاپ</div>
       <a href="#telegram" data-section="telegram"<?php echo $rh_hide( $rh_can( 'rh_manage_messages' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
         <span>پیام‌رسان‌ها</span>
@@ -102,27 +114,25 @@ $rh_hide = static function ( $allowed ) {
       </a>
 
       <div class="nav-label" id="navLabelConfig"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) || $rh_can( 'rh_manage_roles' ) ); ?>>پیکربندی</div>
-      <a href="#activity-log" data-section="activity-log"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) ); ?>>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-        <span>گزارش فعالیت‌ها</span>
-      </a>
       <a href="#settings" data-section="settings"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) || $rh_can( 'rh_manage_roles' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9 2 2 0 11-2.8 2.8 1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5 2 2 0 11-4 0 1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3 2 2 0 11-2.8-2.8 1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1 2 2 0 110-4 1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9 2 2 0 112.8-2.8 1.7 1.7 0 001.9.3 1.7 1.7 0 001-1.5 2 2 0 114 0 1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3 2 2 0 112.8 2.8 1.7 1.7 0 00-.3 1.9 1.7 1.7 0 001.5 1 2 2 0 110 4 1.7 1.7 0 00-1.5 1z"/></svg>
         <span>تنظیمات</span>
       </a>
     </nav>
 
-    <div class="promo" id="sidebarPromo"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) ); ?>>
-      <b>در حال بررسی سفارش‌ها…</b>
-      <p>وضعیت سفارش‌های نیازمند اقدام بررسی می‌شود.</p>
-      <button type="button" data-go="pending">بررسی سفارش‌ها</button>
-    </div>
+
   </aside>
 
   <!-- ===== main ===== -->
   <div class="main">
     <header class="topbar">
       <div class="crumbs"><b><?php echo esc_html( get_bloginfo( 'name' ) ?: __( 'فروشگاه', 'rasadkhaneh' ) ); ?></b><span>/</span><span class="crumb-text">سفارش‌ها</span></div>
+      <div class="tb-orders-pill" id="topbarOrdersStatus"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) ); ?>>
+        <span class="tb-orders-dot" aria-hidden="true"></span>
+        <b>در حال بررسی…</b>
+        <span class="tb-orders-sub">وضعیت سفارش‌های نیازمند اقدام</span>
+        <button type="button" data-go="pending">بررسی سفارش‌ها</button>
+      </div>
       <div class="tools">
         <button type="button" class="circle" id="soundBtn" title="اعلان صوتی سفارش جدید" aria-label="اعلان صوتی سفارش جدید" aria-pressed="true">
           <svg id="soundIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
@@ -1416,6 +1426,8 @@ $rh_hide = static function ( $allowed ) {
       <?php require RASADKHANEH_PATH . 'templates/messages-studio.php'; ?>
 
       <!-- ==================== SETTINGS SECTION (CLEAN ACCORDION UX) ==================== -->
+      <?php include RASADKHANEH_PATH . 'templates/logistics-center.php'; ?>
+
       <section id="section-activity-log" class="app-section" aria-label="گزارش فعالیت‌ها">
         <div class="pagehead">
           <div>
@@ -1516,6 +1528,7 @@ $rh_hide = static function ( $allowed ) {
           </div>
           <div class="acts">
             <span id="rhSettingsMsg" class="muted"></span>
+            <button type="button" id="rhOpenWizardBtn" class="btn"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) ); ?>><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg> ویزارد راه‌اندازی سریع</button>
             <button type="button" id="stgToggleAllBtn" class="btn">باز کردن همه</button>
             <button type="submit" form="rhSettingsForm" class="btn primary">ذخیره تنظیمات</button>
           </div>
@@ -2386,6 +2399,8 @@ $rh_hide = static function ( $allowed ) {
     </div>
   </div>
 </div>
+
+<?php if ( $rh_can( 'rh_manage_settings' ) ) { include RASADKHANEH_PATH . 'templates/setup-wizard.php'; } ?>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>

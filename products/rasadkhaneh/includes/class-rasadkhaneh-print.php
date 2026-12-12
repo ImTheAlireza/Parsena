@@ -438,6 +438,112 @@ class Rasadkhaneh_Print {
 					'custom_qr_url' => '',
 				),
 			),
+			'certificate'           => array(
+				'preset' => 'modern_light',
+				'paper'  => array(
+					'aspect'     => 'square',
+					'padding_px' => 32,
+					'radius_px'  => 24,
+				),
+				'style'  => array(
+					'theme'          => 'light',
+					'accent_color'   => '#e11d48',
+					'bg_color'       => '#ffffff',
+					'surface_color'  => '#f8fafc',
+					'text_color'     => '#0f172a',
+					'font_scale'     => 1,
+					'digits'         => 'fa',
+					'border_style'   => 'subtle',
+					'logo_height_px' => 46,
+				),
+				'blocks' => array(
+					array(
+						'id'      => 'header',
+						'enabled' => 1,
+						'opts'    => array(
+							'show_logo'           => 1,
+							'show_store_name'     => 1,
+							'show_subtitle'       => 1,
+							'show_verified_badge' => 1,
+						),
+					),
+					array(
+						'id'      => 'tracking_hero',
+						'enabled' => 1,
+						'opts'    => array(
+							'show_carrier'      => 1,
+							'show_order_number' => 1,
+							'show_date'         => 1,
+						),
+					),
+					array(
+						'id'      => 'recipient',
+						'enabled' => 1,
+						'opts'    => array(
+							'show_name'     => 1,
+							'show_phone'    => 1,
+							'mask_phone'    => 1,
+							'show_city'     => 1,
+							'show_postcode' => 0,
+							'show_address'  => 0,
+						),
+					),
+					array(
+						'id'      => 'shipment_meta',
+						'enabled' => 1,
+						'opts'    => array(
+							'show_weight'         => 1,
+							'show_items_count'    => 1,
+							'show_payment_status' => 1,
+						),
+					),
+					array(
+						'id'      => 'items_summary',
+						'enabled' => 0,
+						'opts'    => array(
+							'max_items' => 4,
+						),
+					),
+					array(
+						'id'      => 'codes',
+						'enabled' => 1,
+						'opts'    => array(
+							'show_barcode'   => 1,
+							'show_qr'        => 1,
+							'qr_target'      => 'tracking',
+							'barcode_height' => 44,
+							'qr_size'        => 96,
+						),
+					),
+					array(
+						'id'      => 'stamp',
+						'enabled' => 1,
+						'opts'    => array(
+							'show_stamp_img' => 1,
+							'show_seal_text' => 1,
+						),
+					),
+					array(
+						'id'      => 'footer',
+						'enabled' => 1,
+						'opts'    => array(
+							'show_thank_you' => 1,
+							'show_phone'     => 1,
+							'show_instagram' => 1,
+							'show_website'   => 1,
+						),
+					),
+				),
+				'texts'  => array(
+					'title'         => __( 'گواهی ثبت و ارسال مرسوله', 'rasadkhaneh' ),
+					'subtitle'      => __( 'مرسوله شما با موفقیت تحویل شبکه پستی شد', 'rasadkhaneh' ),
+					'badge_text'    => __( 'تأیید ارسال', 'rasadkhaneh' ),
+					'seal_text'     => __( 'تحویل به پست شد', 'rasadkhaneh' ),
+					'thank_you'     => __( 'از خرید و اعتماد شما سپاسگزاریم؛ برای پیگیری لحظه‌ای، کد QR را اسکن کنید.', 'rasadkhaneh' ),
+					'footer_note'   => '',
+					'custom_qr_url' => '',
+				),
+			),
 		);
 	}
 
@@ -532,6 +638,44 @@ class Rasadkhaneh_Print {
 					'patch'       => array(
 						'paper' => array( 'size' => 'a5', 'orientation' => 'landscape', 'per_page' => 2, 'margin_mm' => 7 ),
 						'style' => array( 'font_size' => 11, 'border_radius' => 8, 'header_layout' => 'split' ),
+					),
+				),
+			),
+			'certificate' => array(
+				array(
+					'id'          => 'modern_light',
+					'label'       => __( 'مینیمال روشن (مربع)', 'rasadkhaneh' ),
+					'description' => __( 'کارت مربع ۱:۱ روشن و خوانا، مناسب واتساپ و تلگرام', 'rasadkhaneh' ),
+					'patch'       => array(
+						'paper' => array( 'aspect' => 'square', 'padding_px' => 32, 'radius_px' => 24 ),
+						'style' => array( 'theme' => 'light', 'accent_color' => '#e11d48', 'bg_color' => '#ffffff', 'surface_color' => '#f8fafc', 'text_color' => '#0f172a', 'border_style' => 'subtle' ),
+					),
+				),
+				array(
+					'id'          => 'midnight_dark',
+					'label'       => __( 'دارک مدرن (مربع)', 'rasadkhaneh' ),
+					'description' => __( 'تم تیره شیک با کنتراست بالا و رنگ تاکیدی', 'rasadkhaneh' ),
+					'patch'       => array(
+						'paper' => array( 'aspect' => 'square', 'padding_px' => 32, 'radius_px' => 24 ),
+						'style' => array( 'theme' => 'dark', 'accent_color' => '#fb7185', 'bg_color' => '#11131a', 'surface_color' => '#1b1f2a', 'text_color' => '#f8fafc', 'border_style' => 'subtle' ),
+					),
+				),
+				array(
+					'id'          => 'postal_official',
+					'label'       => __( 'رسمی پستی (افقی)', 'rasadkhaneh' ),
+					'description' => __( 'کارت افقی با حاشیه راه‌راه پستی و ظاهر رسمی', 'rasadkhaneh' ),
+					'patch'       => array(
+						'paper' => array( 'aspect' => 'landscape', 'padding_px' => 28, 'radius_px' => 18 ),
+						'style' => array( 'theme' => 'postal', 'accent_color' => '#1d4ed8', 'bg_color' => '#fffdf9', 'surface_color' => '#f1f5f9', 'text_color' => '#0f172a', 'border_style' => 'postal_stripes' ),
+					),
+				),
+				array(
+					'id'          => 'story_share',
+					'label'       => __( 'استوری و موبایل (عمودی)', 'rasadkhaneh' ),
+					'description' => __( 'قالب عمودی ۹:۱۶ با پس‌زمینه گرادیانت برای اشتراک در موبایل', 'rasadkhaneh' ),
+					'patch'       => array(
+						'paper' => array( 'aspect' => 'story', 'padding_px' => 30, 'radius_px' => 26 ),
+						'style' => array( 'theme' => 'gradient', 'accent_color' => '#7c3aed', 'bg_color' => '#1e1b4b', 'surface_color' => '#2e2a63', 'text_color' => '#ffffff', 'border_style' => 'none' ),
 					),
 				),
 			),
@@ -656,7 +800,8 @@ class Rasadkhaneh_Print {
 		$out['shared']  = $this->sanitize_shared( $raw['shared'] ?? array(), $defaults['shared'] );
 		$out['thermal'] = $this->sanitize_thermal( $raw['thermal'] ?? array(), $defaults['thermal'] );
 		$out['label']   = $this->sanitize_label( $raw['label'] ?? array(), $defaults['label'] );
-		$out['invoice'] = $this->sanitize_invoice( $raw['invoice'] ?? array(), $defaults['invoice'] );
+		$out['invoice']     = $this->sanitize_invoice( $raw['invoice'] ?? array(), $defaults['invoice'] );
+		$out['certificate'] = $this->sanitize_certificate( $raw['certificate'] ?? array(), $defaults['certificate'] );
 
 		return $out;
 	}
@@ -831,6 +976,45 @@ class Rasadkhaneh_Print {
 	 * @param array $default_blocks Canonical default blocks.
 	 * @return array
 	 */
+	private function sanitize_certificate( $in, $def ) {
+		if ( ! is_array( $in ) ) {
+			$in = array();
+		}
+		$paper = is_array( $in['paper'] ?? null ) ? $in['paper'] : array();
+		$style = is_array( $in['style'] ?? null ) ? $in['style'] : array();
+		$texts = is_array( $in['texts'] ?? null ) ? $in['texts'] : array();
+
+		return array(
+			'preset' => $this->sanitize_enum( $in['preset'] ?? $def['preset'], array( 'modern_light', 'midnight_dark', 'postal_official', 'story_share', 'custom' ), 'modern_light' ),
+			'paper'  => array(
+				'aspect'     => $this->sanitize_enum( $paper['aspect'] ?? $def['paper']['aspect'], array( 'square', 'landscape', 'portrait', 'story' ), 'square' ),
+				'padding_px' => $this->clamp_int( $paper['padding_px'] ?? $def['paper']['padding_px'], 16, 60 ),
+				'radius_px'  => $this->clamp_int( $paper['radius_px'] ?? $def['paper']['radius_px'], 0, 40 ),
+			),
+			'style'  => array(
+				'theme'          => $this->sanitize_enum( $style['theme'] ?? $def['style']['theme'], array( 'light', 'dark', 'gradient', 'postal' ), 'light' ),
+				'accent_color'   => $this->sanitize_hex( $style['accent_color'] ?? $def['style']['accent_color'], '#e11d48' ),
+				'bg_color'       => $this->sanitize_hex( $style['bg_color'] ?? $def['style']['bg_color'], '#ffffff' ),
+				'surface_color'  => $this->sanitize_hex( $style['surface_color'] ?? $def['style']['surface_color'], '#f8fafc' ),
+				'text_color'     => $this->sanitize_hex( $style['text_color'] ?? $def['style']['text_color'], '#0f172a' ),
+				'font_scale'     => $this->clamp_float( $style['font_scale'] ?? $def['style']['font_scale'], 0.85, 1.25 ),
+				'digits'         => $this->sanitize_enum( $style['digits'] ?? $def['style']['digits'], array( 'fa', 'en' ), 'fa' ),
+				'border_style'   => $this->sanitize_enum( $style['border_style'] ?? $def['style']['border_style'], array( 'none', 'subtle', 'double', 'postal_stripes' ), 'subtle' ),
+				'logo_height_px' => $this->clamp_int( $style['logo_height_px'] ?? $def['style']['logo_height_px'], 24, 96 ),
+			),
+			'blocks' => $this->sanitize_blocks( $in['blocks'] ?? array(), $def['blocks'] ),
+			'texts'  => array(
+				'title'         => sanitize_text_field( (string) ( $texts['title'] ?? $def['texts']['title'] ) ),
+				'subtitle'      => sanitize_text_field( (string) ( $texts['subtitle'] ?? $def['texts']['subtitle'] ) ),
+				'badge_text'    => sanitize_text_field( (string) ( $texts['badge_text'] ?? $def['texts']['badge_text'] ) ),
+				'seal_text'     => sanitize_text_field( (string) ( $texts['seal_text'] ?? $def['texts']['seal_text'] ) ),
+				'thank_you'     => sanitize_textarea_field( (string) ( $texts['thank_you'] ?? $def['texts']['thank_you'] ) ),
+				'footer_note'   => sanitize_text_field( (string) ( $texts['footer_note'] ?? $def['texts']['footer_note'] ) ),
+				'custom_qr_url' => esc_url_raw( (string) ( $texts['custom_qr_url'] ?? $def['texts']['custom_qr_url'] ) ),
+			),
+		);
+	}
+
 	private function sanitize_blocks( $incoming, $default_blocks ) {
 		$by_id = array();
 		foreach ( $default_blocks as $blk ) {
@@ -851,10 +1035,22 @@ class Rasadkhaneh_Print {
 				}
 				$seen[ $id ] = true;
 				$def_blk     = $by_id[ $id ];
+				$opt_key     = array_key_exists( 'opts', $def_blk ) ? 'opts' : 'options';
+				$def_opts    = isset( $def_blk[ $opt_key ] ) && is_array( $def_blk[ $opt_key ] ) ? $def_blk[ $opt_key ] : array();
+				$in_opts     = array();
+				if ( isset( $row[ $opt_key ] ) && is_array( $row[ $opt_key ] ) && ! empty( $row[ $opt_key ] ) ) {
+					$in_opts = $row[ $opt_key ];
+				} elseif ( isset( $row['options'] ) && is_array( $row['options'] ) && ! empty( $row['options'] ) ) {
+					$in_opts = $row['options'];
+				} elseif ( isset( $row['opts'] ) && is_array( $row['opts'] ) && ! empty( $row['opts'] ) ) {
+					$in_opts = $row['opts'];
+				} elseif ( isset( $row[ $opt_key ] ) && is_array( $row[ $opt_key ] ) ) {
+					$in_opts = $row[ $opt_key ];
+				}
 				$result[]    = array(
-					'id'      => $id,
+					'id'     => $id,
 					'enabled' => isset( $row['enabled'] ) ? ( ! empty( $row['enabled'] ) ? 1 : 0 ) : $def_blk['enabled'],
-					'options' => $this->sanitize_block_options( $row['options'] ?? array(), $def_blk['options'] ),
+					$opt_key => $this->sanitize_block_options( $in_opts, $def_opts ),
 				);
 			}
 		}
@@ -870,13 +1066,16 @@ class Rasadkhaneh_Print {
 	}
 
 	private function sanitize_block_options( $in, $def ) {
+		if ( ! is_array( $def ) ) {
+			return array();
+		}
 		if ( ! is_array( $in ) ) {
 			$in = array();
 		}
 		$enums = array(
 			'align'          => array( 'right', 'center', 'left' ),
 			'barcode_source' => array( 'order_number', 'tracking_code', 'tracking_or_order' ),
-			'qr_target'      => array( 'tracking', 'site', 'custom' ),
+			'qr_target'      => array( 'tracking', 'site', 'post_ir', 'custom' ),
 		);
 
 		$out = array();
@@ -890,6 +1089,8 @@ class Rasadkhaneh_Print {
 				$out[ $k ] = $this->sanitize_enum( $val, $enums[ $k ], $default_val );
 			} elseif ( 'qr_size' === $k ) {
 				$out[ $k ] = $this->clamp_int( $val, 64, 160 );
+			} elseif ( 'barcode_height' === $k ) {
+				$out[ $k ] = $this->clamp_int( $val, 28, 72 );
 			} elseif ( 'max_items' === $k ) {
 				$out[ $k ] = $this->clamp_int( $val, 1, 20 );
 			} elseif ( is_int( $default_val ) ) {
@@ -1009,7 +1210,7 @@ class Rasadkhaneh_Print {
 		$defaults = self::get_defaults();
 		$current  = $this->get_settings();
 
-		if ( in_array( $scope, array( 'shared', 'thermal', 'label', 'invoice' ), true ) ) {
+		if ( in_array( $scope, array( 'shared', 'thermal', 'label', 'invoice', 'certificate' ), true ) ) {
 			$current[ $scope ] = $defaults[ $scope ];
 			$updated           = $this->sanitize_settings( $current );
 		} else {
