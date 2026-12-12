@@ -165,4 +165,14 @@ final class Rasadkhaneh_Date {
 
 		return $fa_digits ? self::to_fa_digits( $out ) : $out;
 	}
+
+	/**
+	 * Backwards-compatible alias for formatting a timestamp in Jalali.
+	 */
+	public static function format_jalali( $ts, $mode = 'full', $fa_digits = true ) {
+		if ( false !== strpos( (string) $mode, 'Y' ) ) {
+			$mode = 'ymd_hm';
+		}
+		return self::format( $ts, $mode, $fa_digits );
+	}
 }

@@ -1285,8 +1285,11 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 }
 .rasadkhaneh-root[data-theme="dark"] .toast{background:#302d38;border:1px solid var(--border)}
 .rasadkhaneh-root .toast.show{transform:none;opacity:1}
-.rasadkhaneh-root .toast svg{stroke:#6ee7a8}
+.rasadkhaneh-root .toast svg{stroke:#6ee7a8;flex:0 0 auto}
 .rasadkhaneh-root[data-theme="dark"] .toast svg{stroke:var(--ok)}
+.rasadkhaneh-root .toast.is-error{background:#b91c1c;color:#fff;border:1px solid rgba(254,202,202,.32);box-shadow:0 20px 44px -16px rgba(185,28,28,.55)}
+.rasadkhaneh-root[data-theme="dark"] .toast.is-error{background:#991b1b;color:#fff;border-color:rgba(248,113,113,.45)}
+.rasadkhaneh-root .toast.is-error svg{stroke:#fecaca}
 
 /* ================= responsive ================= */
 @media (max-width:1160px){
@@ -3067,8 +3070,9 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 .rasadkhaneh-root .od-ship-note{font-size:11px;color:var(--muted)}
 .rasadkhaneh-root .od-ship-picker{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .rasadkhaneh-root .od-ship-pick-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--ink-2)}
-.rasadkhaneh-root .od-ship-pick-row label{display:flex;align-items:center;gap:6px;cursor:pointer;min-width:0;flex:1}
-.rasadkhaneh-root .od-ship-pick-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rasadkhaneh-root .od-ship-pick-row label{display:flex;align-items:center;gap:8px;cursor:pointer;min-width:0;flex:1;margin:0}
+.rasadkhaneh-root .od-ship-pick-row .od-ship-pick-cb{flex:none;margin:0}
+.rasadkhaneh-root .od-ship-pick-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);flex:1;min-width:0}
 .rasadkhaneh-root .od-ship-pick-qty{width:54px;height:26px;padding:0 6px;border-radius:6px;border:1px solid var(--border-2);background:var(--surface);color:var(--ink);text-align:center;font-size:11.5px}
 
 .rasadkhaneh-root .rh-roles-tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
@@ -3128,3 +3132,60 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 .rasadkhaneh-root .rh-new-role-form input{width:250px;max-width:100%;height:34px;font-size:12px}
 .rasadkhaneh-root .rh-new-role-form button{height:34px;padding:0 14px;font-size:12px;white-space:nowrap}
 .rasadkhaneh-root .rh-roles-users-sec{padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px}
+
+/* ==================== Activity Log (Audit Trail) ==================== */
+.rasadkhaneh-root .act-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.rasadkhaneh-root .act-kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.rasadkhaneh-root .act-kpi span{font-size:11.5px;color:var(--muted);font-weight:600}
+.rasadkhaneh-root .act-kpi b{font-size:22px;font-weight:800;color:var(--ink)}
+.rasadkhaneh-root .act-kpi.is-warn b{color:var(--danger)}
+.rasadkhaneh-root .act-card{padding:0;overflow:hidden}
+.rasadkhaneh-root .act-toolbar{display:grid;grid-template-columns:minmax(200px,1.6fr) repeat(4,minmax(115px,1fr));align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.rasadkhaneh-root .act-search-wrap{position:relative;min-width:0;display:flex;align-items:center}
+.rasadkhaneh-root .act-search-wrap svg{position:absolute;inset-inline-start:10px;color:var(--muted);pointer-events:none}
+.rasadkhaneh-root .act-search-wrap input.rh-ctl-input{width:100%;min-width:0;height:34px;padding-inline-start:30px;font-size:12px;border-radius:9px}
+.rasadkhaneh-root .act-toolbar select.rh-ctl-input{width:100%;max-width:none;min-width:0;height:34px;font-size:12px;border-radius:9px}
+.rasadkhaneh-root .act-list{display:flex;flex-direction:column}
+.rasadkhaneh-root .act-empty{padding:36px 20px;text-align:center;color:var(--muted);font-size:13px}
+.rasadkhaneh-root .act-row{border-bottom:1px solid var(--border);transition:background .14s ease}
+.rasadkhaneh-root .act-row:last-child{border-bottom:0}
+.rasadkhaneh-root .act-row:hover{background:color-mix(in srgb,var(--surface-2) 70%,transparent)}
+.rasadkhaneh-root .act-row-main{display:grid;grid-template-columns:210px 1fr auto;align-items:center;gap:14px;padding:12px 16px;cursor:pointer}
+.rasadkhaneh-root .act-actor{display:flex;align-items:center;gap:10px;min-width:0}
+.rasadkhaneh-root .act-av{width:34px;height:34px;border-radius:10px;flex:0 0 34px;display:grid;place-items:center;font-weight:800;font-size:13px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 26%,transparent)}
+.rasadkhaneh-root .act-actor-txt{min-width:0}
+.rasadkhaneh-root .act-actor-txt b{display:block;font-size:12.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rasadkhaneh-root .act-actor-txt small{display:block;font-size:10.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rasadkhaneh-root .act-body{min-width:0;display:flex;flex-direction:column;gap:5px}
+.rasadkhaneh-root .act-summary{font-size:12.8px;font-weight:600;color:var(--ink);line-height:1.55}
+.rasadkhaneh-root .act-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rasadkhaneh-root .act-badge{display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:700;border:1px solid var(--border);background:var(--surface-2);color:var(--ink-2)}
+.rasadkhaneh-root .act-badge.sev-success{background:rgba(16,185,129,.12);color:#10b981;border-color:rgba(16,185,129,.28)}
+.rasadkhaneh-root .act-badge.sev-warning{background:rgba(245,158,11,.13);color:#f59e0b;border-color:rgba(245,158,11,.3)}
+.rasadkhaneh-root .act-badge.sev-danger{background:rgba(239,68,68,.14);color:#ef4444;border-color:rgba(239,68,68,.32)}
+.rasadkhaneh-root .act-badge.sev-info{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 24%,transparent)}
+.rasadkhaneh-root .act-obj-btn{height:21px;padding:0 8px;border-radius:999px;font-size:10.5px;font-weight:700;border:1px solid var(--border-2);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.rasadkhaneh-root .act-obj-btn:hover{border-color:var(--accent);color:var(--accent)}
+.rasadkhaneh-root .act-meta{text-align:left;display:flex;flex-direction:column;align-items:flex-end;gap:3px;flex:0 0 auto}
+.rasadkhaneh-root .act-time{font-size:11.5px;font-weight:700;color:var(--ink-2)}
+.rasadkhaneh-root .act-rel{font-size:10.5px;color:var(--muted)}
+.rasadkhaneh-root .act-ip{font-size:10px;color:var(--muted);direction:ltr;font-family:ui-monospace,monospace}
+.rasadkhaneh-root .act-details{display:none;padding:0 16px 14px 16px}
+.rasadkhaneh-root .act-row.is-open .act-details{display:block}
+.rasadkhaneh-root .act-details-box{background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px}
+.rasadkhaneh-root .act-kv{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:11.5px}
+.rasadkhaneh-root .act-kv span{color:var(--muted)}
+.rasadkhaneh-root .act-kv b{color:var(--ink);font-weight:600}
+.rasadkhaneh-root .act-diff{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:11.5px}
+.rasadkhaneh-root .act-diff .old{color:var(--danger);text-decoration:line-through;opacity:.85}
+.rasadkhaneh-root .act-diff .new{color:#10b981;font-weight:700}
+.rasadkhaneh-root .act-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-2)}
+.rasadkhaneh-root .act-pager[hidden]{display:none}
+.rasadkhaneh-root .act-pager-btns{display:flex;align-items:center;gap:6px}
+@media (max-width:960px){
+  .rasadkhaneh-root .act-toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rasadkhaneh-root .act-search-wrap{grid-column:1 / -1}
+  .rasadkhaneh-root .act-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rasadkhaneh-root .act-row-main{grid-template-columns:1fr;gap:8px}
+  .rasadkhaneh-root .act-meta{align-items:flex-start;flex-direction:row;gap:10px}
+}

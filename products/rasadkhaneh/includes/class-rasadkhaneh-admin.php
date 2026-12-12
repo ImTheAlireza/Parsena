@@ -282,7 +282,7 @@ class Rasadkhaneh_Admin {
 			return $memo[ $relative ];
 		}
 
-		$cache_key = 'rasadkhaneh_asset_v_' . md5( $relative );
+		$cache_key = 'rasadkhaneh_asset_v_' . md5( RASADKHANEH_VERSION . ':' . $relative );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached && '' !== $cached ) {
 			$memo[ $relative ] = (string) $cached;

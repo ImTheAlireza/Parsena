@@ -1833,6 +1833,25 @@ class Rasadkhaneh_API {
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( array( 'message' => $result->get_error_message() ), min( 599, max( 400, (int) $result->get_error_data() ) ) );
 		}
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = ( $result['order'] instanceof WC_Order ) ? $result['order']->get_order_number() : $id;
+			$is_app  = ( 'approve' === $decision );
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'receipts',
+				'action'       => $is_app ? 'receipt_approved' : 'receipt_rejected',
+				'severity'     => $is_app ? 'success' : 'warning',
+				'object_type'  => 'order',
+				'object_id'    => (int) $id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => $is_app
+					? sprintf( __( 'فیش واریزی سفارش #%s تایید شد', 'rasadkhaneh' ), $ord_num )
+					: sprintf( __( 'فیش واریزی سفارش #%s رد شد', 'rasadkhaneh' ), $ord_num ),
+				'details'      => array(
+					'تصمیم'  => $is_app ? 'تایید واریز' : 'رد فیش',
+					'دلیل'   => sanitize_text_field( wp_unslash( $_POST['reject_reason'] ?? '' ) ),
+				),
+			) );
+		}
 		wp_send_json_success( array( 'order' => $this->order_to_detail( $result['order'] ), 'toast' => $result['toast'] ) );
 	}
 
@@ -1856,7 +1875,24 @@ class Rasadkhaneh_API {
 			$this->restore_order_item( $order );
 			$order = wc_get_order( $id );
 		}
+		$old_status = $order->get_status();
 		$order->update_status( $wc_status, __( 'تغییر وضعیت از طریق رصدخانه', 'rasadkhaneh' ), true );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$st_map  = Rasadkhaneh_Admin::order_statuses();
+			$old_lbl = $st_map[ 'wc-' . $old_status ] ?? $old_status;
+			$new_lbl = $st_map[ 'wc-' . $wc_status ] ?? $wc_status;
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'orders',
+				'action'       => 'order_status_changed',
+				'severity'     => in_array( $wc_status, array( 'cancelled', 'failed', 'refunded' ), true ) ? 'warning' : 'info',
+				'object_type'  => 'order',
+				'object_id'    => (int) $id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'وضعیت سفارش #%1$s از «%2$s» به «%3$s» تغییر یافت', 'rasadkhaneh' ), $ord_num, $old_lbl, $new_lbl ),
+				'details'      => array( 'before' => array( 'وضعیت' => $old_lbl ), 'after' => array( 'وضعیت' => $new_lbl ) ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'order' => $this->order_to_detail( wc_get_order( $id ) ),
@@ -1877,6 +1913,19 @@ class Rasadkhaneh_API {
 			wp_send_json_error( array( 'message' => __( 'سفارش یافت نشد.', 'rasadkhaneh' ) ), 404 );
 		}
 		$order->add_order_note( $note, $customer_note, true );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'orders',
+				'action'       => 'order_note_added',
+				'severity'     => 'info',
+				'object_type'  => 'order',
+				'object_id'    => (int) $id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'یادداشت %1$s برای سفارش #%2$s ثبت شد', 'rasadkhaneh' ), $customer_note ? 'مشتری' : 'داخلی', $ord_num ),
+				'details'      => array( 'نوع یادداشت' => $customer_note ? 'ارسال به مشتری' : 'یادداشت داخلی', 'متن' => mb_substr( $note, 0, 240 ) ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'order' => $this->order_to_detail( wc_get_order( $id ) ),
@@ -1897,6 +1946,19 @@ class Rasadkhaneh_API {
 		}
 		if ( function_exists( 'wc_delete_order_note' ) ) {
 			wc_delete_order_note( $note_id );
+		}
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'orders',
+				'action'       => 'order_note_deleted',
+				'severity'     => 'warning',
+				'object_type'  => 'order',
+				'object_id'    => (int) $order_id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'یک یادداشت از سفارش #%s حذف شد', 'rasadkhaneh' ), $ord_num ),
+				'details'      => array( 'شناسه یادداشت' => (int) $note_id ),
+			) );
 		}
 		wp_send_json_success(
 			array(
@@ -1954,6 +2016,24 @@ class Rasadkhaneh_API {
 
 		$order->save();
 		$order->add_order_note( __( 'مشخصات گیرنده و نشانی سفارش از طریق صفحه اختصاصی رصدخانه ویرایش شد.', 'rasadkhaneh' ), 0, true );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'orders',
+				'action'       => 'order_details_updated',
+				'severity'     => 'info',
+				'object_type'  => 'order',
+				'object_id'    => (int) $id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'مشخصات گیرنده و نشانی سفارش #%s ویرایش شد', 'rasadkhaneh' ), $ord_num ),
+				'details'      => array(
+					'گیرنده'   => trim( $first_name . ' ' . $last_name ),
+					'موبایل'   => $phone,
+					'شهر'      => $city,
+					'کد پستی'  => $postcode,
+				),
+			) );
+		}
 
 		wp_send_json_success(
 			array(
@@ -2066,6 +2146,19 @@ class Rasadkhaneh_API {
 		}
 
 		self::save_order_tracking_and_notify( $order, $code, $carrier, $notify_customer, $mark_completed );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'shipments',
+				'action'       => 'tracking_saved',
+				'severity'     => 'success',
+				'object_type'  => 'order',
+				'object_id'    => (int) $id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'کد رهگیری سفارش #%1$s ثبت شد (%2$s)', 'rasadkhaneh' ), $ord_num, $code ?: '—' ),
+				'details'      => array( 'شرکت پستی' => $carrier, 'کد رهگیری' => $code, 'اطلاع به مشتری' => $notify_customer ? 'بله' : 'خیر' ),
+			) );
+		}
 
 		wp_send_json_success(
 			array(
@@ -2169,6 +2262,19 @@ class Rasadkhaneh_API {
 			// Do not fail shipment creation if a downstream SMS/hook throws.
 		}
 
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'shipments',
+				'action'       => 'shipment_added',
+				'severity'     => 'success',
+				'object_type'  => 'order',
+				'object_id'    => (int) $id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'مرسوله جدید برای سفارش #%1$s ثبت شد (%2$s)', 'rasadkhaneh' ), $ord_num, $code ),
+				'details'      => array( 'شرکت پستی' => $carrier, 'کد رهگیری' => $code, 'توضیح' => $note ),
+			) );
+		}
 		$fresh_order = wc_get_order( $id );
 		wp_send_json_success(
 			array(
@@ -2205,6 +2311,19 @@ class Rasadkhaneh_API {
 				0,
 				true
 			);
+			if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+				$ord_num = $order->get_order_number();
+				Rasadkhaneh_Activity_Log::record( array(
+					'category'     => 'shipments',
+					'action'       => 'shipment_deleted',
+					'severity'     => 'warning',
+					'object_type'  => 'order',
+					'object_id'    => (int) $id,
+					'object_label' => '#' . $ord_num,
+					'summary'      => sprintf( __( 'مرسوله سفارش #%1$s با کد %2$s حذف شد', 'rasadkhaneh' ), $ord_num, $removed['code'] ?? '' ),
+					'details'      => array( 'شرکت پستی' => $removed['carrier'] ?? '', 'کد رهگیری' => $removed['code'] ?? '' ),
+				) );
+			}
 		}
 		wp_send_json_success(
 			array(
@@ -2223,9 +2342,24 @@ class Rasadkhaneh_API {
 		$slug = sanitize_key( wp_unslash( $_POST['slug'] ?? '' ) );
 		$name = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
 		$caps = isset( $_POST['caps'] ) ? (array) wp_unslash( $_POST['caps'] ) : array();
-		$res  = Rasadkhaneh_Roles::save_role( $slug, $name, $caps );
+		$is_new = ( '' === $slug );
+		$res    = Rasadkhaneh_Roles::save_role( $slug, $name, $caps );
 		if ( is_wp_error( $res ) ) {
 			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$r_label = '' !== $name ? $name : ( $res['slug'] ?? $slug );
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'roles',
+				'action'       => $is_new ? 'role_created' : 'role_updated',
+				'severity'     => $is_new ? 'success' : 'warning',
+				'object_type'  => 'role',
+				'object_label' => $r_label,
+				'summary'      => $is_new
+					? sprintf( __( 'نقش کاربری جدید «%s» ساخته شد', 'rasadkhaneh' ), $r_label )
+					: sprintf( __( 'مجوزهای نقش «%s» به‌روزرسانی شد', 'rasadkhaneh' ), $r_label ),
+				'details'      => array( 'شناسه نقش' => $res['slug'] ?? $slug, 'مجوزهای فعال' => implode( '، ', array_map( 'sanitize_key', $caps ) ) ),
+			) );
 		}
 		wp_send_json_success( Rasadkhaneh_Roles::get_roles_payload() );
 	}
@@ -2237,6 +2371,17 @@ class Rasadkhaneh_API {
 		if ( is_wp_error( $res ) ) {
 			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
 		}
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'roles',
+				'action'       => 'role_deleted',
+				'severity'     => 'danger',
+				'object_type'  => 'role',
+				'object_label' => $slug,
+				'summary'      => sprintf( __( 'نقش کاربری «%s» حذف شد', 'rasadkhaneh' ), $slug ),
+				'details'      => array( 'شناسه نقش' => $slug ),
+			) );
+		}
 		wp_send_json_success( Rasadkhaneh_Roles::get_roles_payload() );
 	}
 
@@ -2244,9 +2389,27 @@ class Rasadkhaneh_API {
 		$this->verify( 'rh_manage_roles' );
 		$uid  = absint( $_POST['user_id'] ?? 0 );
 		$role = sanitize_key( wp_unslash( $_POST['role'] ?? '' ) );
-		$res  = Rasadkhaneh_Roles::assign_user_role( $uid, $role );
+		$target_u = get_userdata( $uid );
+		$old_r    = ( $target_u && is_array( $target_u->roles ) && ! empty( $target_u->roles ) ) ? array_values( $target_u->roles )[0] : 'customer';
+		$res      = Rasadkhaneh_Roles::assign_user_role( $uid, $role );
 		if ( is_wp_error( $res ) ) {
 			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$wp_r     = wp_roles();
+			$old_lbl  = ( is_object( $wp_r ) && isset( $wp_r->role_names[ $old_r ] ) ) ? translate_user_role( $wp_r->role_names[ $old_r ] ) : $old_r;
+			$new_lbl  = ( is_object( $wp_r ) && isset( $wp_r->role_names[ $role ] ) ) ? translate_user_role( $wp_r->role_names[ $role ] ) : $role;
+			$u_label  = $target_u ? ( $target_u->display_name ?: $target_u->user_login ) : ( '#' . $uid );
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'roles',
+				'action'       => 'user_role_assigned',
+				'severity'     => 'warning',
+				'object_type'  => 'user',
+				'object_id'    => (int) $uid,
+				'object_label' => $u_label,
+				'summary'      => sprintf( __( 'نقش کاربر «%1$s» از «%2$s» به «%3$s» تغییر یافت', 'rasadkhaneh' ), $u_label, $old_lbl, $new_lbl ),
+				'details'      => array( 'before' => array( 'نقش' => $old_lbl ), 'after' => array( 'نقش' => $new_lbl ) ),
+			) );
 		}
 		wp_send_json_success( Rasadkhaneh_Roles::get_roles_payload() );
 	}
@@ -2393,6 +2556,19 @@ class Rasadkhaneh_API {
 		$order->calculate_totals( false );
 		$order->set_status( $wc_status, __( 'ثبت سریع سفارش از داخل رصدخانه', 'rasadkhaneh' ), true );
 		$order->save();
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'orders',
+				'action'       => 'order_created',
+				'severity'     => 'success',
+				'object_type'  => 'order',
+				'object_id'    => (int) $order->get_id(),
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'سفارش دستی #%1$s برای «%2$s» ثبت شد', 'rasadkhaneh' ), $ord_num, $customer_name ?: 'مهمان' ),
+				'details'      => array( 'مشتری' => $customer_name ?: 'مهمان', 'موبایل' => $phone, 'مبلغ کل' => number_format_i18n( (float) $order->get_total() ) ),
+			) );
+		}
 
 		wp_send_json_success(
 			array(
@@ -2468,6 +2644,19 @@ class Rasadkhaneh_API {
 			'' !== $reason ? ' (' . $reason . ')' : ''
 		);
 		$order->add_order_note( $note_txt, 0, true );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'orders',
+				'action'       => 'order_refunded',
+				'severity'     => 'danger',
+				'object_type'  => 'order',
+				'object_id'    => (int) $id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'استرداد وجه به مبلغ %1$s برای سفارش #%2$s ثبت شد', 'rasadkhaneh' ), number_format_i18n( $amount ), $ord_num ),
+				'details'      => array( 'مبلغ استرداد' => number_format_i18n( $amount ), 'دلیل' => $reason ?: '—', 'بازگشت موجودی' => $restock ? 'بله' : 'خیر' ),
+			) );
+		}
 
 		wp_send_json_success(
 			array(
@@ -2587,6 +2776,24 @@ class Rasadkhaneh_API {
 			wp_defer_comment_counting( false );
 		}
 
+		if ( $updated > 0 && class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$bulk_labels = array(
+				'status'             => 'تغییر وضعیت گروهی',
+				'trash'              => 'انتقال گروهی به زباله‌دان',
+				'restore'            => 'بازیابی گروهی از زباله‌دان',
+				'delete_permanently' => 'حذف دائمی گروهی سفارش‌ها',
+			);
+			$b_lbl = $bulk_labels[ $bulk ] ?? $bulk;
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'orders',
+				'action'       => 'orders_bulk_' . $bulk,
+				'severity'     => in_array( $bulk, array( 'trash', 'delete_permanently' ), true ) ? 'danger' : 'warning',
+				'object_type'  => 'order',
+				'object_label' => sprintf( __( '%d سفارش', 'rasadkhaneh' ), $updated ),
+				'summary'      => sprintf( __( '%1$s روی %2$d سفارش اجرا شد', 'rasadkhaneh' ), $b_lbl, $updated ),
+				'details'      => array( 'تعداد موفق' => $updated, 'تعداد ناموفق' => $failed, 'شناسه‌ها' => implode( '، ', array_slice( $ids, 0, 25 ) ) ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'updated'   => $updated,
@@ -3501,6 +3708,19 @@ class Rasadkhaneh_API {
 		}
 
 		$ds = $this->get_customers_dataset();
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$c_name = $ds['rows'][ $key ]['name'] ?? $key;
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'customers',
+				'action'       => 'customer_crm_updated',
+				'severity'     => 'info',
+				'object_type'  => 'customer',
+				'object_id'    => (int) $cid,
+				'object_label' => $c_name,
+				'summary'      => sprintf( __( 'اطلاعات CRM مشتری «%s» به‌روزرسانی شد', 'rasadkhaneh' ), $c_name ),
+				'details'      => array( 'وضعیت VIP' => (string) ( $crm['vipOverride'] ?? 'auto' ), 'برچسب‌ها' => implode( '، ', (array) $crm['tags'] ) ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'tags'          => $crm['tags'],
@@ -3941,6 +4161,22 @@ class Rasadkhaneh_API {
 			wc_delete_product_transients( $product_id );
 		}
 		$this->invalidate_products_cache();
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'products',
+				'action'       => 'product_updated',
+				'severity'     => 'info',
+				'object_type'  => 'product',
+				'object_id'    => (int) $product->get_id(),
+				'object_label' => $product->get_name(),
+				'summary'      => sprintf( __( 'محصول «%s» ویرایش شد', 'rasadkhaneh' ), $product->get_name() ),
+				'details'      => array(
+					'قیمت عادی' => $product->get_regular_price(),
+					'قیمت حراج' => $product->get_sale_price() ?: '—',
+					'موجودی'    => null !== $product->get_stock_quantity() ? $product->get_stock_quantity() : $product->get_stock_status(),
+				),
+			) );
+		}
 		wp_send_json_success( array(
 			'id' => $product->get_id(), 'price' => (float) $product->get_price(),
 			'regularPrice' => (float) $product->get_regular_price(),
@@ -4086,6 +4322,17 @@ class Rasadkhaneh_API {
 		}
 		if ( $updated ) {
 			$this->invalidate_products_cache();
+			if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+				Rasadkhaneh_Activity_Log::record( array(
+					'category'     => 'products',
+					'action'       => 'products_bulk_updated',
+					'severity'     => 'warning',
+					'object_type'  => 'product',
+					'object_label' => sprintf( __( '%d محصول', 'rasadkhaneh' ), $updated ),
+					'summary'      => sprintf( __( 'ویرایش گروهی روی %d محصول اعمال شد', 'rasadkhaneh' ), $updated ),
+					'details'      => array( 'تعداد ویرایش‌شده' => $updated, 'عملیات' => sanitize_key( wp_unslash( $_POST['op'] ?? '' ) ) ),
+				) );
+			}
 		}
 		wp_send_json_success( array( 'updated' => $updated ) );
 	}
@@ -4159,6 +4406,19 @@ class Rasadkhaneh_API {
 			$this->invalidate_products_cache();
 		}
 		$product = wc_get_product( $product_id );
+		if ( $updated && class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$pname = $product ? $product->get_name() : ( '#' . $product_id );
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'products',
+				'action'       => 'variations_bulk_updated',
+				'severity'     => 'warning',
+				'object_type'  => 'product',
+				'object_id'    => (int) $product_id,
+				'object_label' => $pname,
+				'summary'      => sprintf( __( '%1$d متغیر از محصول «%2$s» به‌صورت گروهی ویرایش شد', 'rasadkhaneh' ), $updated, $pname ),
+				'details'      => array( 'تعداد متغیر' => $updated ),
+			) );
+		}
 		wp_send_json_success( array( 'updated' => $updated, 'variations' => $this->get_product_variations( $product ) ) );
 	}
 
@@ -4314,6 +4574,18 @@ class Rasadkhaneh_API {
 		}
 		wc_delete_product_transients( $product_id );
 		$this->invalidate_products_cache();
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'products',
+				'action'       => 'product_duplicated',
+				'severity'     => 'info',
+				'object_type'  => 'product',
+				'object_id'    => (int) $duplicate->get_id(),
+				'object_label' => $duplicate->get_name(),
+				'summary'      => sprintf( __( 'محصول «%s» تکثیر شد', 'rasadkhaneh' ), $duplicate->get_name() ),
+				'details'      => array( 'محصول مبدا' => (int) $product_id, 'محصول جدید' => (int) $duplicate->get_id() ),
+			) );
+		}
 		wp_send_json_success( array( 'id' => $duplicate->get_id(), 'editUrl' => get_edit_post_link( $duplicate->get_id(), 'raw' ) ) );
 	}
 
@@ -4589,6 +4861,17 @@ class Rasadkhaneh_API {
 		}
 		$opts += $sms;
 		update_option( 'rasadkhaneh_settings', $opts + $current );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'settings',
+				'action'       => 'settings_saved',
+				'severity'     => 'warning',
+				'object_type'  => 'settings',
+				'object_label' => 'تنظیمات اصلی',
+				'summary'      => __( 'تنظیمات اصلی افزونه رصدخانه ذخیره شد', 'rasadkhaneh' ),
+				'details'      => array( 'تعداد در صفحه' => $per_page, 'درگاه پیامک' => $sms['sms_driver'] ?? 'none' ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'settings'        => Rasadkhaneh_Admin::settings_for_browser( $opts ),
@@ -4702,6 +4985,17 @@ class Rasadkhaneh_API {
 		}
 		$scope = sanitize_key( wp_unslash( $_POST['scope'] ?? 'all' ) );
 		Rasadkhaneh_Sms_Log::instance()->clear( $scope );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'messages',
+				'action'       => 'sms_logs_cleared',
+				'severity'     => 'danger',
+				'object_type'  => 'sms',
+				'object_label' => 'لاگ پیامک‌ها',
+				'summary'      => __( 'تاریخچه لاگ پیامک‌ها پاک‌سازی شد', 'rasadkhaneh' ),
+				'details'      => array( 'محدوده' => $scope ),
+			) );
+		}
 		wp_send_json_success( array( 'message' => __( 'لاگ پیامک‌ها پاکسازی شد.', 'rasadkhaneh' ) ) );
 	}
 
@@ -4921,6 +5215,19 @@ class Rasadkhaneh_API {
 		$order->calculate_totals( false );
 		$order->save();
 		$order->add_order_note( __( 'اقلام و مبالغ سفارش از طریق رصدخانه ویرایش شد.', 'rasadkhaneh' ), 0, true );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'orders',
+				'action'       => 'order_items_modified',
+				'severity'     => 'warning',
+				'object_type'  => 'order',
+				'object_id'    => (int) $id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'اقلام و مبالغ سفارش #%s ویرایش شد', 'rasadkhaneh' ), $ord_num ),
+				'details'      => array( 'مبلغ نهایی جدید' => number_format_i18n( (float) $order->get_total() ) ),
+			) );
+		}
 
 		wp_send_json_success(
 			array(

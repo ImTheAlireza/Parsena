@@ -985,6 +985,16 @@ class Rasadkhaneh_Print {
 		self::$settings_hash = md5( serialize( $clean ) );
 
 		$resp            = $this->get_browser_payload();
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'print',
+				'action'       => 'print_settings_saved',
+				'severity'     => 'info',
+				'object_type'  => 'print',
+				'object_label' => 'استودیو چاپ',
+				'summary'      => __( 'قالب‌ها و تنظیمات استودیو چاپ ذخیره شد', 'rasadkhaneh' ),
+			) );
+		}
 		$resp['message'] = __( 'تنظیمات استودیو چاپ با موفقیت ذخیره شد.', 'rasadkhaneh' );
 		if ( class_exists( 'Rasadkhaneh_Admin' ) ) {
 			$resp['store'] = Rasadkhaneh_Admin::instance()->get_store_info();
@@ -1011,6 +1021,17 @@ class Rasadkhaneh_Print {
 		self::$settings_hash = md5( serialize( $updated ) );
 
 		$resp            = $this->get_browser_payload();
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'print',
+				'action'       => 'print_settings_reset',
+				'severity'     => 'warning',
+				'object_type'  => 'print',
+				'object_label' => 'استودیو چاپ',
+				'summary'      => sprintf( __( 'تنظیمات استودیو چاپ (%s) به حالت پیش‌فرض بازگردانی شد', 'rasadkhaneh' ), $scope ),
+				'details'      => array( 'بخش' => $scope ),
+			) );
+		}
 		$resp['message'] = __( 'تنظیمات به حالت پیش‌فرض بازگردانی شد.', 'rasadkhaneh' );
 		wp_send_json_success( $resp );
 	}
@@ -1045,6 +1066,24 @@ class Rasadkhaneh_Print {
 			$updated[ $order_id ] = $meta;
 		}
 
+		if ( ! empty( $updated ) && class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$doc_names = array( 'thermal' => 'فیش حرارتی', 'label' => 'برچسب پستی', 'invoice' => 'فاکتور فروش' );
+			$d_lbl     = $doc_names[ $doc_type ] ?? $doc_type;
+			$cnt       = count( $updated );
+			$first_id  = (int) array_key_first( $updated );
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'shipments',
+				'action'       => 'order_printed_' . $doc_type,
+				'severity'     => 'info',
+				'object_type'  => 'order',
+				'object_id'    => 1 === $cnt ? $first_id : 0,
+				'object_label' => 1 === $cnt ? ( '#' . $first_id ) : sprintf( __( '%d سفارش', 'rasadkhaneh' ), $cnt ),
+				'summary'      => 1 === $cnt
+					? sprintf( __( '%1$s سفارش #%2$d چاپ شد', 'rasadkhaneh' ), $d_lbl, $first_id )
+					: sprintf( __( '%1$s برای %2$d سفارش به‌صورت گروهی چاپ شد', 'rasadkhaneh' ), $d_lbl, $cnt ),
+				'details'      => array( 'نوع سند' => $d_lbl, 'تعداد' => $cnt, 'سفارش‌ها' => implode( '، ', array_keys( $updated ) ) ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'docType' => $doc_type,
@@ -1146,6 +1185,19 @@ class Rasadkhaneh_Print {
 		}
 
 		$info = self::get_existing_share_info( $order );
+		if ( ( $need_new || $has_ttl ) && class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'shipments',
+				'action'       => $regenerate ? 'invoice_link_regenerated' : 'invoice_link_created',
+				'severity'     => 'info',
+				'object_type'  => 'order',
+				'object_id'    => (int) $order_id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'لینک اشتراک فاکتور سفارش #%s ایجاد/تمدید شد', 'rasadkhaneh' ), $ord_num ),
+				'details'      => array( 'اعتبار (روز)' => $ttl_days > 0 ? $ttl_days : 'نامحدود' ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'orderId'   => $order_id,
@@ -1171,6 +1223,18 @@ class Rasadkhaneh_Print {
 		$order->delete_meta_data( self::SHARE_CREATED_META );
 		$order->delete_meta_data( self::SHARE_EXPIRES_META );
 		$order->save_meta_data();
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			$ord_num = $order->get_order_number();
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'shipments',
+				'action'       => 'invoice_link_revoked',
+				'severity'     => 'warning',
+				'object_type'  => 'order',
+				'object_id'    => (int) $order_id,
+				'object_label' => '#' . $ord_num,
+				'summary'      => sprintf( __( 'لینک اشتراک فاکتور سفارش #%s باطل شد', 'rasadkhaneh' ), $ord_num ),
+			) );
+		}
 
 		wp_send_json_success(
 			array(

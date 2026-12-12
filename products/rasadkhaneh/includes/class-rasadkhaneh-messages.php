@@ -455,6 +455,16 @@ class Rasadkhaneh_Messages {
 		}
 
 		update_option( self::OPTION_KEY, $clean, false );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'messages',
+				'action'       => 'message_templates_saved',
+				'severity'     => 'info',
+				'object_type'  => 'messages',
+				'object_label' => 'قالب پیام‌ها',
+				'summary'      => __( 'قالب‌های پیامک و پیام‌رسان‌ها ذخیره شد', 'rasadkhaneh' ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'message' => __( 'قالب‌های پیام با موفقیت ذخیره شدند.', 'rasadkhaneh' ),

@@ -336,16 +336,30 @@
       signal: opts.signal
     });
     let json = null;
+    let rawText = '';
     try {
-      json = await res.json();
+      rawText = await res.text();
+      json = JSON.parse(rawText);
     } catch (parseErr) {
-      if (parseErr.name === 'AbortError') throw parseErr;
-      throw new Error(i18n.error || 'پاسخ نامعتبر از سرور دریافت شد.');
+      if (parseErr && parseErr.name === 'AbortError') throw parseErr;
+      const jsonIdx = rawText ? rawText.lastIndexOf('{"success":') : -1;
+      if (jsonIdx > 0) {
+        try {
+          json = JSON.parse(rawText.slice(jsonIdx));
+        } catch (_) {}
+      }
+      if (!json) {
+        console.error('Rasadkhaneh AJAX non-JSON response:', action, res.status, rawText.slice(0, 400));
+        throw new Error(res.status >= 500 ? `خطای سرور (کد ${res.status})؛ لاگ خطاهای PHP را بررسی کنید.` : (i18n.error || 'پاسخ نامعتبر از سرور دریافت شد.'));
+      }
     }
     if (!res.ok || !json || !json.success) {
-      const msg = (json && json.data && json.data.message)
-        ? json.data.message
-        : (json === 0 ? 'اکشن AJAX در وردپرس یافت نشد؛ کش یا افزونه را بررسی کنید.' : (i18n.error || 'خطا در ارتباط با سرور'));
+      let msg = (json && json.data && json.data.message) ? json.data.message : '';
+      if (!msg) {
+        if (json === 0) msg = 'اکشن AJAX در وردپرس یافت نشد؛ کش یا افزونه را بررسی کنید.';
+        else if (json === -1) msg = 'نشست امنیتی منقضی شده است؛ لطفاً صفحه را رفرش کنید.';
+        else msg = i18n.error || 'خطا در ارتباط با سرور';
+      }
       throw Object.assign(new Error(msg), { status: res.status });
     }
     return json.data;
@@ -2266,8 +2280,8 @@
                     <div class="od-ship-picker">
                       ${o.items.map(it => `
                         <div class="od-ship-pick-row">
-                          <label><input type="checkbox" class="od-ship-pick-cb" value="${esc(it.itemId || it.id || 0)}"><span>${esc(it.name)}</span></label>
-                          <input type="number" class="od-ship-pick-qty num" min="1" max="${Math.max(1, Number(it.qty) || 1)}" value="${Math.max(1, Number(it.qty) || 1)}">
+                          <label><input type="checkbox" class="od-ship-pick-cb" value="${esc(it.itemId || it.id || 0)}"><span>${esc(it.n || it.name || '')}</span></label>
+                          <input type="number" class="od-ship-pick-qty num" min="1" max="${Math.max(1, Number(it.q ?? it.qty) || 1)}" value="${Math.max(1, Number(it.q ?? it.qty) || 1)}">
                         </div>
                       `).join('')}
                     </div>
@@ -2575,12 +2589,25 @@
 
   /* ================= Toast ================= */
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, type = 'auto') {
+    const box = $('#toast');
     const el = $('#toastMsg');
-    if (el) el.textContent = msg;
-    $('#toast')?.classList.add('show');
+    const text = String(msg || '');
+    const isErr = type === 'error' || (type === 'auto' && /(دسترسی|غیرمجاز|ممنوع)/.test(text) && !/موفق/.test(text))
+      || (type === 'auto' && /^(خطا|خطایی|نامعتبر|یافت نشد|منقضی|نشست)/.test(text.trim()));
+    if (el) el.textContent = text;
+    if (box) {
+      box.classList.toggle('is-error', isErr);
+      const svg = box.querySelector('svg');
+      if (svg) {
+        svg.innerHTML = isErr
+          ? '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/>'
+          : '<path d="M20 6L9 17l-5-5"/>';
+      }
+      box.classList.add('show');
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => $('#toast')?.classList.remove('show'), 2800);
+    toastTimer = setTimeout(() => $('#toast')?.classList.remove('show'), isErr ? 3600 : 2800);
   }
 
   /* ================= Order Actions (Status, Note, Details, Tracking, Refund, Restore, Trash) ================= */
@@ -2897,6 +2924,10 @@
 
   /* ================= Quick Order Creation Drawer ================= */
   function openQuickOrderDrawer() {
+    if (!canCap('rh_view_orders')) {
+      toast('شما دسترسی لازم برای ثبت سفارش را ندارید.', 'error');
+      return;
+    }
     closeFloatingPortals();
     $('#quickOrderDrawer')?.classList.add('open');
     $('#quickOrderScrim')?.classList.add('show');
@@ -3535,7 +3566,7 @@
 
   /* ================= Section Navigation ================= */
   function switchSection(name, pushHistory = true) {
-    const allowed = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'settings'];
+    const allowed = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'activity-log', 'settings'];
     if (!allowed.includes(name)) name = 'orders';
     if (typeof canAccessSection === 'function' && !canAccessSection(name)) {
       const fallback = typeof getFirstAllowedSection === 'function' ? getFirstAllowedSection() : null;
@@ -3573,7 +3604,7 @@
 
     updateBulkBar();
 
-    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', messages: 'مدیریت پیام‌ها', 'print-studio': 'استودیو چاپ', settings: 'تنظیمات' };
+    const titles = { orders: 'سفارش‌ها', customers: 'مشتریان', products: 'محصولات', reports: 'گزارش‌ها', tracking: 'پیگیری سفارش', telegram: 'پیام‌رسان‌ها', messages: 'مدیریت پیام‌ها', 'print-studio': 'استودیو چاپ', 'activity-log': 'گزارش فعالیت‌ها', settings: 'تنظیمات' };
     const crumb = document.querySelector('.crumbs .crumb-text');
     if (crumb) crumb.textContent = titles[name] || 'رصدخانه';
 
@@ -3586,6 +3617,7 @@
     }
     if (name === 'print-studio' && window.RasadkhanehPrintStudio) window.RasadkhanehPrintStudio.onOpen();
     if (name === 'messages' && window.RasadkhanehMessagesStudio) window.RasadkhanehMessagesStudio.onOpen();
+    if (name === 'activity-log') loadActivityLogs(1);
     if (name === 'orders') setTimeout(renderKpiCharts, 50);
   }
 
@@ -3876,8 +3908,8 @@
             ${p.phone ? `<a class="cd-act" href="tel:${esc(enDigits(p.phone))}">تماس</a>` : ''}
             ${p.email ? `<a class="cd-act" href="mailto:${esc(p.email)}">ایمیل</a>` : ''}
             ${p.editUrl ? `<a class="cd-act" href="${esc(p.editUrl)}" target="_blank" rel="noopener">کاربر وردپرس</a>` : ''}
-            <button type="button" class="cd-act" data-cd-all-orders>همه سفارش‌ها</button>
-            <button type="button" class="cd-act is-cta" data-cust-quick-order>سفارش سریع</button>
+            ${canCap('rh_view_orders') ? '<button type="button" class="cd-act" data-cd-all-orders>همه سفارش‌ها</button>' : ''}
+            ${canCap('rh_view_orders') ? '<button type="button" class="cd-act is-cta" data-cust-quick-order>سفارش سریع</button>' : ''}
           </div>
         </div>
 
@@ -4514,12 +4546,12 @@
             <div class="rh-skel pill" aria-hidden="true"></div><div class="muted">در حال دریافت سفارش‌ها…</div>
           </div>
         </section>
-        ${isVar && canOrder ? `<label class="pd-order-var">متغیر سفارش سریع <div class="select"><select id="pdOrderVariation"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></label>` : ''}
+        ${isVar && canOrder && canCap('rh_view_orders') ? `<label class="pd-order-var">متغیر سفارش سریع <div class="select"><select id="pdOrderVariation"><option value="">انتخاب متغیر…</option>${available.map(v => `<option value="${v.id}">${esc(v.label || '#' + v.id)}</option>`).join('')}</select><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></label>` : ''}
       </div>
       <div class="d-foot pd-foot">
         <button type="submit" form="pdQuickForm" class="btn primary pd-foot-save">ذخیره تغییرات</button>
         <div class="pd-foot-sub">
-          <button type="button" class="btn" data-pd-add-to-qo ${canOrder ? '' : 'disabled'}>سفارش سریع</button>
+          ${canCap('rh_view_orders') ? `<button type="button" class="btn" data-pd-add-to-qo ${canOrder ? '' : 'disabled'}>سفارش سریع</button>` : ''}
           <button type="button" class="btn" data-pd-duplicate>تکثیر</button>
           ${p.editUrl ? `<a class="btn" href="${esc(p.editUrl)}" target="_blank" rel="noopener">ووکامرس ↗</a>` : ''}
         </div>
@@ -8076,7 +8108,7 @@
     const note = $('#odTrkNote')?.value.trim() || '';
     const notify = $('#odTrkNotify')?.checked ? 1 : 0;
     const markCompleted = $('#odTrkComplete')?.checked ? 1 : 0;
-    if (!code) { toast('کد رهگیری مرسوله را وارد کنید'); return; }
+    if (!code) { toast('کد رهگیری مرسوله را وارد کنید', 'error'); return; }
     const picked = [];
     $$('#odAddShipmentForm .od-ship-pick-row').forEach(row => {
       const cb = row.querySelector('.od-ship-pick-cb');
@@ -8097,21 +8129,22 @@
       });
       if (data && data.order) {
         renderOrderPage(data.order);
-        const idx = state.orders.findIndex(x => Number(x.id) === Number(orderId));
+        const rows = Array.isArray(state.rows) ? state.rows : [];
+        const idx = rows.findIndex(x => Number(x.id) === Number(orderId));
         if (idx >= 0) {
-          state.orders[idx].trackingCode = data.order.trackingCode;
-          state.orders[idx].trackingCarrier = data.order.trackingCarrier;
-          state.orders[idx].shipments = data.order.shipments;
-          state.orders[idx].shipmentsCount = (data.order.shipments || []).length;
-          state.orders[idx].status = data.order.status;
-          state.orders[idx].statusLabel = data.order.statusLabel;
-          renderOrders();
+          rows[idx].trackingCode = data.order.trackingCode;
+          rows[idx].trackingCarrier = data.order.trackingCarrier;
+          rows[idx].shipments = data.order.shipments;
+          rows[idx].shipmentsCount = (data.order.shipments || []).length;
+          rows[idx].status = data.order.status;
+          rows[idx].statusLabel = data.order.statusLabel;
+          renderTable();
         }
       }
       toast('مرسوله جدید با موفقیت ثبت شد');
     } catch (err) {
       console.error(err);
-      toast(err.message || 'خطا در ثبت مرسوله');
+      toast(err.message || 'خطا در ثبت مرسوله', 'error');
     }
   }
 
@@ -8122,18 +8155,19 @@
       const data = await api('rasadkhaneh_delete_shipment', { order_id: orderId, shipment_id: shipmentId });
       if (data && data.order) {
         renderOrderPage(data.order);
-        const idx = state.orders.findIndex(x => Number(x.id) === Number(orderId));
+        const rows = Array.isArray(state.rows) ? state.rows : [];
+        const idx = rows.findIndex(x => Number(x.id) === Number(orderId));
         if (idx >= 0) {
-          state.orders[idx].trackingCode = data.order.trackingCode;
-          state.orders[idx].shipments = data.order.shipments;
-          state.orders[idx].shipmentsCount = (data.order.shipments || []).length;
-          renderOrders();
+          rows[idx].trackingCode = data.order.trackingCode;
+          rows[idx].shipments = data.order.shipments;
+          rows[idx].shipmentsCount = (data.order.shipments || []).length;
+          renderTable();
         }
       }
       toast('مرسوله حذف شد');
     } catch (err) {
       console.error(err);
-      toast(err.message || 'خطا در حذف مرسوله');
+      toast(err.message || 'خطا در حذف مرسوله', 'error');
     }
   }
 
@@ -8167,6 +8201,7 @@
       telegram: 'rh_manage_messages',
       messages: 'rh_manage_messages',
       'print-studio': 'rh_manage_print',
+      'activity-log': 'rh_manage_settings',
       settings: 'rh_manage_settings'
     };
   }
@@ -8520,6 +8555,188 @@
     }, 280);
   });
 
-  setTimeout(() => { applyRolePermissions(); if (canCap('rh_manage_roles')) loadRolesMatrix(false); }, 120);
+  /* ==================== Activity Log (Audit Trail) UI ==================== */
+  const actState = { page: 1, totalPages: 1, category: 'all', severity: 'all', userId: 0, days: 'all', search: '' };
+
+  function renderActivityDetails(details) {
+    if (!details || typeof details !== 'object') return '';
+    const blocks = [];
+    if (details.before && details.after && typeof details.before === 'object' && typeof details.after === 'object') {
+      const keys = Array.from(new Set([...Object.keys(details.before), ...Object.keys(details.after)]));
+      keys.forEach(k => {
+        blocks.push(`<div class="act-diff"><span>${esc(k)}:</span> <span class="old">${esc(String(details.before[k] ?? '—'))}</span> <span>⟵</span> <span class="new">${esc(String(details.after[k] ?? '—'))}</span></div>`);
+      });
+    }
+    Object.entries(details).forEach(([k, v]) => {
+      if (k === 'before' || k === 'after' || v === '' || v === null || v === undefined) return;
+      const valStr = typeof v === 'object' ? JSON.stringify(v) : String(v);
+      blocks.push(`<div class="act-kv"><span>${esc(k)}:</span> <b>${esc(valStr)}</b></div>`);
+    });
+    if (!blocks.length) return '';
+    return `<div class="act-details"><div class="act-details-box">${blocks.join('')}</div></div>`;
+  }
+
+  async function loadActivityLogs(page = 1) {
+    if (!canCap('rh_manage_settings')) return;
+    actState.page = Math.max(1, Number(page) || 1);
+    const listEl = $('#activityLogList');
+    if (listEl) listEl.innerHTML = '<div class="act-empty">در حال دریافت گزارش فعالیت‌ها…</div>';
+    try {
+      const data = await api('rasadkhaneh_get_activity_logs', {
+        page: actState.page,
+        per_page: 25,
+        category: actState.category,
+        severity: actState.severity,
+        user_id: actState.userId,
+        days: actState.days,
+        search: actState.search
+      });
+      renderActivityLogs(data);
+    } catch (err) {
+      if (listEl) listEl.innerHTML = `<div class="act-empty" style="color:var(--danger)">${esc(err.message || 'خطا در دریافت گزارش فعالیت‌ها')}</div>`;
+    }
+  }
+
+  function renderActivityLogs(data) {
+    const listEl = $('#activityLogList');
+    const pager = $('#activityLogPager');
+    if (!listEl || !data) return;
+
+    const st = data.stats || {};
+    if ($('#actStatToday')) $('#actStatToday').textContent = fa(st.today || 0);
+    if ($('#actStatActors')) $('#actStatActors').textContent = fa(st.actors || 0);
+    if ($('#actStatSensitive')) $('#actStatSensitive').textContent = fa(st.sensitive || 0);
+    if ($('#actStatTotal')) $('#actStatTotal').textContent = fa(st.totalAll || 0);
+
+    const userSel = $('#actUserFilter');
+    if (userSel && Array.isArray(data.actors)) {
+      const prevVal = String(actState.userId || 0);
+      userSel.innerHTML = '<option value="0">همه کاربران</option>' + data.actors.map(a =>
+        `<option value="${a.id}" ${String(a.id) === prevVal ? 'selected' : ''}>${esc(a.name)}${a.role ? ' (' + esc(a.role) + ')' : ''}</option>`
+      ).join('');
+    }
+
+    const items = Array.isArray(data.items) ? data.items : [];
+    actState.totalPages = Math.max(1, Number(data.totalPages) || 1);
+
+    if (!items.length) {
+      listEl.innerHTML = '<div class="act-empty">هیچ فعالیتی مطابق با فیلترهای انتخاب‌شده ثبت نشده است.</div>';
+      if (pager) pager.hidden = true;
+      return;
+    }
+
+    listEl.innerHTML = items.map(it => {
+      const detailsHtml = renderActivityDetails(it.details);
+      const hasDetails = !!detailsHtml;
+      const objChip = it.objectLabel
+        ? (it.objectType === 'order' && it.objectId > 0 && canCap('rh_view_orders')
+          ? `<button type="button" class="act-obj-btn num" data-act-open-order="${it.objectId}" title="باز کردن سفارش">${esc(it.objectLabel)} ↗</button>`
+          : `<span class="act-badge num">${esc(it.objectLabel)}</span>`)
+        : '';
+      return `
+        <div class="act-row${hasDetails ? ' has-details' : ''}" data-act-row="${it.id}">
+          <div class="act-row-main">
+            <div class="act-actor">
+              <div class="act-av" aria-hidden="true">${esc(it.userInitial || 'ک')}</div>
+              <div class="act-actor-txt">
+                <b title="${esc(it.userName)}">${esc(it.userName || 'سیستم')}</b>
+                <small title="${esc(it.userRole)}">${esc(it.userRole || '—')}</small>
+              </div>
+            </div>
+            <div class="act-body">
+              <div class="act-summary">${esc(it.summary || it.action)}</div>
+              <div class="act-tags">
+                <span class="act-badge sev-${esc(it.severity || 'info')}">${esc(it.categoryLabel || it.category)}</span>
+                ${objChip}
+                ${hasDetails ? '<span class="act-badge" style="opacity:.75">جزئیات ▾</span>' : ''}
+              </div>
+            </div>
+            <div class="act-meta">
+              <span class="act-time num">${esc(it.date || '')} · ${esc(it.time || '')}</span>
+              <span class="act-rel">${esc(it.rel || '')}</span>
+              ${it.ip ? `<span class="act-ip">${esc(it.ip)}</span>` : ''}
+            </div>
+          </div>
+          ${detailsHtml}
+        </div>`;
+    }).join('');
+
+    if (pager) {
+      pager.hidden = data.total <= 25 && actState.page === 1;
+      if ($('#actPagerInfo')) $('#actPagerInfo').textContent = `صفحه ${fa(actState.page)} از ${fa(actState.totalPages)} · مجموع ${fa(data.total || 0)} رکورد`;
+      if ($('#actPrevBtn')) $('#actPrevBtn').disabled = actState.page <= 1;
+      if ($('#actNextBtn')) $('#actNextBtn').disabled = actState.page >= actState.totalPages;
+    }
+  }
+
+  let actSearchTimer = null;
+  $('#actSearchInput')?.addEventListener('input', e => {
+    actState.search = e.target.value.trim();
+    clearTimeout(actSearchTimer);
+    actSearchTimer = setTimeout(() => loadActivityLogs(1), 280);
+  });
+  $('#actCategoryFilter')?.addEventListener('change', e => { actState.category = e.target.value || 'all'; loadActivityLogs(1); });
+  $('#actUserFilter')?.addEventListener('change', e => { actState.userId = Number(e.target.value) || 0; loadActivityLogs(1); });
+  $('#actSeverityFilter')?.addEventListener('change', e => { actState.severity = e.target.value || 'all'; loadActivityLogs(1); });
+  $('#actDaysFilter')?.addEventListener('change', e => { actState.days = e.target.value || 'all'; loadActivityLogs(1); });
+  $('#actRefreshBtn')?.addEventListener('click', () => loadActivityLogs(actState.page));
+  $('#actPrevBtn')?.addEventListener('click', () => { if (actState.page > 1) loadActivityLogs(actState.page - 1); });
+  $('#actNextBtn')?.addEventListener('click', () => { if (actState.page < actState.totalPages) loadActivityLogs(actState.page + 1); });
+
+  $('#actExportBtn')?.addEventListener('click', async () => {
+    try {
+      const res = await api('rasadkhaneh_export_activity_logs_csv', {
+        category: actState.category, severity: actState.severity,
+        user_id: actState.userId, days: actState.days, search: actState.search
+      });
+      if (res && res.csv) {
+        const bytes = Uint8Array.from(atob(res.csv), c => c.charCodeAt(0));
+        const blob = new Blob([bytes], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = res.filename || 'rasadkhaneh-activity-log.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast('خروجی CSV گزارش فعالیت‌ها آماده شد');
+      }
+    } catch (err) {
+      toast(err.message || 'خطا در دریافت خروجی CSV', 'error');
+    }
+  });
+
+  $('#actClearOldBtn')?.addEventListener('click', async () => {
+    const scope = window.confirm('آیا می‌خواهید تمام لاگ‌های قدیمی‌تر از ۳۰ روز پاک‌سازی شوند؟\n(برای پاک‌سازی کامل، کلید Cancel را بزنید)')
+      ? 'old'
+      : (window.confirm('هشدار: تمام تاریخچه فعالیت‌ها برای همیشه پاک شود؟') ? 'all' : '');
+    if (!scope) return;
+    try {
+      const res = await api('rasadkhaneh_clear_activity_logs', { scope });
+      toast((res && res.message) || 'پاک‌سازی انجام شد');
+      loadActivityLogs(1);
+    } catch (err) {
+      toast(err.message || 'خطا در پاک‌سازی لاگ‌ها', 'error');
+    }
+  });
+
+  $('#activityLogList')?.addEventListener('click', e => {
+    const ordBtn = e.target.closest('[data-act-open-order]');
+    if (ordBtn) {
+      e.stopPropagation();
+      const oid = Number(ordBtn.dataset.actOpenOrder) || 0;
+      if (oid) {
+        switchSection('orders');
+        setTimeout(() => openOrderView(oid), 80);
+      }
+      return;
+    }
+    const row = e.target.closest('.act-row.has-details');
+    if (row) row.classList.toggle('is-open');
+  });
+
+  applyRolePermissions();
+  if (canCap('rh_manage_roles')) setTimeout(() => loadRolesMatrix(false), 60);
 
 })();

@@ -289,10 +289,19 @@ class Rasadkhaneh_Sms_Log {
 		if ( ! is_array( $tokens ) ) {
 			$tokens = array();
 		}
-		$created_ts = strtotime( (string) ( $row['created_at'] ?? '' ) );
+		$raw_dt = (string) ( $row['created_at'] ?? '' );
+		$created_ts = 0;
+		if ( '' !== $raw_dt ) {
+			if ( class_exists( 'Rasadkhaneh_Date' ) ) {
+				$dt_obj = DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', $raw_dt, Rasadkhaneh_Date::timezone() );
+				$created_ts = $dt_obj ? $dt_obj->getTimestamp() : (int) strtotime( $raw_dt );
+			} else {
+				$created_ts = (int) strtotime( $raw_dt );
+			}
+		}
 		$date_label = $created_ts
-			? ( class_exists( 'Rasadkhaneh_Date' ) ? Rasadkhaneh_Date::format_jalali( $created_ts, 'Y/m/d H:i' ) : date_i18n( 'Y/m/d H:i', $created_ts ) )
-			: (string) ( $row['created_at'] ?? '' );
+			? ( class_exists( 'Rasadkhaneh_Date' ) ? Rasadkhaneh_Date::format( $created_ts, 'full', true ) : date_i18n( 'Y/m/d H:i', $created_ts ) )
+			: $raw_dt;
 
 		return array(
 			'id'            => (int) ( $row['id'] ?? 0 ),

@@ -24,6 +24,16 @@ $currency_sym = function_exists( 'get_woocommerce_currency_symbol' )
 if ( '' === $currency_sym ) {
 	$currency_sym = __( 'تومان', 'rasadkhaneh' );
 }
+$rh_caps = class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::current_user_caps() : array();
+$rh_can  = static function ( $cap ) use ( $rh_caps ) {
+	if ( empty( $rh_caps ) ) {
+		return current_user_can( 'manage_woocommerce' );
+	}
+	return ! empty( $rh_caps[ $cap ] );
+};
+$rh_hide = static function ( $allowed ) {
+	return $allowed ? '' : ' style="display:none"';
+};
 ?>
 <div class="rasadkhaneh-wrap">
 <div class="rasadkhaneh-root wp-exclude-emoji" data-theme="light" data-density="comfortable" id="rasadkhanehRoot" dir="rtl" lang="fa">
@@ -37,7 +47,8 @@ if ( '' === $currency_sym ) {
     var h = (window.location.hash || '').replace(/^#/, '');
     var s = localStorage.getItem('rh-active-section') || '';
     var target = h || s;
-    if (target && target !== 'orders' && ['customers','products','reports','tracking','telegram','messages','print-studio','settings'].indexOf(target) !== -1) {
+    var hasOrdersCap = <?php echo $rh_can( 'rh_view_orders' ) ? 'true' : 'false'; ?>;
+    if (!hasOrdersCap || (target && target !== 'orders' && ['customers','products','reports','tracking','telegram','messages','print-studio','activity-log','settings'].indexOf(target) !== -1)) {
       r.classList.add('rh-booting');
     }
   } catch (e) {}
@@ -56,48 +67,52 @@ if ( '' === $currency_sym ) {
 
     <div class="nav-label">منوی اصلی</div>
     <nav class="nav" aria-label="ناوبری اصلی">
-      <a href="#orders" data-section="orders" aria-current="page">
+      <a href="#orders" data-section="orders" aria-current="page"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg>
         <span>سفارش‌ها</span>
         <span class="count num" id="navOrdersCount">…</span>
       </a>
-      <a href="#products" data-section="products">
+      <a href="#products" data-section="products"<?php echo $rh_hide( $rh_can( 'rh_manage_products' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3.3 8.3L12 13l8.7-4.7M12 21v-8"/></svg>
         <span>محصولات</span>
       </a>
-      <a href="#customers" data-section="customers">
+      <a href="#customers" data-section="customers"<?php echo $rh_hide( $rh_can( 'rh_view_customers' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3.2 3.2 0 010 6"/></svg>
         <span>مشتریان</span>
       </a>
-      <a href="#reports" data-section="reports">
+      <a href="#reports" data-section="reports"<?php echo $rh_hide( $rh_can( 'rh_view_reports' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-6M22 19H2"/></svg>
         <span>گزارش‌ها</span>
       </a>
-      <a href="#tracking" data-section="tracking">
+      <a href="#tracking" data-section="tracking"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v3l2 1.5"/></svg>
         <span>پیگیری سفارش</span>
       </a>
-      <a href="#telegram" data-section="telegram">
+      <a href="#telegram" data-section="telegram"<?php echo $rh_hide( $rh_can( 'rh_manage_messages' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
         <span>پیام‌رسان‌ها</span>
       </a>
-      <a href="#messages" data-section="messages">
+      <a href="#messages" data-section="messages"<?php echo $rh_hide( $rh_can( 'rh_manage_messages' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg>
         <span>مدیریت پیام‌ها</span>
       </a>
-      <a href="#print-studio" data-section="print-studio">
+      <a href="#print-studio" data-section="print-studio"<?php echo $rh_hide( $rh_can( 'rh_manage_print' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/></svg>
         <span>استودیو چاپ</span>
       </a>
 
-      <div class="nav-label" id="navLabelConfig">پیکربندی</div>
-      <a href="#settings" data-section="settings">
+      <div class="nav-label" id="navLabelConfig"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) || $rh_can( 'rh_manage_roles' ) ); ?>>پیکربندی</div>
+      <a href="#activity-log" data-section="activity-log"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) ); ?>>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        <span>گزارش فعالیت‌ها</span>
+      </a>
+      <a href="#settings" data-section="settings"<?php echo $rh_hide( $rh_can( 'rh_manage_settings' ) || $rh_can( 'rh_manage_roles' ) ); ?>>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9 2 2 0 11-2.8 2.8 1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5 2 2 0 11-4 0 1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3 2 2 0 11-2.8-2.8 1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1 2 2 0 110-4 1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9 2 2 0 112.8-2.8 1.7 1.7 0 001.9.3 1.7 1.7 0 001-1.5 2 2 0 114 0 1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3 2 2 0 112.8 2.8 1.7 1.7 0 00-.3 1.9 1.7 1.7 0 001.5 1 2 2 0 110 4 1.7 1.7 0 00-1.5 1z"/></svg>
         <span>تنظیمات</span>
       </a>
     </nav>
 
-    <div class="promo" id="sidebarPromo">
+    <div class="promo" id="sidebarPromo"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) ); ?>>
       <b>در حال بررسی سفارش‌ها…</b>
       <p>وضعیت سفارش‌های نیازمند اقدام بررسی می‌شود.</p>
       <button type="button" data-go="pending">بررسی سفارش‌ها</button>
@@ -122,7 +137,7 @@ if ( '' === $currency_sym ) {
         <button type="button" class="circle" id="densityBtn" title="چگالی جدول (راحت / فشرده)" aria-label="چگالی جدول" aria-pressed="false">
           <svg id="densityIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
-        <button type="button" class="circle accent" id="newOrderBtn" title="ثبت سفارش سریع (تلفنی / دستی)" aria-label="ثبت سفارش جدید">
+        <button type="button" class="circle accent" id="newOrderBtn" title="ثبت سفارش سریع (تلفنی / دستی)" aria-label="ثبت سفارش جدید"<?php echo $rh_hide( $rh_can( 'rh_view_orders' ) ); ?>>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
         </button>
         <div class="me">
@@ -1401,6 +1416,98 @@ if ( '' === $currency_sym ) {
       <?php require RASADKHANEH_PATH . 'templates/messages-studio.php'; ?>
 
       <!-- ==================== SETTINGS SECTION (CLEAN ACCORDION UX) ==================== -->
+      <section id="section-activity-log" class="app-section" aria-label="گزارش فعالیت‌ها">
+        <div class="pagehead">
+          <div>
+            <h1>گزارش فعالیت‌ها</h1>
+            <p>ثبت لحظه‌ای تمامی تغییرات تیم روی سفارش‌ها، محصولات، مرسوله‌ها، تنظیمات و سطوح دسترسی</p>
+          </div>
+          <div class="acts">
+            <button type="button" class="btn" id="actRefreshBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></svg>
+              به‌روزرسانی
+            </button>
+            <button type="button" class="btn" id="actExportBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4M4 20h16"/></svg>
+              خروجی CSV
+            </button>
+            <button type="button" class="btn" id="actClearOldBtn" style="color:var(--danger)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+              پاک‌سازی لاگ‌ها
+            </button>
+          </div>
+        </div>
+
+        <div class="act-kpis">
+          <div class="act-kpi">
+            <span>فعالیت‌های امروز</span>
+            <b class="num" id="actStatToday">—</b>
+          </div>
+          <div class="act-kpi">
+            <span>اعضای فعال امروز</span>
+            <b class="num" id="actStatActors">—</b>
+          </div>
+          <div class="act-kpi is-warn">
+            <span>عملیات حساس امروز</span>
+            <b class="num" id="actStatSensitive">—</b>
+          </div>
+          <div class="act-kpi">
+            <span>کل رکوردهای ثبت‌شده</span>
+            <b class="num" id="actStatTotal">—</b>
+          </div>
+        </div>
+
+        <div class="card act-card">
+          <div class="act-toolbar">
+            <div class="act-search-wrap">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input type="search" id="actSearchInput" class="rh-ctl-input" placeholder="جستجو در شرح، شماره سفارش، نام کاربر یا IP…" autocomplete="off">
+            </div>
+            <select id="actCategoryFilter" class="rh-ctl-input" aria-label="فیلتر بخش">
+              <option value="all">همه بخش‌ها</option>
+              <option value="orders">سفارش‌ها</option>
+              <option value="shipments">مرسوله و چاپ</option>
+              <option value="receipts">فیش واریزی</option>
+              <option value="products">محصولات</option>
+              <option value="customers">مشتریان</option>
+              <option value="messages">پیام‌رسان و پیامک</option>
+              <option value="print">استودیو چاپ</option>
+              <option value="settings">تنظیمات</option>
+              <option value="roles">سطوح دسترسی</option>
+            </select>
+            <select id="actUserFilter" class="rh-ctl-input" aria-label="فیلتر کاربر">
+              <option value="0">همه کاربران</option>
+            </select>
+            <select id="actSeverityFilter" class="rh-ctl-input" aria-label="سطح اهمیت">
+              <option value="all">همه سطوح</option>
+              <option value="info">اطلاع‌رسانی</option>
+              <option value="success">موفق / ثبت</option>
+              <option value="warning">تغییر مهم</option>
+              <option value="danger">حذف / حساس</option>
+            </select>
+            <select id="actDaysFilter" class="rh-ctl-input" aria-label="بازه زمانی">
+              <option value="all">همه زمان‌ها</option>
+              <option value="today">امروز</option>
+              <option value="7">۷ روز اخیر</option>
+              <option value="30">۳۰ روز اخیر</option>
+              <option value="90">۹۰ روز اخیر</option>
+            </select>
+          </div>
+
+          <div id="activityLogList" class="act-list">
+            <div class="act-empty">در حال بارگذاری گزارش فعالیت‌ها…</div>
+          </div>
+
+          <div id="activityLogPager" class="act-pager" hidden>
+            <span class="muted num" id="actPagerInfo"></span>
+            <div class="act-pager-btns">
+              <button type="button" class="btn" id="actPrevBtn">صفحه قبل</button>
+              <button type="button" class="btn" id="actNextBtn">صفحه بعد</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="section-settings" class="app-section">
         <div class="pagehead">
           <div>

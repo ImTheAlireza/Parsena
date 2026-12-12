@@ -218,6 +218,17 @@ class Rasadkhaneh_Card_To_Card {
 			wp_send_json_error( array( 'message' => __( 'داده تنظیمات نامعتبر است.', 'rasadkhaneh' ) ), 400 );
 		}
 		$saved = self::save_settings( $decoded );
+		if ( class_exists( 'Rasadkhaneh_Activity_Log' ) ) {
+			Rasadkhaneh_Activity_Log::record( array(
+				'category'     => 'settings',
+				'action'       => 'c2c_settings_saved',
+				'severity'     => 'warning',
+				'object_type'  => 'settings',
+				'object_label' => 'کارت‌به‌کارت',
+				'summary'      => __( 'تنظیمات درگاه کارت‌به‌کارت و شماره کارت‌ها ذخیره شد', 'rasadkhaneh' ),
+				'details'      => array( 'تعداد کارت‌ها' => is_array( $saved['cards'] ?? null ) ? count( $saved['cards'] ) : 0 ),
+			) );
+		}
 		wp_send_json_success(
 			array(
 				'settings' => $saved,
