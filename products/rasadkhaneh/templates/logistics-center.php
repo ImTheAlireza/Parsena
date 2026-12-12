@@ -32,25 +32,6 @@ if ( ! defined( 'ABSPATH' ) ) {
           </div>
         </div>
 
-        <div class="logi-kpis">
-          <div class="logi-kpi">
-            <span>صف صدور بارکد (بدون مرسوله)</span>
-            <b class="num" id="logiKpiQueue">—</b>
-          </div>
-          <div class="logi-kpi is-ok">
-            <span>بارکد صادرشده امروز</span>
-            <b class="num" id="logiKpiToday">—</b>
-          </div>
-          <div class="logi-kpi">
-            <span>مرسوله‌های در مسیر</span>
-            <b class="num" id="logiKpiTransit">—</b>
-          </div>
-          <div class="logi-kpi">
-            <span>تحویل‌شده به مشتری</span>
-            <b class="num" id="logiKpiDelivered">—</b>
-          </div>
-        </div>
-
         <div class="card logi-card">
           <div class="logi-bar">
             <div class="logi-tabs" id="logiTabs" role="tablist">

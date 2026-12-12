@@ -17,6 +17,7 @@ class Rasadkhaneh_API {
 	private function __construct() {
 		$actions = array(
 			'rasadkhaneh_get_orders',
+			'rasadkhaneh_get_kanban',
 			'rasadkhaneh_get_order',
 			'rasadkhaneh_get_orders_batch',
 			'rasadkhaneh_get_stats',
@@ -1767,6 +1768,88 @@ class Rasadkhaneh_API {
 				'total'         => $total,
 				'page'          => $page,
 				'perPage'       => $per_page,
+				'statusCounts'  => $status_counts,
+				'latestOrderId' => $this->get_latest_order_id(),
+			)
+		);
+	}
+
+
+	public function rasadkhaneh_get_kanban() {
+		$this->verify( 'rh_view_orders' );
+
+		$per_col = absint( $_POST['per_col'] ?? 15 );
+		if ( $per_col < 1 ) {
+			$per_col = 15;
+		} elseif ( $per_col > 50 ) {
+			$per_col = 50;
+		}
+		$page       = max( 1, absint( $_POST['page'] ?? 1 ) );
+		$raw_params = wp_unslash( $_POST );
+
+		$wc_statuses = Rasadkhaneh_Admin::order_statuses();
+		$all_slugs   = array();
+		foreach ( array_keys( $wc_statuses ) as $k ) {
+			$sl = preg_replace( '/^wc-/', '', $k );
+			$sl = ( 'on-hold' === $sl ) ? 'onhold' : $sl;
+			if ( ! in_array( $sl, array( 'draft', 'checkout-draft', 'trash', 'auto-draft' ), true ) ) {
+				$all_slugs[] = $sl;
+			}
+		}
+
+		$req_raw = sanitize_text_field( wp_unslash( $_POST['statuses'] ?? '' ) );
+		if ( '' !== $req_raw ) {
+			$req_slugs = array_values( array_filter( array_map( 'trim', explode( ',', $req_raw ) ) ) );
+			$target_slugs = array_values( array_intersect( $req_slugs, $all_slugs ) );
+			if ( empty( $target_slugs ) ) {
+				$target_slugs = $all_slugs;
+			}
+		} else {
+			$target_slugs = $all_slugs;
+		}
+
+		$columns       = array();
+		$cust_cache    = array();
+		$product_cache = array();
+
+		foreach ( $target_slugs as $slug ) {
+			$col_params           = $raw_params;
+			$col_params['status'] = $slug;
+			$args                 = $this->build_orders_query_args( $col_params );
+			$args['limit']        = $per_col;
+			$args['paged']        = $page;
+			$args['paginate']     = true;
+
+			$res    = wc_get_orders( $args );
+			$total  = ( is_object( $res ) && isset( $res->total ) ) ? (int) $res->total : 0;
+			$orders = ( is_object( $res ) && isset( $res->orders ) ) ? $res->orders : array();
+
+			$rows        = array();
+			$page_amount = 0.0;
+			foreach ( $orders as $ord ) {
+				if ( ! $this->is_real_order( $ord ) ) {
+					continue;
+				}
+				$row          = $this->order_to_row( $ord, $cust_cache, $product_cache );
+				$page_amount += (float) ( $row['total'] ?? 0 );
+				$rows[]       = $row;
+			}
+
+			$columns[ $slug ] = array(
+				'orders'      => $rows,
+				'total'       => $total,
+				'page'        => $page,
+				'perCol'      => $per_col,
+				'hasMore'     => ( $page * $per_col ) < $total,
+				'pageAmount'  => round( $page_amount, 2 ),
+			);
+		}
+
+		$status_counts = $this->compute_all_status_counts();
+
+		wp_send_json_success(
+			array(
+				'columns'       => $columns,
 				'statusCounts'  => $status_counts,
 				'latestOrderId' => $this->get_latest_order_id(),
 			)

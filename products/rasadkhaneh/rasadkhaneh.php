@@ -3,7 +3,7 @@
  * Plugin Name:       رصدخانه — میز کار سفارش‌های ووکامرس
  * Plugin URI:        https://github.com/ImTheAlireza/Parsena
  * Description:       رصدخانه، اتاق فرمان سفارش‌های ووکامرس: دید کامل بر سفارش‌ها، پیگیری مشتری، ربات و گروه تلگرام و گزارش‌های فروش.
- * Version:           2.1.3
+ * Version:           2.3.1
  * Author:            Rasadkhaneh
  * Text Domain:       rasadkhaneh
  * Domain Path:       /languages
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'RASADKHANEH_VERSION', '2.1.3' );
+define( 'RASADKHANEH_VERSION', '2.3.1' );
 define( 'RASADKHANEH_FILE', __FILE__ );
 define( 'RASADKHANEH_PATH', plugin_dir_path( __FILE__ ) );
 define( 'RASADKHANEH_URL', plugin_dir_url( __FILE__ ) );
@@ -51,6 +51,7 @@ function rasadkhaneh_init() {
 
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-date.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-roles.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-statuses.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-admin.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-api.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-tracking.php';
@@ -68,6 +69,7 @@ function rasadkhaneh_init() {
 
 	Rasadkhaneh_Roles::ensure_roles();
 	Rasadkhaneh_Roles::init_hooks();
+	Rasadkhaneh_Statuses::instance();
 	Rasadkhaneh_Admin::instance();
 	Rasadkhaneh_API::instance();
 	Rasadkhaneh_Tracking::instance();

@@ -64,14 +64,24 @@
   }
 
   function showToast(msg, type) {
-    const el = $('#toast');
-    if (el) {
-      el.textContent = msg;
-      el.classList.remove('is-err');
-      if (type === 'error') el.classList.add('is-err');
-      el.classList.add('show');
+    if (typeof global.RasadkhanehToast === 'function') {
+      global.RasadkhanehToast(msg, type === 'error' ? 'error' : 'auto');
+      return;
+    }
+    const box = $('#toast');
+    const msgEl = $('#toastMsg');
+    if (msgEl) {
+      msgEl.textContent = String(msg || '');
+    } else if (box) {
+      box.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span id="toastMsg"></span>';
+      const created = $('#toastMsg');
+      if (created) created.textContent = String(msg || '');
+    }
+    if (box) {
+      box.classList.toggle('is-error', type === 'error');
+      box.classList.add('show');
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.remove('show'), 2800);
+      showToast._t = setTimeout(() => box.classList.remove('show'), 2800);
     }
   }
 

@@ -35,14 +35,24 @@
   };
 
   const STATUS = {};
-  Object.keys(wcStatuses).forEach(k => {
-    const slug = k === 'on-hold' ? 'onhold' : k;
-    const meta = STATUS_META[slug] || { label: wcStatuses[k].label || k, cls: 'onhold' };
-    STATUS[slug] = { label: wcStatuses[k].label || meta.label, cls: meta.cls };
-  });
-  ['pending', 'processing', 'completed', 'onhold', 'cancelled', 'refunded', 'failed'].forEach(k => {
-    if (!STATUS[k]) STATUS[k] = STATUS_META[k];
-  });
+  function hydrateStatuses(srcMap) {
+    Object.keys(STATUS).forEach(k => delete STATUS[k]);
+    Object.keys(srcMap || {}).forEach(k => {
+      const slug = k === 'on-hold' ? 'onhold' : k;
+      const meta = STATUS_META[slug] || { label: srcMap[k].label || k, cls: 'onhold' };
+      STATUS[slug] = {
+        label: srcMap[k].label || meta.label,
+        cls: meta.cls,
+        color: srcMap[k].color || '',
+        isCustom: !!srcMap[k].isCustom,
+        isPaid: !!srcMap[k].isPaid,
+      };
+    });
+    ['pending', 'processing', 'completed', 'onhold', 'cancelled', 'refunded', 'failed'].forEach(k => {
+      if (!STATUS[k]) STATUS[k] = Object.assign({}, STATUS_META[k]);
+    });
+  }
+  hydrateStatuses(wcStatuses);
 
   /* ================= helpers ================= */
   const fa = n => new Intl.NumberFormat('fa-IR').format(Number(n) || 0);
@@ -288,6 +298,8 @@
     reportData: null,
     reportCache: {},
     reportMetric: 'sales',
+    reportChartType: 'area',
+    reportProdSort: 'revenue',
     reportDateFrom: '',
     reportDateTo: '',
 
@@ -306,14 +318,16 @@
   };
 
   const BASE_TAB_KEYS = ['all', 'pending', 'processing', 'completed', 'onhold', 'cancelled', 'refunded', 'failed'];
-  const TABS = [
-    { k: 'all', l: 'همه' },
-    ...BASE_TAB_KEYS.slice(1).filter(k => STATUS[k]).map(k => ({ k, l: STATUS[k].label })),
-    ...Object.keys(STATUS)
-      .filter(k => !BASE_TAB_KEYS.includes(k) && k !== 'checkout-draft' && k !== 'draft' && k !== 'trash')
-      .map(k => ({ k, l: STATUS[k].label })),
-    { k: 'trash', l: 'زباله‌دان', isTrash: true }
-  ];
+  function getTabs() {
+    return [
+      { k: 'all', l: 'همه' },
+      ...BASE_TAB_KEYS.slice(1).filter(k => STATUS[k]).map(k => ({ k, l: STATUS[k].label })),
+      ...Object.keys(STATUS)
+        .filter(k => !BASE_TAB_KEYS.includes(k) && k !== 'checkout-draft' && k !== 'draft' && k !== 'trash')
+        .map(k => ({ k, l: STATUS[k].label, isCustom: !!STATUS[k].isCustom })),
+      { k: 'trash', l: 'زباله‌دان', isTrash: true }
+    ];
+  }
 
   /* ================= API ================= */
   let ordersReqSeq = 0;
@@ -454,8 +468,9 @@
   function renderChips() {
     const wrap = $('#chips');
     if (!wrap) return;
-    const visibleTabs = TABS.filter(t =>
+    const visibleTabs = getTabs().filter(t =>
       ['all', 'pending', 'processing', 'completed', 'onhold', 'cancelled'].includes(t.k)
+      || t.isCustom
       || countFor(t.k) > 0
       || state.status === t.k
     );
@@ -646,6 +661,10 @@
   }
 
   async function fetchOrders(loadingLabel = 'در حال بارگذاری سفارش‌ها…') {
+    if (window.RasadkhanehKanban && window.RasadkhanehKanban.isKanban()) {
+      window.RasadkhanehKanban.refresh();
+      return;
+    }
     const seq = ++ordersReqSeq;
     state.loading = true;
     setCardLoading('#ordersCard', true, loadingLabel);
@@ -2618,10 +2637,14 @@
   let toastTimer;
   function toast(msg, type = 'auto') {
     const box = $('#toast');
-    const el = $('#toastMsg');
+    let el = $('#toastMsg');
     const text = String(msg || '');
     const isErr = type === 'error' || (type === 'auto' && /(دسترسی|غیرمجاز|ممنوع)/.test(text) && !/موفق/.test(text))
       || (type === 'auto' && /^(خطا|خطایی|نامعتبر|یافت نشد|منقضی|نشست)/.test(text.trim()));
+    if (box && !el) {
+      box.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span id="toastMsg"></span>';
+      el = $('#toastMsg');
+    }
     if (el) el.textContent = text;
     if (box) {
       box.classList.toggle('is-error', isErr);
@@ -2637,6 +2660,7 @@
     const duration = isErr ? (text.length > 120 ? 5200 : 3800) : 2800;
     toastTimer = setTimeout(() => $('#toast')?.classList.remove('show'), duration);
   }
+  window.RasadkhanehToast = toast;
 
   /* ================= Order Actions (Status, Note, Details, Tracking, Refund, Restore, Trash) ================= */
   function refreshActiveOrderViews(orderId, updatedOrder) {
@@ -5222,21 +5246,186 @@
     el.onpointerleave = () => { center.innerHTML = centerHtml(defValue, defLabel); };
   }
 
+  function compactMoneyRep(n) {
+    const v = Number(n) || 0;
+    if (v >= 1e9) return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v / 1e9) + ' میلیارد';
+    if (v >= 1e6) return new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 1 }).format(v / 1e6) + ' میلیون';
+    if (v >= 1e3) return fa(Math.round(v / 1e3)) + ' هزار';
+    return fa(v);
+  }
+
+  function statusColorForRep(slug) {
+    const k = slug === 'on-hold' ? 'onhold' : slug;
+    if (STATUS[k] && STATUS[k].color) return STATUS[k].color;
+    const map = {
+      completed: '#10b981',
+      processing: '#3b82f6',
+      pending: '#f59e0b',
+      onhold: '#8b5cf6',
+      cancelled: '#ef4444',
+      refunded: '#ef4444',
+      failed: '#ef4444',
+    };
+    return map[k] || '#8b5cf6';
+  }
+
+  function renderReportsMainSvg(r) {
+    const svg = $('#repMainSvg');
+    const stage = $('#repMainChart');
+    if (!svg || !stage || !r) return;
+
+    const isCount = state.reportMetric === 'count';
+    const ctype = state.reportChartType || 'area';
+    const pts = (r.chart || []).map(c => ({ d: c.label || '', s: Number(c.sales) || 0, c: Number(c.count) || 0 }));
+    if (!pts.length) {
+      svg.innerHTML = '';
+      return;
+    }
+
+    const svgWrap = stage.querySelector('.rep-svg-wrap') || stage;
+    const yGutter = $('#repYAxisGutter');
+    const W = Math.max(360, svgWrap.clientWidth || (stage.clientWidth - 120) || 640);
+    const H = 248;
+    const padL = 16, padR = 12, padT = 18, padB = 28;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const vals = pts.map(p => isCount ? p.c : p.s);
+    const maxV = Math.max(...vals, 1) * 1.15;
+    const avgV = vals.reduce((a, b) => a + b, 0) / Math.max(vals.length, 1);
+    const peakIdx = vals.indexOf(Math.max(...vals));
+
+    const peakEl = $('#repChartPeakPill');
+    if (peakEl) {
+      peakEl.innerHTML = pts[peakIdx]
+        ? `اوج: <b class="num">${esc(pts[peakIdx].d)} (${isCount ? fa(pts[peakIdx].c) + ' سفارش' : compactMoneyRep(pts[peakIdx].s)})</b>`
+        : 'اوج: —';
+    }
+
+    const xOf = i => padL + (pts.length > 1 ? (i / (pts.length - 1)) * plotW : plotW / 2);
+    const yOf = v => padT + plotH - (v / maxV) * plotH;
+    const labelStep = pts.length > 12 ? Math.ceil(pts.length / 8) : 1;
+
+    let html = `
+      <defs>
+        <linearGradient id="rhRepAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.34"/>
+          <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.01"/>
+        </linearGradient>
+        <linearGradient id="rhRepBarGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.95"/>
+          <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.38"/>
+        </linearGradient>
+      </defs>
+    `;
+
+    let yLabelsHtml = '';
+    for (let g = 0; g <= 4; g++) {
+      const y = padT + (plotH / 4) * g;
+      const v = maxV * (1 - g / 4);
+      html += `<line class="rep-grid-line" x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}"/>`;
+      const topPct = (y / H) * 100;
+      const lblTxt = isCount ? fa(Math.round(v)) : compactMoneyRep(v);
+      yLabelsHtml += `<span class="rep-y-lbl num" style="top:${topPct.toFixed(2)}%">${esc(lblTxt)}</span>`;
+    }
+    if (yGutter) yGutter.innerHTML = yLabelsHtml;
+
+    const avgY = yOf(avgV);
+    html += `<line class="rep-avg-line" x1="${padL}" y1="${avgY}" x2="${W - padR}" y2="${avgY}"/>`;
+
+    if (ctype === 'bar' || pts.length === 1) {
+      const bw = Math.min(34, Math.max(8, (plotW / pts.length) * 0.56));
+      pts.forEach((p, i) => {
+        const v = vals[i];
+        const x = padL + ((i + 0.5) / pts.length) * plotW - bw / 2;
+        const y = yOf(v);
+        const h = Math.max(3, padT + plotH - y);
+        html += `<rect class="rep-bar" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" data-idx="${i}"/>`;
+        if (i % labelStep === 0 || i === pts.length - 1) {
+          html += `<text class="rep-axis-lbl num" x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(p.d)}</text>`;
+        }
+      });
+    } else {
+      const coords = pts.map((p, i) => [xOf(i), yOf(vals[i])]);
+      let lineD = `M ${coords[0][0].toFixed(1)} ${coords[0][1].toFixed(1)}`;
+      for (let i = 1; i < coords.length; i++) {
+        const [x0, y0] = coords[i - 1];
+        const [x1, y1] = coords[i];
+        const cx = (x0 + x1) / 2;
+        lineD += ` C ${cx.toFixed(1)} ${y0.toFixed(1)}, ${cx.toFixed(1)} ${y1.toFixed(1)}, ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+      }
+      const areaD = `${lineD} L ${coords[coords.length - 1][0].toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0][0].toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+      html += `<path class="rep-area" d="${areaD}"/>`;
+      html += `<path class="rep-line" d="${lineD}"/>`;
+      html += `<line class="rep-hover-line" id="repHoverLine" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}"/>`;
+
+      coords.forEach(([cx, cy], i) => {
+        if (pts.length <= 35) {
+          html += `<circle class="rep-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${pts.length > 18 ? 3 : 4}" data-dot="${i}"/>`;
+        }
+        if (i % labelStep === 0 || i === pts.length - 1) {
+          html += `<text class="rep-axis-lbl num" x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle">${esc(pts[i].d)}</text>`;
+        }
+      });
+    }
+
+    const segW = plotW / Math.max(pts.length, 1);
+    pts.forEach((p, i) => {
+      const x = (ctype === 'bar' || pts.length === 1) ? padL + i * segW : Math.max(padL, xOf(i) - segW / 2);
+      html += `<rect class="rep-hit" x="${x.toFixed(1)}" y="${padT}" width="${segW.toFixed(1)}" height="${plotH}" data-hit="${i}"/>`;
+    });
+
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = html;
+
+    const tip = $('#repChartTooltip');
+    const hLine = $('#repHoverLine');
+    svg.querySelectorAll('[data-hit]').forEach(el => {
+      el.addEventListener('mouseenter', () => {
+        const idx = Number(el.dataset.hit);
+        const p = pts[idx];
+        if (!p || !tip) return;
+        if ($('#repTtDate')) $('#repTtDate').textContent = p.d;
+        if ($('#repTtSales')) $('#repTtSales').textContent = money(p.s);
+        if ($('#repTtOrders')) $('#repTtOrders').textContent = `${fa(p.c)} سفارش`;
+        const px = (ctype === 'bar' || pts.length === 1)
+          ? padL + ((idx + 0.5) / pts.length) * plotW
+          : xOf(idx);
+        if (hLine) {
+          hLine.setAttribute('x1', px);
+          hLine.setAttribute('x2', px);
+          hLine.classList.add('show');
+        }
+        svg.querySelectorAll('.rep-dot').forEach(dot => {
+          dot.classList.toggle('is-hot', Number(dot.dataset.dot) === idx);
+        });
+        const leftPos = Math.max(12, Math.min((stage.clientWidth || W) - 190, px - 80));
+        tip.style.left = `${leftPos}px`;
+        tip.classList.add('show');
+      });
+    });
+    stage.onmouseleave = () => {
+      if (tip) tip.classList.remove('show');
+      if (hLine) hLine.classList.remove('show');
+      svg.querySelectorAll('.rep-dot.is-hot').forEach(dot => dot.classList.remove('is-hot'));
+    };
+  }
+
   function renderReports(r) {
     if (!r) return;
     const setHtml = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
 
     setHtml('repGrossSales', shortMoney(r.grossSales || 0));
-    setHtml('repNetSalesSub', `فروش خالص: <b class="num" style="color:var(--ink-2)">${money(r.netSales || 0)}</b>`);
+    setHtml('repNetSalesSub', `خالص: <b class="num" style="color:var(--ink-2)">${money(r.netSales || 0)}</b>`);
     setHtml('repPaidOrders', `${fa(r.paidOrdersCount || 0)} <small>سفارش</small>`);
-    setHtml('repAllOrdersSub', `کل سفارش‌های ثبتی بازه: <b class="num" style="color:var(--ink-2)">${fa(r.allOrdersCount || 0)}</b>`);
+    setHtml('repSuccessRateSub', `${faPct(r.successRate)} نرخ موفقیت از ${fa(r.allOrdersCount || 0)}`);
+    setHtml('repAllOrdersSub', `${fa(r.allOrdersCount || 0)}`);
     setHtml('repAov', shortMoney(r.aov || 0));
-    setHtml('repItemsSoldSub', `تعداد اقلام فروخته‌شده: <b class="num" style="color:var(--ink-2)">${fa(r.itemsSold || 0)} قلم</b>`);
-    setHtml('repShippingTotal', shortMoney(r.shippingTotal || 0));
-    setHtml('repDiscountSub', `مجموع تخفیف‌ها: <b class="num" style="color:var(--ink-2)">${money(r.discountTotal || 0)}</b>`);
-    setHtml('repSuccessRateSub', `نرخ موفقیت: <b class="num" style="color:var(--ink-2)">${faPct(r.successRate)}</b>`);
+    setHtml('repItemsSoldSub', `<b class="num" style="color:var(--ink-2)">${fa(r.itemsSold || 0)}</b> قلم فروخته‌شده`);
+    setHtml('repShippingTotal', `${fa(Math.round(Number(r.shippingTotal) || 0))} <small>${esc(CURRENCY)} ارسال</small>`);
+    setHtml('repDiscountSub', `تخفیف: <b class="num" style="color:var(--ink-2)">${compactMoneyRep(r.discountTotal || 0)}</b>`);
     setHtml('repRefundSub', (r.refundedTotal || 0) > 0
-      ? `مسترد: <b class="num" style="color:var(--danger)">${money(r.refundedTotal)}</b>`
+      ? `استرداد: <b class="num" style="color:var(--danger)">${compactMoneyRep(r.refundedTotal)}</b>`
       : '');
 
     const prev = r.prev || null;
@@ -5253,76 +5442,193 @@
     });
 
     const isCount = state.reportMetric === 'count';
-    const subEl = $('#repChartSubtitle');
-    if (subEl) subEl.textContent = isCount
-      ? `روند تعداد سفارش‌های ثبت‌شده در ${fa(r.days)} روز`
-      : `روند درآمد سفارش‌های پرداخت‌شده در ${fa(r.days)} روز`;
     $$('#repChartMetricTabs [data-rep-metric]').forEach(btn => {
       btn.setAttribute('aria-selected', String(btn.dataset.repMetric === state.reportMetric));
+    });
+    $$('#repChartTypeTabs [data-rep-ctype]').forEach(btn => {
+      btn.setAttribute('aria-selected', String(btn.dataset.repCtype === (state.reportChartType || 'area')));
+    });
+    $$('#repProdSortTabs [data-rep-psort]').forEach(btn => {
+      btn.setAttribute('aria-selected', String(btn.dataset.repPsort === (state.reportProdSort || 'revenue')));
     });
 
     const days = Math.max(1, Number(r.days) || 1);
     setHtml('repChartAvgPill', isCount
-      ? `میانگین روزانه: ${fa(Math.round(((r.allOrdersCount || 0) / days) * 10) / 10)} سفارش`
-      : `میانگین روزانه: ${shortMoney(r.dailyAvgSales || 0)}`);
+      ? `میانگین روزانه: <b class="num">${fa(Math.round(((r.allOrdersCount || 0) / days) * 10) / 10)} سفارش</b>`
+      : `میانگین روزانه: <b class="num">${money(r.dailyAvgSales || 0)}</b>`);
 
-    const chartEl = $('#repMainChart');
-    chartEl?.classList.toggle('is-orders-metric', isCount);
-    const chartItems = (r.chart || []).map(c => ({ t: c.label, v: isCount ? c.count : c.sales, sales: c.sales, count: c.count }));
-    const chartOpts = {
-      height: 216,
-      label: isCount ? 'نمودار روند تعداد سفارش' : 'نمودار روند فروش',
-      yFmt: v => faCompact.format(Math.round(v)),
-      fmt: isCount
-        ? (v, extra) => `${fa(v)} سفارش (${money(extra?.sales || 0)})`
-        : (v, extra) => `${money(v)} (${fa(extra?.count || 0)} سفارش)`
-    };
-    if (chartItems.length >= 2) drawAreaChart(chartEl, chartItems, chartOpts);
-    else if (chartItems.length === 1) drawBarChart(chartEl, chartItems, chartOpts);
+    renderReportsMainSvg(r);
 
-    renderProgressList('#repStatusList', r.byStatus || [], {
-      emptyText: 'سفارشی در این بازه وجود ندارد.',
-      getValue: x => x.count,
-      attrs: x => `data-status="${esc(x.status)}"`,
-      getRowAttrs: x => `data-rep-status="${esc(x.status)}"`,
-      renderTitle: x => `<span class="badge" data-status="${esc(x.status)}">${esc(x.label)}</span>`,
-      renderMeta: x => `<b>${fa(x.count)} سفارش</b> <span class="muted">(${money(x.total)})</span>`
-    });
+    // Order Statuses: stacked bar + interactive rows
+    const byStatus = r.byStatus || [];
+    const stTotal = byStatus.reduce((a, x) => a + (Number(x.count) || 0), 0);
+    setHtml('repStatusTotalBadge', `مجموع ${fa(stTotal)} سفارش`);
+    const stackEl = $('#repStatusStack');
+    const stListEl = $('#repStatusList');
+    if (stackEl) {
+      stackEl.innerHTML = stTotal > 0 ? byStatus.map(x => {
+        const pct = ((Number(x.count) || 0) / stTotal) * 100;
+        const col = statusColorForRep(x.status);
+        return `<div class="st-seg" data-rep-status="${esc(x.status)}" style="width:${pct.toFixed(1)}%;background:${col}" title="${esc(x.label)}: ${fa(x.count)} سفارش (${faPct(pct)})"></div>`;
+      }).join('') : '';
+    }
+    if (stListEl) {
+      stListEl.innerHTML = byStatus.length ? byStatus.map(x => {
+        const pct = stTotal > 0 ? ((Number(x.count) || 0) / stTotal) * 100 : 0;
+        const col = statusColorForRep(x.status);
+        return `
+          <div class="st-row" data-rep-status="${esc(x.status)}" role="button" tabindex="0">
+            <div class="st-name"><span class="st-dot" style="background:${col}"></span><span>${esc(x.label)}</span></div>
+            <div class="st-bar-wrap"><div class="st-bar-fill" style="width:${Math.max(2, pct).toFixed(1)}%;background:${col}"></div></div>
+            <div class="st-meta num"><b>${fa(x.count)}</b><span class="st-pct">${faPct(pct)}</span></div>
+          </div>`;
+      }).join('') : `<div class="muted" style="padding:14px 0">سفارشی در این بازه وجود ندارد.</div>`;
+    }
 
+    // Payment Gateways: interactive SVG donut + synced rows
     const gateways = r.byGateway || [];
-    const gwColor = (x, i) => REP_PALETTE[i % REP_PALETTE.length];
-    renderDonutChart($('#repGatewayDonut'), gateways.map((x, i) => ({ label: x.title, value: x.total, color: gwColor(x, i) })), {
-      label: 'سهم درگاه‌های پرداخت',
-      centerValue: fa(gateways.reduce((a, x) => a + (Number(x.count) || 0), 0)),
-      centerLabel: 'تراکنش موفق'
+    const gwTotalAmt = gateways.reduce((a, x) => a + (Number(x.total) || 0), 0);
+    const gwTotalCnt = gateways.reduce((a, x) => a + (Number(x.count) || 0), 0);
+    const gwColors = ['#ff5c7f', '#8b5cf6', '#10b981', '#06b6d4', '#f59e0b', '#3b82f6'];
+    const gwSvg = $('#repGatewayDonut');
+    const gwList = $('#repGatewayList');
+
+    if (gwSvg) {
+      const R = 60, C = 2 * Math.PI * R;
+      let offset = 0;
+      gwSvg.innerHTML = gwTotalAmt > 0 ? gateways.map((g, i) => {
+        const frac = (Number(g.total) || 0) / gwTotalAmt;
+        const len = Math.max(3, frac * C - (gateways.length > 1 ? 3 : 0));
+        const col = gwColors[i % gwColors.length];
+        const arc = `<circle class="gw-arc" cx="80" cy="80" r="${R}" stroke="${col}" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" data-rep-gw-idx="${i}"/>`;
+        offset += frac * C;
+        return arc;
+      }).join('') : `<circle cx="80" cy="80" r="${R}" fill="none" stroke="var(--surface-2)" stroke-width="18"/>`;
+    }
+    if (gwList) {
+      gwList.innerHTML = gateways.length ? gateways.map((g, i) => {
+        const pct = gwTotalAmt > 0 ? ((Number(g.total) || 0) / gwTotalAmt) * 100 : 0;
+        const col = gwColors[i % gwColors.length];
+        const drillAttr = g.gateway ? ` data-rep-gateway="${esc(g.gateway)}" role="button" tabindex="0"` : '';
+        return `
+          <div class="gw-item" data-rep-gw-idx="${i}"${drillAttr}>
+            <div class="gw-item-l">
+              <span class="st-dot" style="background:${col}"></span>
+              <div style="min-width:0">
+                <div class="gw-item-name">${esc(g.title)}</div>
+                <div class="gw-item-sub num">${fa(g.count)} تراکنش</div>
+              </div>
+            </div>
+            <div class="gw-item-r">
+              <div class="gw-item-amt num">${compactMoneyRep(g.total)}</div>
+              <div class="gw-item-pct num">${faPct(pct)}</div>
+            </div>
+          </div>`;
+      }).join('') : `<div class="muted" style="padding:14px 0">تراکنش موفقی در این بازه ثبت نشده است.</div>`;
+    }
+
+    const setGwCenter = idx => {
+      if (idx < 0 || !gateways[idx]) {
+        setHtml('repGwCenterLbl', 'کل تراکنش‌ها');
+        setHtml('repGwCenterVal', compactMoneyRep(gwTotalAmt));
+        setHtml('repGwCenterSub', `${fa(gwTotalCnt)} پرداخت`);
+      } else {
+        const g = gateways[idx];
+        const pct = gwTotalAmt > 0 ? ((Number(g.total) || 0) / gwTotalAmt) * 100 : 0;
+        setHtml('repGwCenterLbl', esc(g.title));
+        setHtml('repGwCenterVal', compactMoneyRep(g.total));
+        setHtml('repGwCenterSub', `${faPct(pct)} (${fa(g.count)})`);
+      }
+      $$('#section-reports [data-rep-gw-idx]').forEach(el => {
+        el.classList.toggle('is-active', Number(el.dataset.repGwIdx) === idx);
+      });
+    };
+    setGwCenter(-1);
+    $$('#section-reports [data-rep-gw-idx]').forEach(el => {
+      el.addEventListener('mouseenter', () => setGwCenter(Number(el.dataset.repGwIdx)));
+      el.addEventListener('mouseleave', () => setGwCenter(-1));
     });
-    renderProgressList('#repGatewayList', gateways, {
-      emptyText: 'تراکنش موفقی در این بازه ثبت نشده است.',
-      getValue: x => x.total,
-      getRowAttrs: x => (x.gateway ? `data-rep-gateway="${esc(x.gateway)}"` : ''),
-      renderTitle: x => esc(x.title),
-      renderMeta: x => `<b>${money(x.total)}</b> <span class="muted">(${fa(x.count)})</span>`,
-      color: gwColor
-    });
-    renderProgressList('#repTopProducts', r.topProducts || [], {
-      emptyText: 'فروش محصولی در این بازه ثبت نشده است.',
-      rank: true,
-      getValue: x => x.total,
-      getRowAttrs: x => `data-rep-product-id="${esc(x.id)}" data-rep-product-name="${esc(x.name)}"`,
-      renderTitle: x => esc(x.name),
-      renderMeta: x => `<b>${money(x.total)}</b> <span class="muted">(${fa(x.qty)} عدد · ${faPct(x.sharePct)})</span>`,
-      color: 'var(--c-rose)'
-    });
-    renderProgressList('#repTopCities', r.topCities || [], {
-      emptyText: 'اطلاعات شهری برای سفارش‌ها ثبت نشده است.',
-      rank: true,
-      getValue: x => x.count,
-      getRowAttrs: x => `data-rep-city="${esc(x.city)}"`,
-      renderTitle: x => esc(x.city),
-      renderMeta: x => `<b>${fa(x.count)} سفارش</b> <span class="muted">(${faPct(x.sharePct)})</span>`,
-      color: 'var(--c-amber)'
-    });
+
+    // Top Products leaderboard (sortable by revenue or qty)
+    const prodSort = state.reportProdSort || 'revenue';
+    const topProds = (r.topProducts || []).slice().sort((a, b) =>
+      prodSort === 'qty' ? (Number(b.qty) || 0) - (Number(a.qty) || 0) : (Number(b.total) || 0) - (Number(a.total) || 0)
+    );
+    const maxProdVal = Math.max(1, ...topProds.map(x => prodSort === 'qty' ? (Number(x.qty) || 0) : (Number(x.total) || 0)));
+    const prodEl = $('#repTopProducts');
+    if (prodEl) {
+      prodEl.innerHTML = topProds.length ? topProds.map((p, i) => {
+        const pct = ((prodSort === 'qty' ? (Number(p.qty) || 0) : (Number(p.total) || 0)) / maxProdVal) * 100;
+        const rCls = i === 0 ? 'top-1' : (i === 1 ? 'top-2' : (i === 2 ? 'top-3' : ''));
+        return `
+          <div class="lb-row" data-rep-product-id="${esc(p.id)}" data-rep-product-name="${esc(p.name)}" role="button" tabindex="0">
+            <div class="lb-bg-bar" style="width:${pct.toFixed(1)}%"></div>
+            <div class="lb-l">
+              <span class="lb-rank num ${rCls}">${fa(i + 1)}</span>
+              <div class="lb-info">
+                <div class="lb-title">${esc(p.name)}</div>
+                <div class="lb-sub">سهم از فروش: ${faPct(p.sharePct)}</div>
+              </div>
+            </div>
+            <div class="lb-r">
+              <div class="lb-val num">${money(p.total)}</div>
+              <div class="lb-qty num">${fa(p.qty)} عدد فروش</div>
+            </div>
+          </div>`;
+      }).join('') : `<div class="muted" style="padding:14px 0">فروش محصولی در این بازه ثبت نشده است.</div>`;
+    }
+
+    // Top Cities leaderboard
+    const topCities = r.topCities || [];
+    const maxCityOrd = Math.max(1, ...topCities.map(x => Number(x.count) || 0));
+    const cityEl = $('#repTopCities');
+    if (cityEl) {
+      cityEl.innerHTML = topCities.length ? topCities.map((c, i) => {
+        const pctBar = ((Number(c.count) || 0) / maxCityOrd) * 100;
+        const rCls = i === 0 ? 'top-1' : (i === 1 ? 'top-2' : (i === 2 ? 'top-3' : ''));
+        return `
+          <div class="lb-row" data-rep-city="${esc(c.city)}" role="button" tabindex="0">
+            <div class="lb-bg-bar" style="width:${pctBar.toFixed(1)}%"></div>
+            <div class="lb-l">
+              <span class="lb-rank num ${rCls}">${fa(i + 1)}</span>
+              <div class="lb-info">
+                <div class="lb-title">${esc(c.city)}</div>
+                <div class="lb-sub">سهم از سفارش‌ها: ${faPct(c.sharePct)}</div>
+              </div>
+            </div>
+            <div class="lb-r">
+              <div class="lb-val num">${fa(c.count)} سفارش</div>
+              ${c.total ? `<div class="lb-qty num">${compactMoneyRep(c.total)} ${esc(CURRENCY)}</div>` : ''}
+            </div>
+          </div>`;
+      }).join('') : `<div class="muted" style="padding:14px 0">اطلاعات شهری برای سفارش‌ها ثبت نشده است.</div>`;
+    }
   }
+
+  $('#repChartTypeTabs')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-rep-ctype]');
+    if (!btn || btn.dataset.repCtype === state.reportChartType) return;
+    state.reportChartType = btn.dataset.repCtype;
+    renderReports(state.reportData);
+  });
+
+  $('#repProdSortTabs')?.addEventListener('click', e => {
+    const btn = e.target.closest('[data-rep-psort]');
+    if (!btn || btn.dataset.repPsort === state.reportProdSort) return;
+    state.reportProdSort = btn.dataset.repPsort;
+    renderReports(state.reportData);
+  });
+
+  $('#repStatusStack')?.addEventListener('click', e => {
+    const seg = e.target.closest('[data-rep-status]');
+    if (seg) drillToOrders(() => { state.status = seg.dataset.repStatus; });
+  });
+
+  window.addEventListener('resize', () => {
+    if (state.section === 'reports' && state.reportData) {
+      renderReportsMainSvg(state.reportData);
+    }
+  });
 
   $('#reportRangeTabs')?.addEventListener('click', e => {
     const btn = e.target.closest('[data-rep-days]');
@@ -9823,7 +10129,35 @@
   applyRolePermissions();
   if (canCap('rh_manage_roles')) setTimeout(() => loadRolesMatrix(false), 60);
 
-  // Restore active order or section on page load / refresh
+  // Expose Orders & Statuses bridge for modular views (e.g. Kanban board & Custom Statuses)
+  window.RasadkhanehOrders = {
+    api,
+    openOrder,
+    fetchOrders,
+    fetchStats,
+    getQueryParams: buildOrderQueryParams,
+    updateStatusCounts(counts) {
+      if (!counts) return;
+      state.statusCounts = counts;
+      renderChips();
+      const navCount = document.getElementById('navOrdersCount');
+      if (navCount) navCount.textContent = fa(state.statusCounts.all ?? state.total ?? 0);
+    },
+    syncStatuses(newStatuses) {
+      hydrateStatuses(newStatuses);
+      renderChips();
+      renderTable();
+    },
+    toast,
+    STATUS,
+    STATUS_META,
+    fa,
+    faId,
+    money,
+    esc,
+  };
+
+    // Restore active order or section on page load / refresh
   (function bootInitialRoute() {
     let bootOrderId = Number(SB.initialOrderId) || 0;
     try {

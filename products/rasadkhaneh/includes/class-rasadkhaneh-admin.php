@@ -343,6 +343,27 @@ class Rasadkhaneh_Admin {
 			self::asset_version( 'assets/css/warehouse.css' )
 		);
 
+		wp_enqueue_style(
+			'rasadkhaneh-kanban',
+			RASADKHANEH_URL . 'assets/css/kanban.css',
+			array( 'rasadkhaneh-admin' ),
+			self::asset_version( 'assets/css/kanban.css' )
+		);
+
+		wp_enqueue_style(
+			'rasadkhaneh-reports',
+			RASADKHANEH_URL . 'assets/css/reports.css',
+			array( 'rasadkhaneh-admin' ),
+			self::asset_version( 'assets/css/reports.css' )
+		);
+
+		if ( class_exists( 'Rasadkhaneh_Statuses' ) ) {
+			$custom_st_css = Rasadkhaneh_Statuses::get_inline_css();
+			if ( '' !== $custom_st_css ) {
+				wp_add_inline_style( 'rasadkhaneh-admin', $custom_st_css );
+			}
+		}
+
 		wp_enqueue_script(
 			'rasadkhaneh-print-codes',
 			RASADKHANEH_URL . 'assets/js/print-codes.js',
@@ -415,6 +436,15 @@ class Rasadkhaneh_Admin {
 		wp_script_add_data( 'rasadkhaneh-admin', 'strategy', 'defer' );
 
 		wp_enqueue_script(
+			'rasadkhaneh-kanban',
+			RASADKHANEH_URL . 'assets/js/kanban.js',
+			array( 'rasadkhaneh-admin' ),
+			self::asset_version( 'assets/js/kanban.js' ),
+			true
+		);
+		wp_script_add_data( 'rasadkhaneh-kanban', 'strategy', 'defer' );
+
+		wp_enqueue_script(
 			'rasadkhaneh-seasonal-snow',
 			RASADKHANEH_URL . 'assets/js/seasonal-snow.js',
 			array(),
@@ -479,6 +509,7 @@ class Rasadkhaneh_Admin {
 				),
 				'caps'            => class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::current_user_caps() : array(),
 				'statuses'        => $this->get_statuses(),
+				'customStatuses'  => class_exists( 'Rasadkhaneh_Statuses' ) ? Rasadkhaneh_Statuses::get_custom_statuses() : array(),
 				'paymentGateways' => $this->get_payment_gateways(),
 				'shippingMethods' => $this->get_shipping_methods(),
 				'states'          => $this->get_iran_states(),
@@ -538,13 +569,20 @@ class Rasadkhaneh_Admin {
 
 	private function get_statuses() {
 		$wc_statuses = self::order_statuses();
+		$custom_map  = class_exists( 'Rasadkhaneh_Statuses' ) ? Rasadkhaneh_Statuses::get_custom_status_map() : array();
 		$out         = array();
 		foreach ( $wc_statuses as $key => $label ) {
-			$slug         = preg_replace( '/^wc-/', '', $key );
-			$out[ $slug ] = array(
-				'key'   => $slug,
-				'label' => wp_strip_all_tags( $label ),
+			$slug = preg_replace( '/^wc-/', '', $key );
+			$item = array(
+				'key'      => $slug,
+				'label'    => wp_strip_all_tags( $label ),
+				'isCustom' => isset( $custom_map[ $slug ] ),
 			);
+			if ( isset( $custom_map[ $slug ] ) ) {
+				$item['color']  = $custom_map[ $slug ]['color'];
+				$item['isPaid'] = ! empty( $custom_map[ $slug ]['is_paid'] );
+			}
+			$out[ $slug ] = $item;
 		}
 		return $out;
 	}

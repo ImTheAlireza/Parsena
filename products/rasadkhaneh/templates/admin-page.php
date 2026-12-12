@@ -342,6 +342,22 @@ $rh_hide = static function ( $allowed ) {
               </div>
             </div>
 
+            <div class="orders-view-switch" role="group" aria-label="نمای نمایش سفارش‌ها">
+              <button type="button" class="ovs-btn active" data-orders-view="table" aria-pressed="true" title="نمای جدول">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
+                <span>جدول</span>
+              </button>
+              <button type="button" class="ovs-btn" data-orders-view="kanban" aria-pressed="false" title="نمای کانبان (ستونی)">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="14" rx="1.5"/></svg>
+                <span>کانبان</span>
+              </button>
+            </div>
+
+            <button type="button" class="orders-st-btn" id="openStatusModalBtn" title="ساخت و مدیریت وضعیت‌های سفارشی سفارشات">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              <span>وضعیت‌ها</span>
+            </button>
+
             <button type="button" class="circle" id="expandBtn" title="تازه‌سازی" aria-label="تازه‌سازی" style="width:34px;height:34px">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></svg>
             </button>
@@ -471,6 +487,28 @@ $rh_hide = static function ( $allowed ) {
           </div>
         </section>
 
+        <!-- Kanban Board View -->
+        <section class="kb-board-wrap rh-loadable" id="ordersKanbanWrap" hidden aria-label="نمای کانبان سفارش‌ها">
+          <div class="rh-loader-bar" aria-hidden="true"></div>
+          <div class="rh-loader-pill" aria-hidden="true"><span class="rh-spin"></span><span class="rh-loader-txt">در حال بارگذاری نمای کانبان…</span></div>
+          <div class="kb-toolbar">
+            <div class="kb-toolbar-hint">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg>
+              <span>برای تغییر وضعیت هر سفارش، کارت آن را بکشید و در ستون دلخواه رها کنید؛ برای جزئیات روی کارت کلیک کنید.</span>
+            </div>
+            <div class="kb-toolbar-acts">
+              <div class="pop-wrap">
+                <button type="button" class="btn" id="kbColsBtn" aria-expanded="false">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>
+                  ستون‌های کانبان
+                </button>
+                <div class="pop-menu col-menu" id="kbColsMenu" role="menu"></div>
+              </div>
+            </div>
+          </div>
+          <div class="kb-board" id="ordersKanbanBoard"></div>
+        </section>
+
       </section>
 
       <!-- ==================== DEDICATED SINGLE ORDER PAGE ==================== -->
@@ -590,25 +628,6 @@ $rh_hide = static function ( $allowed ) {
             </button>
           </div>
         </div>
-        <div class="kpis" style="margin-bottom:14px" id="productsKpis">
-          <article class="kpi" data-tone="indigo">
-            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/></svg></span>کل محصولات</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="prodKpiTotal">—</div><div class="kpi-foot"><span id="prodKpiPubDraftSub">منتشرشده: — · پیش‌نویس: —</span></div></div></div>
-          </article>
-          <article class="kpi" data-tone="rose" data-prod-kpi-seg="outofstock" role="button" tabindex="0" style="cursor:pointer">
-            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span>ناموجود</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="prodKpiOutStock">—</div><div class="kpi-foot"><span id="prodKpiOutSub">—</span></div></div></div>
-          </article>
-          <article class="kpi" data-tone="amber" data-prod-kpi-seg="low_stock" role="button" tabindex="0" style="cursor:pointer">
-            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.01"/></svg></span>رو به اتمام (≤ ۵)</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="prodKpiLowStock">—</div><div class="kpi-foot"><span id="prodKpiLowSub">—</span></div></div></div>
-          </article>
-          <article class="kpi" data-tone="emerald">
-            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>تخفیف‌دار / ارزش انبار</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="prodKpiOnSale">—</div><div class="kpi-foot"><span id="prodKpiInvValueSub">ارزش انبار: —</span></div></div></div>
-          </article>
-        </div>
-
         <div class="chips" id="productSegmentTabs" role="tablist" aria-label="بخش‌بندی محصولات">
           <button type="button" class="chip" data-prod-seg="all" aria-selected="true">همه <span class="count num">۰</span></button>
           <button type="button" class="chip" data-prod-seg="outofstock" aria-selected="false">ناموجود <span class="count num">۰</span></button>
@@ -685,130 +704,205 @@ $rh_hide = static function ( $allowed ) {
         </section>
       </section>
 
-      <!-- ==================== REPORTS SECTION ==================== -->
+      <!-- ==================== REPORTS SECTION (v2.3.0 BENTO) ==================== -->
       <section id="section-reports" class="app-section">
         <div class="pagehead">
           <div>
-            <h1>گزارش‌ها</h1>
-            <p>تحلیل جامع فروش، وضعیت سفارشات، محصولات پرفروش و درگاه‌های پرداخت</p>
+            <h1>آمار و گزارش‌های فروش</h1>
+            <p>پایش یکپارچه درآمد، نرخ موفقیت سفارش‌ها، درگاه‌های پرداخت و عملکرد محصولات</p>
           </div>
           <div class="acts">
-            <div class="chips" id="reportRangeTabs" style="margin-bottom:0">
-              <button type="button" class="chip" data-rep-days="7" aria-selected="false">۷ روز اخیر</button>
-              <button type="button" class="chip" data-rep-days="30" aria-selected="true">۳۰ روز اخیر</button>
-              <button type="button" class="chip" data-rep-days="90" aria-selected="false">۹۰ روز اخیر</button>
-              <button type="button" class="chip" data-rep-days="365" aria-selected="false">یک سال اخیر</button>
-            </div>
-            <div class="rep-custom-range">
-              <input type="text" id="repDateFromDisplay" class="jalali-input" placeholder="از تاریخ…" aria-label="از تاریخ (شمسی)" readonly autocomplete="off">
-              <input type="hidden" id="repDateFrom">
-              <input type="text" id="repDateToDisplay" class="jalali-input" placeholder="تا تاریخ…" aria-label="تا تاریخ (شمسی)" readonly autocomplete="off">
-              <input type="hidden" id="repDateTo">
-              <button type="button" class="btn" id="repApplyCustomRangeBtn">اعمال</button>
-            </div>
             <button type="button" class="btn" id="repRefreshBtn" title="به‌روزرسانی">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6"/></svg>
               به‌روزرسانی
             </button>
-            <button type="button" class="btn" id="repExportCsvBtn">
+            <button type="button" class="btn primary" id="repExportCsvBtn">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4M4 20h16"/></svg>
               خروجی CSV
             </button>
           </div>
         </div>
 
-        <div class="kpis" style="margin-bottom:14px" id="reportsKpis">
-          <article class="kpi" data-tone="emerald">
-            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>فروش ناخالص</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repGrossSales">—</div><div class="kpi-foot"><span id="repNetSalesSub">خالص: —</span><span class="delta" id="repGrossDelta"></span></div></div></div>
-          </article>
-          <article class="kpi" data-tone="rose">
-            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h6M9 16h4"/></svg></span>سفارش‌های موفق</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repPaidOrders">—</div><div class="kpi-foot"><span id="repAllOrdersSub">کل ثبت‌شده: —</span><span class="delta" id="repPaidDelta"></span><span id="repSuccessRateSub"></span></div></div></div>
-          </article>
-          <article class="kpi" data-tone="indigo">
-            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg></span>میانگین ارزش سفارش</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repAov">—</div><div class="kpi-foot"><span id="repItemsSoldSub">اقلام فروخته‌شده: —</span><span class="delta" id="repAovDelta"></span></div></div></div>
-          </article>
-          <article class="kpi" data-tone="amber">
-            <div class="kpi-label"><span class="chip-ic"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M21 10H3M21 6H3M21 14H3M21 18H3"/></svg></span>ارسال و تخفیف‌ها</div>
-            <div class="kpi-main"><div class="kpi-metrics"><div class="kpi-value num" id="repShippingTotal">—</div><div class="kpi-foot"><span id="repDiscountSub">تخفیف داده‌شده: —</span><span id="repRefundSub"></span></div></div></div>
-          </article>
+        <!-- Unified Time Control Strip -->
+        <div class="rep-control-bar">
+          <div class="rep-seg" id="reportRangeTabs" role="tablist" aria-label="بازه زمانی">
+            <button type="button" class="rep-seg-btn" data-rep-days="7" aria-selected="false">۷ روز اخیر</button>
+            <button type="button" class="rep-seg-btn" data-rep-days="30" aria-selected="true">۳۰ روز اخیر</button>
+            <button type="button" class="rep-seg-btn" data-rep-days="90" aria-selected="false">۹۰ روز اخیر</button>
+            <button type="button" class="rep-seg-btn" data-rep-days="365" aria-selected="false">یک سال اخیر</button>
+          </div>
+          <div class="rep-range-box">
+            <input type="text" id="repDateFromDisplay" class="rep-date-in jalali-input num" placeholder="از تاریخ…" aria-label="از تاریخ (شمسی)" readonly autocomplete="off">
+            <input type="hidden" id="repDateFrom">
+            <span style="font-size:12px;color:var(--muted)">تا</span>
+            <input type="text" id="repDateToDisplay" class="rep-date-in jalali-input num" placeholder="تا تاریخ…" aria-label="تا تاریخ (شمسی)" readonly autocomplete="off">
+            <input type="hidden" id="repDateTo">
+            <button type="button" class="btn rep-apply-btn" id="repApplyCustomRangeBtn">اعمال بازه</button>
+          </div>
         </div>
 
-        <div class="reports-grid">
-          <section class="card rep-card rep-span-2 rh-loadable" id="repMainChartCard">
-            <div class="rh-loader-bar" aria-hidden="true"></div>
-            <div class="rh-loader-pill" aria-hidden="true"><span class="rh-spin"></span><span class="rh-loader-txt">در حال تحلیل گزارش…</span></div>
-            <div class="rep-card-head">
-              <div>
-                <h3>روند فروش و درآمد</h3>
-                <p id="repChartSubtitle">نمودار فروش بازه انتخاب‌شده</p>
-              </div>
-              <div class="rep-card-tools">
-                <span class="rep-avg-pill num" id="repChartAvgPill"></span>
-                <div class="chips" id="repChartMetricTabs" role="tablist" style="margin-bottom:0">
-                  <button type="button" class="chip" role="tab" data-rep-metric="sales" aria-selected="true">مبلغ فروش</button>
-                  <button type="button" class="chip" role="tab" data-rep-metric="count" aria-selected="false">تعداد سفارش</button>
-                </div>
-              </div>
-            </div>
-            <div class="rep-chart-box" id="repMainChart">
-              <div class="viz-tip num" aria-hidden="true"></div>
-            </div>
-          </section>
+        <!-- Hero Executive Revenue & Interactive Chart Card -->
+        <section class="card rep-card rep-hero rh-loadable" id="repMainChartCard">
+          <div class="rh-loader-bar" aria-hidden="true"></div>
+          <div class="rh-loader-pill" aria-hidden="true"><span class="rh-spin"></span><span class="rh-loader-txt">در حال تحلیل گزارش…</span></div>
 
-          <section class="card rep-card rh-loadable">
+          <div class="rep-hero-metrics" id="reportsKpis">
+            <div class="rep-m-cell is-primary">
+              <div class="rep-m-lbl">
+                <span>فروش ناخالص بازه</span>
+                <span class="rep-m-ic">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
+                </span>
+              </div>
+              <div class="rep-m-val num" id="repGrossSales">—</div>
+              <div class="rep-m-foot">
+                <span class="delta" id="repGrossDelta"></span>
+                <span id="repNetSalesSub">خالص: —</span>
+              </div>
+            </div>
+
+            <div class="rep-m-cell">
+              <div class="rep-m-lbl">
+                <span>سفارش‌های موفق</span>
+                <span class="rep-m-ic">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>
+                </span>
+              </div>
+              <div class="rep-m-val num" id="repPaidOrders">—</div>
+              <div class="rep-m-foot">
+                <span class="delta" id="repPaidDelta"></span>
+                <span class="rep-pill-soft num" id="repSuccessRateSub">—</span>
+                <span id="repAllOrdersSub" style="display:none"></span>
+              </div>
+            </div>
+
+            <div class="rep-m-cell">
+              <div class="rep-m-lbl">
+                <span>میانگین ارزش سفارش</span>
+                <span class="rep-m-ic">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8V6a3 3 0 016 0v2"/></svg>
+                </span>
+              </div>
+              <div class="rep-m-val num" id="repAov">—</div>
+              <div class="rep-m-foot">
+                <span class="delta" id="repAovDelta"></span>
+                <span id="repItemsSoldSub">اقلام فروخته‌شده: —</span>
+              </div>
+            </div>
+
+            <div class="rep-m-cell">
+              <div class="rep-m-lbl">
+                <span>ارسال، تخفیف و استرداد</span>
+                <span class="rep-m-ic">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+                </span>
+              </div>
+              <div class="rep-m-val num" id="repShippingTotal">—</div>
+              <div class="rep-m-foot">
+                <span id="repDiscountSub">تخفیف: —</span>
+                <span id="repRefundSub"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="rep-chart-head">
+            <div class="rep-chart-stats">
+              <span class="rep-stat-chip"><span class="dot"></span><span id="repChartAvgPill">میانگین روزانه: —</span></span>
+              <span class="rep-stat-chip" id="repChartPeakPill">اوج فروش: —</span>
+              <span id="repChartSubtitle" style="display:none"></span>
+            </div>
+            <div class="rep-chart-tools">
+              <div class="rep-seg" id="repChartMetricTabs" role="tablist">
+                <button type="button" class="rep-seg-btn" role="tab" data-rep-metric="sales" aria-selected="true">مبلغ فروش</button>
+                <button type="button" class="rep-seg-btn" role="tab" data-rep-metric="count" aria-selected="false">تعداد سفارش</button>
+              </div>
+              <div class="rep-seg" id="repChartTypeTabs" role="tablist">
+                <button type="button" class="rep-seg-btn" role="tab" data-rep-ctype="area" aria-selected="true">منحنی</button>
+                <button type="button" class="rep-seg-btn" role="tab" data-rep-ctype="bar" aria-selected="false">ستونی</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="rep-chart-stage" id="repMainChart">
+            <div class="rep-y-gutter" id="repYAxisGutter" aria-hidden="true"></div>
+            <div class="rep-svg-wrap"><svg class="rep-chart-svg" id="repMainSvg" preserveAspectRatio="none"></svg></div>
+            <div class="rep-tooltip" id="repChartTooltip">
+              <div class="rep-tt-date num" id="repTtDate">—</div>
+              <div class="rep-tt-row"><span>فروش:</span><b class="num" id="repTtSales">—</b></div>
+              <div class="rep-tt-row"><span>تعداد سفارش:</span><b class="num" id="repTtOrders">—</b></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bento Row 2: Order Statuses & Payment Gateways -->
+        <div class="rep-bento-2">
+          <section class="card rep-card rep-b-card rh-loadable">
             <div class="rh-loader-bar" aria-hidden="true"></div>
-            <div class="rep-card-head">
+            <div class="rep-b-head">
               <div>
                 <h3>تفکیک وضعیت سفارش‌ها</h3>
-                <p>سهم هر وضعیت در بازه انتخابی</p>
+                <p>سهم نسبی هر وضعیت در بازه انتخابی (کلیک برای مشاهده سفارش‌ها)</p>
               </div>
+              <span class="rep-pill-soft num" id="repStatusTotalBadge">—</span>
             </div>
-            <div class="rep-list" id="repStatusList">
+            <div class="st-stack" id="repStatusStack"></div>
+            <div class="st-rows" id="repStatusList">
               <div class="muted" style="padding:16px 0">در حال بارگذاری…</div>
             </div>
           </section>
 
-          <section class="card rep-card rh-loadable">
+          <section class="card rep-card rep-b-card rh-loadable">
             <div class="rh-loader-bar" aria-hidden="true"></div>
-            <div class="rep-card-head">
+            <div class="rep-b-head">
               <div>
                 <h3>روش‌های پرداخت</h3>
-                <p>میزان تراکنش به تفکیک درگاه پرداخت</p>
+                <p>سهم هر درگاه از مجموع تراکنش‌های موفق</p>
               </div>
             </div>
-            <div class="rep-donut-grid">
-              <div class="rep-donut-wrap" id="repGatewayDonut"></div>
-              <div class="rep-list" id="repGatewayList">
+            <div class="gw-layout">
+              <div class="gw-donut-wrap">
+                <svg class="gw-donut-svg" viewBox="0 0 160 160" id="repGatewayDonut"></svg>
+                <div class="gw-center">
+                  <div class="gw-center-lbl" id="repGwCenterLbl">کل تراکنش‌ها</div>
+                  <div class="gw-center-val num" id="repGwCenterVal">—</div>
+                  <div class="gw-center-sub num" id="repGwCenterSub">—</div>
+                </div>
+              </div>
+              <div class="gw-list" id="repGatewayList">
                 <div class="muted" style="padding:16px 0">در حال بارگذاری…</div>
               </div>
             </div>
           </section>
+        </div>
 
-          <section class="card rep-card rh-loadable">
+        <!-- Bento Row 3: Top Products & Top Cities -->
+        <div class="rep-bento-eq">
+          <section class="card rep-card rep-b-card rh-loadable">
             <div class="rh-loader-bar" aria-hidden="true"></div>
-            <div class="rep-card-head">
+            <div class="rep-b-head">
               <div>
                 <h3>پرفروش‌ترین محصولات</h3>
-                <p>بر اساس مجموع مبلغ فروش در این بازه</p>
+                <p>کالاهایی که بیشترین سهم را در فروش بازه داشته‌اند</p>
+              </div>
+              <div class="rep-seg" id="repProdSortTabs" role="tablist">
+                <button type="button" class="rep-seg-btn" role="tab" data-rep-psort="revenue" aria-selected="true">بر اساس درآمد</button>
+                <button type="button" class="rep-seg-btn" role="tab" data-rep-psort="qty" aria-selected="false">بر اساس تعداد</button>
               </div>
             </div>
-            <div class="rep-list" id="repTopProducts">
+            <div class="lb-list" id="repTopProducts">
               <div class="muted" style="padding:16px 0">در حال بارگذاری…</div>
             </div>
           </section>
 
-          <section class="card rep-card full-if-odd rh-loadable">
+          <section class="card rep-card rep-b-card rh-loadable">
             <div class="rh-loader-bar" aria-hidden="true"></div>
-            <div class="rep-card-head">
+            <div class="rep-b-head">
               <div>
                 <h3>شهرهای برتر</h3>
-                <p>بیشترین سفارش‌های ثبت‌شده بر اساس شهر</p>
+                <p>توزیع جغرافیایی سفارش‌ها به تفکیک شهر</p>
               </div>
             </div>
-            <div class="rep-list" id="repTopCities">
+            <div class="lb-list" id="repTopCities">
               <div class="muted" style="padding:16px 0">در حال بارگذاری…</div>
             </div>
           </section>
@@ -2137,6 +2231,69 @@ $rh_hide = static function ( $allowed ) {
 
 <!-- Jalali Calendar Date Picker Popover -->
 <div class="floating-pop jalali-pop" id="jalaliPickerPop" hidden></div>
+
+<!-- Custom Order Statuses Modal -->
+<div class="scrim" id="rhStatusModalScrim"></div>
+<div class="rh-modal rh-modal-lg" id="rhStatusModal" role="dialog" aria-modal="true" aria-labelledby="rhStatusModalTitle" hidden>
+  <div class="rh-modal-head">
+    <h3 id="rhStatusModalTitle">مدیریت وضعیت‌های سفارشی سفارشات</h3>
+    <button type="button" class="circle" data-close-status-modal aria-label="بستن" style="width:30px;height:30px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="rh-modal-body">
+    <div class="cs-grid">
+      <div>
+        <div class="cs-pane-title">
+          <span>وضعیت‌های سفارشی ثبت‌شده</span>
+        </div>
+        <div class="cs-list" id="csList"></div>
+      </div>
+      <div id="csFormWrap">
+        <div class="cs-pane-title">
+          <span id="csFormTitle">افزودن وضعیت سفارشی جدید</span>
+        </div>
+        <form class="cs-form" id="csForm">
+          <div class="cs-field">
+            <label for="csLabelInput">عنوان فارسی وضعیت</label>
+            <input type="text" id="csLabelInput" placeholder="مثلاً: در حال بسته‌بندی" maxlength="40" required>
+          </div>
+          <div class="cs-field">
+            <label for="csSlugInput">شناسه انگلیسی (Slug)</label>
+            <input type="text" id="csSlugInput" dir="ltr" placeholder="packing" maxlength="17" required>
+            <span class="cs-hint">فقط حروف کوچک انگلیسی، عدد و خط تیره (حداکثر ۱۷ کاراکتر؛ با پیشوند wc- ذخیره می‌شود).</span>
+          </div>
+          <div class="cs-field">
+            <label>رنگ برچسب و ستون کانبان</label>
+            <div class="cs-colors">
+              <button type="button" class="cs-cbtn active" data-cs-color="#8b5cf6" style="background:#8b5cf6" aria-label="بنفش"></button>
+              <button type="button" class="cs-cbtn" data-cs-color="#ec4899" style="background:#ec4899" aria-label="صورتی"></button>
+              <button type="button" class="cs-cbtn" data-cs-color="#e01b48" style="background:#e01b48" aria-label="قرمز"></button>
+              <button type="button" class="cs-cbtn" data-cs-color="#f59e0b" style="background:#f59e0b" aria-label="نارنجی"></button>
+              <button type="button" class="cs-cbtn" data-cs-color="#10b981" style="background:#10b981" aria-label="سبز"></button>
+              <button type="button" class="cs-cbtn" data-cs-color="#06b6d4" style="background:#06b6d4" aria-label="فیروزه‌ای"></button>
+              <button type="button" class="cs-cbtn" data-cs-color="#3b82f6" style="background:#3b82f6" aria-label="آبی"></button>
+              <button type="button" class="cs-cbtn" data-cs-color="#6366f1" style="background:#6366f1" aria-label="نیلی"></button>
+              <input type="color" class="cs-color-pick" id="csColorInput" value="#8b5cf6" title="انتخاب رنگ دلخواه">
+            </div>
+          </div>
+          <div class="cs-preview-row">
+            <span>پیش‌نمایش برچسب:</span>
+            <span class="badge" id="csPreviewBadge">پیش‌نمایش وضعیت</span>
+          </div>
+          <label class="note-type-lbl" style="font-size:12px">
+            <input type="checkbox" id="csPaidInput" checked>
+            جزو سفارش‌های پرداخت‌شده و آمار فروش محسوب شود
+          </label>
+          <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end">
+            <button type="button" class="btn" id="csCancelEditBtn" hidden>انصراف از ویرایش</button>
+            <button type="submit" class="btn primary" id="csSaveBtn">ایجاد وضعیت</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Bulk Status Modal -->
 <div class="scrim" id="bulkModalScrim"></div>

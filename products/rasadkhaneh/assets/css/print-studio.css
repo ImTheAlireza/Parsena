@@ -652,7 +652,11 @@
   min-width: 0;
   width: 100%;
 }
+.rasadkhaneh-root #psPreviewMount th,
 .rasadkhaneh-root #psPreviewMount thead th {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
   color: #0f172a;
   text-transform: none;
   letter-spacing: 0;
