@@ -143,8 +143,10 @@ if ( ! defined( 'ABSPATH' ) ) {
                 <div class="logi-plugins-chips" id="logiPluginsChips"></div>
               </div>
 
-              <div class="logi-form-grid">
-                <div class="logi-field logi-span-2">
+              <div class="logi-bridge-cols">
+                <div class="logi-bridge-col">
+                  <div class="logi-settings-card">
+                <div class="logi-field">
                   <label for="logiProvider">پل / سرویس‌دهنده فعال صدور بارکد</label>
                   <select id="logiProvider" class="rh-ctl-input">
                     <option value="sandbox">حالت آزمایشی (Sandbox — تست صدور بارکد، مانیفست و رهگیری بدون وب‌سرویس)</option>
@@ -154,26 +156,43 @@ if ( ! defined( 'ABSPATH' ) ) {
                     <option value="sorenapost">سورناپست (اتصال مستقیم گیت‌وی پست یا آداپتور افزونه سورناپست)</option>
                   </select>
                 </div>
-                <div class="logi-field">
-                  <label for="logiOriginCity">شهر مبدأ فروشگاه (برای تطبیق کد شهر در تیپاکس و پستکس)</label>
-                  <input type="text" id="logiOriginCity" class="rh-ctl-input" value="تهران" placeholder="مثلاً: تهران">
-                </div>
-                <div class="logi-field">
-                  <label for="logiDefaultService">سرویس ارسال پیش‌فرض</label>
-                  <select id="logiDefaultService" class="rh-ctl-input">
-                    <option value="pishtaz">پست پیشتاز</option>
-                    <option value="sefareshi">پست سفارشی</option>
-                    <option value="tipax">تیپاکس</option>
-                    <option value="chapar">چاپار</option>
-                  </select>
-                </div>
-                <div class="logi-field">
-                  <label for="logiDefaultWeight">وزن پیش‌فرض بسته (برای محصولات بدون وزن، بر حسب گرم)</label>
-                  <input type="number" id="logiDefaultWeight" class="rh-ctl-input num" min="50" max="30000" value="500">
+                <div class="logi-form-grid-3">
+                  <div class="logi-field">
+                    <label for="logiDefaultService">سرویس ارسال پیش‌فرض</label>
+                    <select id="logiDefaultService" class="rh-ctl-input">
+                      <option value="pishtaz">پست پیشتاز</option>
+                      <option value="sefareshi">پست سفارشی</option>
+                      <option value="tipax">تیپاکس</option>
+                      <option value="chapar">چاپار</option>
+                    </select>
+                  </div>
+                  <div class="logi-field">
+                    <label for="logiOriginCity" title="برای تطبیق کد شهر در تیپاکس و پستکس">شهر مبدأ فروشگاه</label>
+                    <input type="text" id="logiOriginCity" class="rh-ctl-input" value="تهران" placeholder="مثلاً: تهران">
+                  </div>
+                  <div class="logi-field">
+                    <label for="logiDefaultWeight" title="برای محصولات بدون وزن">وزن پیش‌فرض بسته (گرم)</label>
+                    <input type="number" id="logiDefaultWeight" class="rh-ctl-input num" min="50" max="30000" value="500">
+                  </div>
                 </div>
               </div>
 
-              <!-- TAPIN PANEL -->
+                  <div class="logi-checks">
+                    <label class="rh-wiz-chk"><input type="checkbox" id="logiEnableInsurance" checked> <span>فعال‌سازی بیمه مرسولات</span></label>
+                    <label class="rh-wiz-chk"><input type="checkbox" id="logiEnableCod"> <span>پشتیبانی از ارسال پس‌کرایه / پرداخت در محل (COD)</span></label>
+                    <label class="rh-wiz-chk"><input type="checkbox" id="logiNotifyCustomer" checked> <span>ارسال خودکار کد رهگیری برای مشتری (یادداشت + پیامک) پس از صدور</span></label>
+                    <label class="rh-wiz-chk"><input type="checkbox" id="logiAutoComplete"> <span>تغییر خودکار وضعیت سفارش به «تکمیل‌شده» پس از صدور بارکد</span></label>
+                  </div>
+                </div>
+
+                <div class="logi-bridge-col">
+                  <!-- SANDBOX PANEL -->
+                  <div class="logi-api-box" id="logiBoxSandbox">
+                    <h4>حالت آزمایشی (Sandbox) فعال است</h4>
+                    <p class="logi-hint" style="margin-bottom:0">در این حالت صدور بارکد، ثبت مانیفست و استعلام وضعیت به‌صورت شبیه‌سازی‌شده انجام می‌شود و نیازی به کلید وب‌سرویس یا کسر اعتبار از پنل پستی نیست. برای اتصال به درگاه واقعی، از کادر سمت راست پل مورد نظر خود (تاپین، ای‌تیپاکس، پستکس یا سورناپست) را انتخاب کنید.</p>
+                  </div>
+
+                  <!-- TAPIN PANEL -->
               <div class="logi-api-box" id="logiBoxTapin" hidden>
                 <h4>تنظیمات وب‌سرویس تاپین (api.tapin.ir)</h4>
                 <p class="logi-hint">توکن وب‌سرویس و شناسه فروشگاه (<code>shop_id</code>) را از پنل پیشخوان مجازی تاپین ← بخش تنظیمات API دریافت کنید. بارکد ۲۴ رقمی رسمی پست بلافاصله پس از ثبت صادر می‌شود.</p>
@@ -318,11 +337,7 @@ if ( ! defined( 'ABSPATH' ) ) {
                 </div>
               </div>
 
-              <div class="logi-checks">
-                <label class="rh-wiz-chk"><input type="checkbox" id="logiEnableInsurance" checked> <span>فعال‌سازی بیمه مرسولات</span></label>
-                <label class="rh-wiz-chk"><input type="checkbox" id="logiEnableCod"> <span>پشتیبانی از ارسال پس‌کرایه / پرداخت در محل (COD)</span></label>
-                <label class="rh-wiz-chk"><input type="checkbox" id="logiNotifyCustomer" checked> <span>ارسال خودکار کد رهگیری برای مشتری (یادداشت + پیامک) پس از صدور</span></label>
-                <label class="rh-wiz-chk"><input type="checkbox" id="logiAutoComplete"> <span>تغییر خودکار وضعیت سفارش به «تکمیل‌شده» پس از صدور بارکد</span></label>
+                </div>
               </div>
 
               <div class="logi-form-acts">

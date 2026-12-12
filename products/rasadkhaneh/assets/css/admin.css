@@ -3360,29 +3360,39 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 .rasadkhaneh-root .logi-st.is-issued{background:rgba(245,158,11,.12);color:#f59e0b;border-color:rgba(245,158,11,.3)}
 .rasadkhaneh-root .logi-acts-cell{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:nowrap}
 .rasadkhaneh-root .logi-acts-cell .btn.logi-ic-btn{width:30px;height:30px;padding:0;flex:0 0 30px;justify-content:center}
+.rasadkhaneh-root .logi-acts-cell .btn.logi-ic-btn.copied{border-color:#10b981;color:#10b981;background:rgba(16,185,129,.12)}
 .rasadkhaneh-root .logi-fin-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--surface-2)}
 .rasadkhaneh-root .logi-fin-box{padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;gap:3px}
 .rasadkhaneh-root .logi-fin-box span{font-size:11px;color:var(--muted)}
 .rasadkhaneh-root .logi-fin-box b{font-size:15px;font-weight:800;color:var(--ink)}
-.rasadkhaneh-root .logi-bridge-form{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
-.rasadkhaneh-root .logi-ip-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;border:1px dashed var(--accent-line);background:var(--accent-soft)}
-.rasadkhaneh-root .logi-ip-banner b{display:block;font-size:12.5px;color:var(--ink)}
-.rasadkhaneh-root .logi-ip-banner span{font-size:11.5px}
+.rasadkhaneh-root .logi-bridge-form{width:100%;padding:16px 18px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.rasadkhaneh-root .logi-bridge-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:14px;align-items:start}
+.rasadkhaneh-root .logi-bridge-col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.rasadkhaneh-root .logi-settings-card{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2)}
+.rasadkhaneh-root .logi-form-grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.rasadkhaneh-root .logi-ip-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;border:1px dashed var(--accent-line);background:var(--accent-soft)}
+.rasadkhaneh-root .logi-ip-banner b{display:block;font-size:12px;color:var(--ink)}
+.rasadkhaneh-root .logi-ip-banner span{font-size:11px}
 .rasadkhaneh-root .logi-ip-chip{display:flex;align-items:center;gap:8px}
-.rasadkhaneh-root .logi-ip-chip code{padding:5px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--border);font-size:12.5px;font-weight:700;direction:ltr}
-.rasadkhaneh-root .logi-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rasadkhaneh-root .logi-ip-chip code{padding:4px 9px;border-radius:7px;background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:700;direction:ltr}
+.rasadkhaneh-root .logi-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .rasadkhaneh-root .logi-span-2{grid-column:1 / -1}
 .rasadkhaneh-root .logi-field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .rasadkhaneh-root .logi-field label{font-size:11.5px;font-weight:600;color:var(--ink-2)}
 .rasadkhaneh-root .logi-api-box,.rasadkhaneh-root .logi-plugin-note{padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2)}
-.rasadkhaneh-root .logi-api-box h4{margin:0 0 10px;font-size:13px;font-weight:800;color:var(--ink)}
+.rasadkhaneh-root .logi-api-box h4{margin:0 0 8px;font-size:13px;font-weight:800;color:var(--ink)}
 .rasadkhaneh-root .logi-plugin-note b{display:block;font-size:12.5px;color:var(--ink);margin-bottom:4px}
 .rasadkhaneh-root .logi-plugin-note p{margin:0;font-size:11.5px;color:var(--muted)}
-.rasadkhaneh-root .logi-checks{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2)}
-.rasadkhaneh-root .logi-form-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.rasadkhaneh-root .logi-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--surface-2)}
+.rasadkhaneh-root .logi-checks .rh-wiz-chk{padding:8px 10px;border-radius:9px;border:1px solid var(--border-soft);background:var(--surface);font-size:12px;line-height:1.4;transition:border-color .14s ease}
+.rasadkhaneh-root .logi-checks .rh-wiz-chk:hover{border-color:var(--border)}
+.rasadkhaneh-root .logi-form-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-top:4px}
+@media (max-width:1040px){
+  .rasadkhaneh-root .logi-bridge-cols{grid-template-columns:1fr}
+}
 @media (max-width:860px){
   .rasadkhaneh-root .logi-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .rasadkhaneh-root .logi-form-grid,.rasadkhaneh-root .logi-fin-summary{grid-template-columns:1fr}
+  .rasadkhaneh-root .logi-form-grid,.rasadkhaneh-root .logi-form-grid-3,.rasadkhaneh-root .logi-checks,.rasadkhaneh-root .logi-fin-summary{grid-template-columns:1fr}
 }
 
 #drwSorenapostIssueBtn:disabled,#odSorenapostIssueBtn:disabled{opacity:.65;cursor:wait}

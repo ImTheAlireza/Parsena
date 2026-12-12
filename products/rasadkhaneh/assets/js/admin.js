@@ -9315,9 +9315,9 @@
           <td>
             <div class="logi-acts-cell">
               <button type="button" class="btn logi-ic-btn" data-logi-cert-order="${r.id}" title="گواهی تصویری ارسال" aria-label="گواهی تصویری ارسال"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-4.5-4.5L7 20"/></svg></button>
-              <button type="button" class="btn" data-logi-track="${r.id}">استعلام وضعیت</button>
               <button type="button" class="btn logi-ic-btn" data-copy-val="${esc(r.barcode)}" data-copy-lbl="بارکد رهگیری" title="کپی کد رهگیری" aria-label="کپی کد رهگیری"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg></button>
               ${r.labelUrl ? `<a class="btn" href="${esc(r.labelUrl)}" target="_blank" rel="noopener">برچسب PDF</a>` : ''}
+              <button type="button" class="btn" data-logi-track="${r.id}">استعلام وضعیت</button>
               ${r.trackingUrl ? `<a class="btn" href="${esc(r.trackingUrl)}" target="_blank" rel="noopener">رهگیری ↗</a>` : ''}
             </div>
           </td>
@@ -9426,6 +9426,7 @@
 
   function logiToggleModeFields() {
     const prov = $('#logiProvider')?.value || 'sandbox';
+    if ($('#logiBoxSandbox')) $('#logiBoxSandbox').hidden = (prov !== 'sandbox');
     if ($('#logiBoxTapin')) $('#logiBoxTapin').hidden = (prov !== 'tapin');
     if ($('#logiBoxTipax')) $('#logiBoxTipax').hidden = (prov !== 'tipax');
     if ($('#logiBoxPostex')) $('#logiBoxPostex').hidden = (prov !== 'postex');
@@ -9591,6 +9592,11 @@
     });
 
     $('#section-logistics')?.addEventListener('click', async e => {
+      const copyBtn = e.target.closest('[data-copy-val]');
+      if (copyBtn) {
+        copyToClipboard(copyBtn.dataset.copyVal, copyBtn, copyBtn.dataset.copyLbl || 'کد');
+        return;
+      }
       const issueOne = e.target.closest('[data-logi-issue-one]');
       if (issueOne) {
         const tr = issueOne.closest('tr');
