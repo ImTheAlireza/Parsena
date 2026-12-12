@@ -1553,7 +1553,7 @@ class Rasadkhaneh_Telegram {
 	/* ==================== 5. AJAX Sync, Manual Report & Bot Callback Webhook ==================== */
 
 	private function verify_admin_ajax() {
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! ( class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::can( 'rh_manage_messages' ) : current_user_can( 'manage_woocommerce' ) ) ) {
 			wp_send_json_error( array( 'message' => __( 'شما دسترسی لازم را ندارید.', 'rasadkhaneh' ) ), 403 );
 		}
 		check_ajax_referer( 'rasadkhaneh_admin', 'nonce' );

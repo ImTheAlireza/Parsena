@@ -49,8 +49,19 @@ class Rasadkhaneh_Print {
 	/**
 	 * Verify admin capability and nonce for Print Studio AJAX actions.
 	 */
-	private function verify() {
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+	private function verify( $caps = array( 'rh_manage_print' ) ) {
+		if ( class_exists( 'Rasadkhaneh_Roles' ) ) {
+			$allowed = false;
+			foreach ( (array) $caps as $cap ) {
+				if ( Rasadkhaneh_Roles::can( (string) $cap ) ) {
+					$allowed = true;
+					break;
+				}
+			}
+		} else {
+			$allowed = current_user_can( 'manage_woocommerce' );
+		}
+		if ( ! $allowed ) {
 			wp_send_json_error( array( 'message' => __( 'شما دسترسی لازم را ندارید.', 'rasadkhaneh' ) ), 403 );
 		}
 		check_ajax_referer( 'rasadkhaneh_admin', 'nonce' );
@@ -1005,7 +1016,7 @@ class Rasadkhaneh_Print {
 	}
 
 	public function rasadkhaneh_mark_printed() {
-		$this->verify();
+		$this->verify( array( 'rh_manage_shipments', 'rh_manage_print' ) );
 
 		$ids      = isset( $_POST['ids'] ) ? array_map( 'absint', (array) $_POST['ids'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$ids      = array_values( array_unique( array_filter( $ids ) ) );
@@ -1100,7 +1111,7 @@ class Rasadkhaneh_Print {
 	}
 
 	public function rasadkhaneh_get_invoice_share_link() {
-		$this->verify();
+		$this->verify( array( 'rh_manage_shipments', 'rh_manage_print' ) );
 
 		$order_id   = absint( $_POST['order_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$regenerate = ! empty( $_POST['regenerate'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
@@ -1148,7 +1159,7 @@ class Rasadkhaneh_Print {
 	}
 
 	public function rasadkhaneh_revoke_invoice_share_link() {
-		$this->verify();
+		$this->verify( array( 'rh_manage_shipments', 'rh_manage_print' ) );
 
 		$order_id = absint( $_POST['order_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$order    = wc_get_order( $order_id );
@@ -1311,6 +1322,7 @@ class Rasadkhaneh_Print {
 			'isPaid'              => method_exists( $order, 'is_paid' ) ? (bool) $order->is_paid() : false,
 			'shippingMethod'      => ! empty( $ship_methods ) ? implode( '، ', $ship_methods ) : '—',
 			'trackingCode'        => $tracking_code,
+			'shipments'           => class_exists( 'Rasadkhaneh_API' ) ? Rasadkhaneh_API::get_order_shipments( $order ) : array(),
 			'customerTrackingUrl' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_tracking_url( $order ) : '',
 			'customerNote'        => (string) $order->get_customer_note(),
 			'subtotal'            => (float) $order->get_subtotal(),

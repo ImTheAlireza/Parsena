@@ -50,6 +50,7 @@ function rasadkhaneh_init() {
 	}
 
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-date.php';
+	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-roles.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-admin.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-api.php';
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-tracking.php';
@@ -60,6 +61,8 @@ function rasadkhaneh_init() {
 	require_once RASADKHANEH_PATH . 'includes/class-rasadkhaneh-sms-log.php';
 	require_once RASADKHANEH_PATH . 'includes/class-legacy-bridge.php';
 
+	Rasadkhaneh_Roles::ensure_roles();
+	Rasadkhaneh_Roles::init_hooks();
 	Rasadkhaneh_Admin::instance();
 	Rasadkhaneh_API::instance();
 	Rasadkhaneh_Tracking::instance();

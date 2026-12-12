@@ -11,6 +11,13 @@ if ( '' !== $user_name ) {
 if ( '' === $user_initial ) {
 	$user_initial = 'م';
 }
+$user_role_label = __( 'کاربر پنل', 'rasadkhaneh' );
+if ( $current_user && is_array( $current_user->roles ) && ! empty( $current_user->roles ) ) {
+	$primary_role_slug = array_values( $current_user->roles )[0];
+	if ( function_exists( 'wp_roles' ) && isset( wp_roles()->role_names[ $primary_role_slug ] ) ) {
+		$user_role_label = translate_user_role( wp_roles()->role_names[ $primary_role_slug ] );
+	}
+}
 $currency_sym = function_exists( 'get_woocommerce_currency_symbol' )
 	? trim( wp_strip_all_tags( html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES, 'UTF-8' ) ) )
 	: __( 'تومان', 'rasadkhaneh' );
@@ -83,7 +90,7 @@ if ( '' === $currency_sym ) {
         <span>استودیو چاپ</span>
       </a>
 
-      <div class="nav-label">پیکربندی</div>
+      <div class="nav-label" id="navLabelConfig">پیکربندی</div>
       <a href="#settings" data-section="settings">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9 2 2 0 11-2.8 2.8 1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5 2 2 0 11-4 0 1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3 2 2 0 11-2.8-2.8 1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1 2 2 0 110-4 1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9 2 2 0 112.8-2.8 1.7 1.7 0 001.9.3 1.7 1.7 0 001-1.5 2 2 0 114 0 1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3 2 2 0 112.8 2.8 1.7 1.7 0 00-.3 1.9 1.7 1.7 0 001.5 1 2 2 0 110 4 1.7 1.7 0 00-1.5 1z"/></svg>
         <span>تنظیمات</span>
@@ -120,7 +127,7 @@ if ( '' === $currency_sym ) {
         </button>
         <div class="me">
           <div class="av" id="rhUserInitial"><?php echo esc_html( $user_initial ); ?></div>
-          <div><b id="rhUserName"><?php echo esc_html( $user_name ); ?></b><span><?php esc_html_e( 'مدیر فروشگاه', 'rasadkhaneh' ); ?></span></div>
+          <div><b id="rhUserName"><?php echo esc_html( $user_name ); ?></b><span id="rhUserRole"><?php echo esc_html( $user_role_label ); ?></span></div>
         </div>
       </div>
     </header>
@@ -1845,6 +1852,80 @@ if ( '' === $currency_sym ) {
             </div>
           </section>
         </form>
+
+        <!-- Accordion: User Roles & Permissions -->
+        <section class="card stg-card stg-acc" data-stg-acc="roles" id="stgRolesAccordion" style="margin-top:14px">
+          <div class="stg-acc-trigger" data-stg-acc-toggle role="button" tabindex="0" aria-expanded="false">
+            <div class="stg-acc-title">
+              <div class="stg-ic" data-tone="indigo">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <div class="stg-acc-meta">
+                <h3>نقش‌های کاربری و سطوح دسترسی</h3>
+                <p>تعریف نقش‌های تیمی در وردپرس (انباردار، اپراتور، حسابدار)، تنظیم مجوز هر بخش و انتساب به کاربران</p>
+              </div>
+            </div>
+            <div class="stg-acc-right">
+              <span class="stg-acc-pill" id="stgPillRoles">مدیریت تیم</span>
+              <span class="stg-acc-chev" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="stg-acc-panel">
+            <div class="stg-acc-inner">
+              <div class="rh-roles-body">
+                <div class="rh-roles-topbar">
+                  <div class="rh-roles-sec-head">
+                    <b>ماتریس نقش‌ها و مجوزها</b>
+                    <span>هر نقش جدید به‌طور خودکار در وردپرس هم ثبت می‌شود</span>
+                  </div>
+                  <form id="rhNewRoleForm" class="rh-new-role-form">
+                    <input type="text" id="rhNewRoleName" class="rh-ctl-input" placeholder="نام نقش جدید (مثلاً: پشتیبان شب)" maxlength="60" required>
+                    <button type="submit" class="btn primary" id="rhNewRoleBtn">+ ساخت نقش</button>
+                  </form>
+                </div>
+
+                <div id="rhRolesMatrixWrap" class="muted" style="font-size:12.5px;padding:8px 0">در حال بارگذاری نقش‌ها…</div>
+
+                <div class="rh-roles-users-sec">
+                  <div class="rh-roles-topbar">
+                    <div class="rh-roles-sec-head">
+                      <div class="rh-roles-title-row">
+                        <b>اعضای تیم و انتساب نقش</b>
+                        <span class="rh-team-count-pill" id="rhTeamCountPill">…</span>
+                      </div>
+                      <span>اعضای دارای نقش غیراز «مشتری» به‌صورت خودکار اینجا لیست می‌شوند؛ برای افزودن عضو جدید از کادر جستجو استفاده کنید</span>
+                    </div>
+                    <div class="rh-role-tools">
+                      <div class="rh-role-search-box">
+                        <svg class="rh-role-search-ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+                        <input type="search" id="rhRoleUserSearch" class="rh-ctl-input" placeholder="جستجو و افزودن کاربر (نام، موبایل، ایمیل…)" autocomplete="off">
+                        <button type="button" id="rhRoleUserSearchClear" class="rh-role-search-clear" title="پاک کردن جستجو" aria-label="پاک کردن جستجو" hidden>×</button>
+                      </div>
+                      <a class="btn" href="<?php echo esc_url( admin_url( 'users.php' ) ); ?>" target="_blank" rel="noopener" style="height:36px;padding:0 12px;font-size:12px">کاربران وردپرس ↗</a>
+                    </div>
+                  </div>
+
+                  <div id="rhRoleSearchPanel" class="rh-role-search-panel" hidden>
+                    <div class="rh-role-search-head">
+                      <b id="rhRoleSearchTitle">نتایج جستجو</b>
+                      <button type="button" class="copy-btn" id="rhRoleSearchCloseBtn">بستن نتایج</button>
+                    </div>
+                    <div id="rhRoleSearchResults" class="rh-roles-users"></div>
+                  </div>
+
+                  <div id="rhRoleFilterChips" class="rh-role-filter-chips"></div>
+
+                  <div id="rhRoleUsersWrap" class="rh-roles-users">
+                    <div class="rh-role-empty">در حال بارگذاری اعضای تیم…</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </section>
 
       </div>

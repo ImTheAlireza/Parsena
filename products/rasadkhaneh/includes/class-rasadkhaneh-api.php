@@ -53,6 +53,13 @@ class Rasadkhaneh_API {
 			'rasadkhaneh_get_customer_detail',
 			'rasadkhaneh_save_customer_crm',
 			'rasadkhaneh_export_customers_csv',
+			'rasadkhaneh_add_shipment',
+			'rasadkhaneh_delete_shipment',
+			'rasadkhaneh_get_roles',
+			'rasadkhaneh_save_role',
+			'rasadkhaneh_delete_role',
+			'rasadkhaneh_assign_user_role',
+			'rasadkhaneh_search_users',
 		);
 		foreach ( $actions as $action ) {
 			add_action( 'wp_ajax_' . $action, array( $this, $action ) );
@@ -87,9 +94,24 @@ class Rasadkhaneh_API {
 		}
 	}
 
-	private function verify() {
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => __( 'شما دسترسی لازم را ندارید.', 'rasadkhaneh' ) ), 403 );
+	private function verify( $cap = '' ) {
+		if ( class_exists( 'Rasadkhaneh_Roles' ) ) {
+			if ( is_array( $cap ) ) {
+				$allowed = false;
+				foreach ( $cap as $c ) {
+					if ( Rasadkhaneh_Roles::can( (string) $c ) ) {
+						$allowed = true;
+						break;
+					}
+				}
+			} else {
+				$allowed = '' !== (string) $cap ? Rasadkhaneh_Roles::can( (string) $cap ) : Rasadkhaneh_Roles::can_access_panel();
+			}
+		} else {
+			$allowed = current_user_can( 'manage_woocommerce' );
+		}
+		if ( ! $allowed ) {
+			wp_send_json_error( array( 'message' => __( 'شما دسترسی لازم برای این عملیات را ندارید.', 'rasadkhaneh' ) ), 403 );
 		}
 		check_ajax_referer( 'rasadkhaneh_admin', 'nonce' );
 	}
@@ -252,6 +274,133 @@ class Rasadkhaneh_API {
 		);
 	}
 
+	/**
+	 * Read all shipments for an order (with backward-compatible fallback to legacy single tracking meta).
+	 *
+	 * @param WC_Order $order
+	 * @return array<int,array<string,mixed>>
+	 */
+	public static function get_order_shipments( $order ) {
+		if ( ! ( $order instanceof WC_Order ) ) {
+			return array();
+		}
+		$raw = $order->get_meta( '_rasadkhaneh_shipments', true );
+		if ( is_string( $raw ) && '' !== $raw ) {
+			$decoded = json_decode( $raw, true );
+			$raw     = is_array( $decoded ) ? $decoded : array();
+		}
+		$shipments = array();
+		if ( is_array( $raw ) && ! empty( $raw ) ) {
+			foreach ( $raw as $idx => $sh ) {
+				if ( ! is_array( $sh ) ) {
+					continue;
+				}
+				$code = trim( (string) ( $sh['code'] ?? '' ) );
+				if ( '' === $code ) {
+					continue;
+				}
+				$carrier = trim( (string) ( $sh['carrier'] ?? '' ) );
+				if ( '' === $carrier ) {
+					$carrier = self::detect_carrier( $code );
+				}
+				$items = array();
+				if ( ! empty( $sh['items'] ) && is_array( $sh['items'] ) ) {
+					foreach ( $sh['items'] as $it ) {
+						if ( ! is_array( $it ) ) {
+							continue;
+						}
+						$items[] = array(
+							'item_id' => absint( $it['item_id'] ?? 0 ),
+							'name'    => (string) ( $it['name'] ?? '' ),
+							'qty'     => max( 1, (int) ( $it['qty'] ?? 1 ) ),
+						);
+					}
+				}
+				$shipments[] = array(
+					'id'          => (string) ( $sh['id'] ?? ( 'sh_' . ( $idx + 1 ) ) ),
+					'code'        => $code,
+					'carrier'     => $carrier,
+					'note'        => (string) ( $sh['note'] ?? '' ),
+					'items'       => $items,
+					'createdAt'   => (string) ( $sh['createdAt'] ?? '' ),
+					'trackingUrl' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_carrier_tracking_url( $carrier, $code ) : '',
+				);
+			}
+		}
+		if ( empty( $shipments ) ) {
+			$code = trim( (string) $order->get_meta( '_rasadkhaneh_tracking_code', true ) );
+			if ( '' === $code ) {
+				foreach ( array( '_tracking_code', 'tracking_code', 'post_tracking_code', '_post_barcode', 'tipax_tracking_code' ) as $fk ) {
+					$val = trim( (string) $order->get_meta( $fk, true ) );
+					if ( '' !== $val ) {
+						$code = $val;
+						break;
+					}
+				}
+			}
+			if ( '' !== $code ) {
+				$carrier = trim( (string) $order->get_meta( '_rasadkhaneh_tracking_carrier', true ) );
+				if ( '' === $carrier ) {
+					$carrier = self::detect_carrier( $code );
+				}
+				$shipments[] = array(
+					'id'          => 'sh_legacy_1',
+					'code'        => $code,
+					'carrier'     => $carrier,
+					'note'        => '',
+					'items'       => array(),
+					'createdAt'   => '',
+					'trackingUrl' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_carrier_tracking_url( $carrier, $code ) : '',
+				);
+			}
+		}
+		return $shipments;
+	}
+
+	/**
+	 * Persist shipments list and keep legacy single tracking meta synced to the first shipment.
+	 */
+	public static function save_order_shipments( $order, $shipments ) {
+		if ( ! ( $order instanceof WC_Order ) ) {
+			return false;
+		}
+		$clean = array();
+		foreach ( (array) $shipments as $idx => $sh ) {
+			if ( ! is_array( $sh ) ) {
+				continue;
+			}
+			$code = trim( (string) ( $sh['code'] ?? '' ) );
+			if ( '' === $code ) {
+				continue;
+			}
+			$carrier = trim( (string) ( $sh['carrier'] ?? '' ) );
+			if ( '' === $carrier ) {
+				$carrier = self::detect_carrier( $code );
+			}
+			$clean[] = array(
+				'id'        => (string) ( $sh['id'] ?? ( 'sh_' . ( $idx + 1 ) . '_' . substr( md5( $code . microtime( true ) ), 0, 6 ) ) ),
+				'code'      => $code,
+				'carrier'   => $carrier,
+				'note'      => (string) ( $sh['note'] ?? '' ),
+				'items'     => is_array( $sh['items'] ?? null ) ? array_values( $sh['items'] ) : array(),
+				'createdAt' => (string) ( $sh['createdAt'] ?? '' ),
+			);
+		}
+		if ( empty( $clean ) ) {
+			$order->delete_meta_data( '_rasadkhaneh_shipments' );
+			$order->delete_meta_data( '_rasadkhaneh_tracking_code' );
+			$order->delete_meta_data( '_rasadkhaneh_tracking_carrier' );
+			$order->delete_meta_data( '_tracking_code' );
+		} else {
+			$order->update_meta_data( '_rasadkhaneh_shipments', wp_json_encode( $clean, JSON_UNESCAPED_UNICODE ) );
+			$order->update_meta_data( '_rasadkhaneh_tracking_code', $clean[0]['code'] );
+			$order->update_meta_data( '_rasadkhaneh_tracking_carrier', $clean[0]['carrier'] );
+			$order->update_meta_data( '_tracking_code', $clean[0]['code'] );
+		}
+		$order->save();
+		return true;
+	}
+
 	private function get_cached_customer_order_count( $order, &$cache ) {
 		$cid = (int) $order->get_customer_id();
 		if ( $cid > 0 ) {
@@ -410,6 +559,8 @@ class Rasadkhaneh_API {
 			'shippingMethod'     => $order->get_shipping_method() ? $order->get_shipping_method() : '—',
 			'trackingCode'       => $tracking['code'],
 			'trackingCarrier'    => $tracking['carrier'],
+			'shipments'          => self::get_order_shipments( $order ),
+			'shipmentsCount'     => count( self::get_order_shipments( $order ) ),
 			'customerNote'       => trim( (string) $order->get_customer_note() ),
 			'isDelayed'          => $is_delayed,
 			'delayHours'         => $delay_hours,
@@ -922,7 +1073,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_stats() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 
 		$now_utc     = time();
 		$today_b     = $this->get_local_day_bounds_utc( 0 );
@@ -1111,12 +1262,12 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_reports() {
-		$this->verify();
+		$this->verify( 'rh_view_reports' );
 		wp_send_json_success( $this->get_report_data() );
 	}
 
 	public function rasadkhaneh_export_report_csv() {
-		$this->verify();
+		$this->verify( 'rh_view_reports' );
 		$report = $this->get_report_data();
 		$stream = fopen( 'php://temp', 'w+' );
 		fwrite( $stream, "\xEF\xBB\xBF" );
@@ -1556,7 +1707,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_orders() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 
 		$page     = max( 1, absint( $_POST['page'] ?? 1 ) );
 		$per_page = absint( $_POST['per_page'] ?? 8 );
@@ -1622,7 +1773,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_matching_order_ids() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 		$raw_params       = wp_unslash( $_POST );
 		$args             = $this->build_orders_query_args( $raw_params );
 		$args['limit']    = -1;
@@ -1642,7 +1793,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_order() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 		$id = absint( $_POST['order_id'] ?? 0 );
 		if ( ! $id ) {
 			wp_send_json_error( array( 'message' => __( 'شناسه سفارش نامعتبر است.', 'rasadkhaneh' ) ), 400 );
@@ -1655,7 +1806,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_orders_batch() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 		$ids = isset( $_POST['ids'] ) ? array_map( 'absint', (array) $_POST['ids'] ) : array();
 		$ids = array_values( array_unique( array_filter( $ids ) ) );
 		if ( empty( $ids ) ) {
@@ -1673,7 +1824,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_receipt_action() {
-		$this->verify();
+		$this->verify( 'rh_manage_receipts' );
 		$id       = filter_var( $_POST['order_id'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 1 ) ) );
 		$decision = sanitize_key( wp_unslash( $_POST['decision'] ?? '' ) );
 		$revision = sanitize_text_field( wp_unslash( $_POST['receipt_revision'] ?? '' ) );
@@ -1686,7 +1837,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_update_status() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 		$id     = absint( $_POST['order_id'] ?? 0 );
 		$status = sanitize_text_field( wp_unslash( $_POST['status'] ?? '' ) );
 		if ( ! $id || ! $status ) {
@@ -1714,7 +1865,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_add_note() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 		$id            = absint( $_POST['order_id'] ?? 0 );
 		$note          = sanitize_textarea_field( wp_unslash( $_POST['note'] ?? '' ) );
 		$customer_note = ! empty( $_POST['customer_note'] ) && '0' !== $_POST['customer_note'] ? 1 : 0;
@@ -1734,7 +1885,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_delete_note() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 		$order_id = absint( $_POST['order_id'] ?? 0 );
 		$note_id  = absint( $_POST['note_id'] ?? 0 );
 		if ( ! $order_id || ! $note_id ) {
@@ -1755,7 +1906,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_update_order_details() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 		$id = absint( $_POST['order_id'] ?? 0 );
 		if ( ! $id ) {
 			wp_send_json_error( array( 'message' => __( 'شناسه سفارش نامعتبر است.', 'rasadkhaneh' ) ), 400 );
@@ -1840,10 +1991,29 @@ class Rasadkhaneh_API {
 			$carrier = self::detect_carrier( $code );
 		}
 
-		$order->update_meta_data( '_rasadkhaneh_tracking_code', $code );
-		$order->update_meta_data( '_rasadkhaneh_tracking_carrier', $carrier );
-		$order->update_meta_data( '_tracking_code', $code );
-		$order->save();
+		$existing_shipments = self::get_order_shipments( $order );
+		if ( '' === $code ) {
+			if ( ! empty( $existing_shipments ) ) {
+				array_shift( $existing_shipments );
+			}
+			self::save_order_shipments( $order, $existing_shipments );
+		} else {
+			$now_str = class_exists( 'Rasadkhaneh_Date' ) ? Rasadkhaneh_Date::format( time(), 'full' ) : current_time( 'Y-m-d H:i' );
+			if ( empty( $existing_shipments ) ) {
+				$existing_shipments[] = array(
+					'id'        => 'sh_' . substr( md5( $code . microtime( true ) ), 0, 8 ),
+					'code'      => $code,
+					'carrier'   => $carrier,
+					'note'      => '',
+					'items'     => array(),
+					'createdAt' => $now_str,
+				);
+			} else {
+				$existing_shipments[0]['code']    = $code;
+				$existing_shipments[0]['carrier'] = $carrier;
+			}
+			self::save_order_shipments( $order, $existing_shipments );
+		}
 
 		if ( '' !== $code ) {
 			$msg = sprintf(
@@ -1880,7 +2050,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_save_tracking() {
-		$this->verify();
+		$this->verify( 'rh_manage_shipments' );
 		$id              = absint( $_POST['order_id'] ?? 0 );
 		$code            = sanitize_text_field( $this->normalize_digits( wp_unslash( $_POST['tracking_code'] ?? '' ) ) );
 		$carrier         = sanitize_text_field( wp_unslash( $_POST['carrier'] ?? 'پست پیشتاز' ) );
@@ -1904,8 +2074,196 @@ class Rasadkhaneh_API {
 		);
 	}
 
+
+	public function rasadkhaneh_add_shipment() {
+		$this->verify( 'rh_manage_shipments' );
+		$id              = absint( $_POST['order_id'] ?? 0 );
+		$code            = sanitize_text_field( $this->normalize_digits( wp_unslash( $_POST['tracking_code'] ?? '' ) ) );
+		$carrier         = sanitize_text_field( wp_unslash( $_POST['carrier'] ?? '' ) );
+		$note            = sanitize_text_field( wp_unslash( $_POST['note'] ?? '' ) );
+		$notify_customer = ! empty( $_POST['notify_customer'] ) && '0' !== (string) $_POST['notify_customer'];
+		$mark_completed  = ! empty( $_POST['mark_completed'] ) && '0' !== (string) $_POST['mark_completed'];
+		$raw_items       = wp_unslash( $_POST['items'] ?? '' );
+
+		if ( ! $id || '' === trim( $code ) ) {
+			wp_send_json_error( array( 'message' => __( 'شناسه سفارش و کد رهگیری الزامی است.', 'rasadkhaneh' ) ), 400 );
+		}
+		$order = wc_get_order( $id );
+		if ( ! $this->is_real_order( $order ) ) {
+			wp_send_json_error( array( 'message' => __( 'سفارش یافت نشد.', 'rasadkhaneh' ) ), 404 );
+		}
+		if ( '' === trim( $carrier ) ) {
+			$carrier = self::detect_carrier( $code );
+		}
+
+		$parsed_items = array();
+		if ( is_string( $raw_items ) && '' !== $raw_items ) {
+			$dec = json_decode( $raw_items, true );
+			if ( is_array( $dec ) ) {
+				$raw_items = $dec;
+			}
+		}
+		if ( is_array( $raw_items ) ) {
+			$order_items_map = array();
+			foreach ( $order->get_items() as $item_id => $oi ) {
+				$order_items_map[ (int) $item_id ] = $oi->get_name();
+			}
+			foreach ( $raw_items as $it ) {
+				if ( ! is_array( $it ) ) {
+					continue;
+				}
+				$iid = absint( $it['item_id'] ?? 0 );
+				$qty = max( 1, (int) ( $it['qty'] ?? 1 ) );
+				if ( $iid > 0 && isset( $order_items_map[ $iid ] ) ) {
+					$parsed_items[] = array(
+						'item_id' => $iid,
+						'name'    => $order_items_map[ $iid ],
+						'qty'     => $qty,
+					);
+				}
+			}
+		}
+
+		$shipments   = self::get_order_shipments( $order );
+		$ship_num    = count( $shipments ) + 1;
+		$now_str     = class_exists( 'Rasadkhaneh_Date' ) ? Rasadkhaneh_Date::format( time(), 'full' ) : current_time( 'Y-m-d H:i' );
+		$shipments[] = array(
+			'id'        => 'sh_' . substr( md5( $code . '|' . microtime( true ) ), 0, 8 ),
+			'code'      => $code,
+			'carrier'   => $carrier,
+			'note'      => $note,
+			'items'     => $parsed_items,
+			'createdAt' => $now_str,
+		);
+		self::save_order_shipments( $order, $shipments );
+
+		$msg = sprintf(
+			__( 'مرسوله #%1$d از طریق «%2$s» ثبت شد. کد رهگیری: %3$s', 'rasadkhaneh' ),
+			$ship_num,
+			$carrier ? $carrier : __( 'پست', 'rasadkhaneh' ),
+			$code
+		);
+		if ( '' !== $note ) {
+			$msg .= ' — ' . $note;
+		}
+		$order->add_order_note( $msg, $notify_customer ? 1 : 0, true );
+
+		if ( $mark_completed && 'completed' !== $order->get_status() ) {
+			$order->update_status( 'completed', __( 'تکمیل خودکار سفارش پس از ثبت مرسوله در رصدخانه', 'rasadkhaneh' ), true );
+		}
+
+		try {
+			do_action( 'rasadkhaneh_tracking_saved', $order->get_id(), $code, $carrier, $order );
+			if ( $notify_customer && class_exists( 'Rasadkhaneh_Telegram' ) ) {
+				Rasadkhaneh_Telegram::instance()->send_customer_sms(
+					$order,
+					'tracking',
+					array(
+						'code'         => $code,
+						'carrier'      => $carrier,
+						'tracking_url' => class_exists( 'Rasadkhaneh_Tracking' ) ? Rasadkhaneh_Tracking::get_tracking_url( $order ) : '',
+					)
+				);
+			}
+		} catch ( \Throwable $e ) {
+			// Do not fail shipment creation if a downstream SMS/hook throws.
+		}
+
+		$fresh_order = wc_get_order( $id );
+		wp_send_json_success(
+			array(
+				'order' => $this->order_to_detail( $fresh_order ? $fresh_order : $order ),
+			)
+		);
+	}
+
+	public function rasadkhaneh_delete_shipment() {
+		$this->verify( 'rh_manage_shipments' );
+		$id     = absint( $_POST['order_id'] ?? 0 );
+		$sh_id  = sanitize_text_field( wp_unslash( $_POST['shipment_id'] ?? '' ) );
+		if ( ! $id || '' === $sh_id ) {
+			wp_send_json_error( array( 'message' => __( 'شناسه سفارش یا مرسوله نامعتبر است.', 'rasadkhaneh' ) ), 400 );
+		}
+		$order = wc_get_order( $id );
+		if ( ! $this->is_real_order( $order ) ) {
+			wp_send_json_error( array( 'message' => __( 'سفارش یافت نشد.', 'rasadkhaneh' ) ), 404 );
+		}
+		$shipments = self::get_order_shipments( $order );
+		$removed   = null;
+		$remaining = array();
+		foreach ( $shipments as $sh ) {
+			if ( (string) ( $sh['id'] ?? '' ) === $sh_id ) {
+				$removed = $sh;
+				continue;
+			}
+			$remaining[] = $sh;
+		}
+		self::save_order_shipments( $order, $remaining );
+		if ( $removed ) {
+			$order->add_order_note(
+				sprintf( __( 'مرسوله با کد رهگیری %s حذف شد.', 'rasadkhaneh' ), $removed['code'] ?? '' ),
+				0,
+				true
+			);
+		}
+		wp_send_json_success(
+			array(
+				'order' => $this->order_to_detail( wc_get_order( $id ) ),
+			)
+		);
+	}
+
+	public function rasadkhaneh_get_roles() {
+		$this->verify( 'rh_manage_roles' );
+		wp_send_json_success( Rasadkhaneh_Roles::get_roles_payload() );
+	}
+
+	public function rasadkhaneh_save_role() {
+		$this->verify( 'rh_manage_roles' );
+		$slug = sanitize_key( wp_unslash( $_POST['slug'] ?? '' ) );
+		$name = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
+		$caps = isset( $_POST['caps'] ) ? (array) wp_unslash( $_POST['caps'] ) : array();
+		$res  = Rasadkhaneh_Roles::save_role( $slug, $name, $caps );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( Rasadkhaneh_Roles::get_roles_payload() );
+	}
+
+	public function rasadkhaneh_delete_role() {
+		$this->verify( 'rh_manage_roles' );
+		$slug = sanitize_key( wp_unslash( $_POST['slug'] ?? '' ) );
+		$res  = Rasadkhaneh_Roles::delete_role( $slug );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( Rasadkhaneh_Roles::get_roles_payload() );
+	}
+
+	public function rasadkhaneh_assign_user_role() {
+		$this->verify( 'rh_manage_roles' );
+		$uid  = absint( $_POST['user_id'] ?? 0 );
+		$role = sanitize_key( wp_unslash( $_POST['role'] ?? '' ) );
+		$res  = Rasadkhaneh_Roles::assign_user_role( $uid, $role );
+		if ( is_wp_error( $res ) ) {
+			wp_send_json_error( array( 'message' => $res->get_error_message() ), 400 );
+		}
+		wp_send_json_success( Rasadkhaneh_Roles::get_roles_payload() );
+	}
+
+	public function rasadkhaneh_search_users() {
+		$this->verify( 'rh_manage_roles' );
+		$q = sanitize_text_field( wp_unslash( $_POST['q'] ?? '' ) );
+		wp_send_json_success(
+			array(
+				'users'           => Rasadkhaneh_Roles::search_users( $q ),
+				'assignableRoles' => Rasadkhaneh_Roles::get_assignable_roles(),
+			)
+		);
+	}
+
 	public function rasadkhaneh_create_order() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 
 		$customer_name   = sanitize_text_field( wp_unslash( $_POST['customer_name'] ?? '' ) );
 		$phone           = sanitize_text_field( $this->normalize_digits( wp_unslash( $_POST['phone'] ?? '' ) ) );
@@ -2044,7 +2402,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_create_refund() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 
 		$id      = absint( $_POST['order_id'] ?? 0 );
 		$amount  = (float) $this->normalize_digits( wp_unslash( $_POST['amount'] ?? '0' ) );
@@ -2143,7 +2501,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_bulk_action() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 		$bulk = sanitize_text_field( wp_unslash( $_POST['bulk'] ?? '' ) );
 		$ids  = isset( $_POST['ids'] ) ? array_map( 'absint', (array) $_POST['ids'] ) : array();
 		$ids  = array_filter( $ids );
@@ -2248,7 +2606,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_export_csv() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 
 		$raw_params      = wp_unslash( $_POST );
 		$export_format   = sanitize_text_field( $raw_params['export_format'] ?? 'standard' );
@@ -2923,7 +3281,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_customers() {
-		$this->verify();
+		$this->verify( 'rh_view_customers' );
 		$p    = $this->customer_query_params();
 		$data = $this->get_customers_dataset( $p['force'] );
 		$rows = $this->filter_customers( $data['rows'], $p );
@@ -2942,7 +3300,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_customer_detail() {
-		$this->verify();
+		$this->verify( 'rh_view_customers' );
 		global $wpdb;
 
 		$key = $this->request_customer_key();
@@ -3072,12 +3430,29 @@ class Rasadkhaneh_API {
 				'monthlySeries' => array_values( $series ),
 				'orders'        => $recent,
 				'crm'           => $this->get_customer_crm( $key ),
+				'roleAccess'    => ( function () use ( $data, $key ) {
+					$cid = (int) ( $data['rows'][ $key ]['customerId'] ?? 0 );
+					if ( $cid <= 0 || ! class_exists( 'Rasadkhaneh_Roles' ) || ! Rasadkhaneh_Roles::can( 'rh_manage_roles' ) ) {
+						return null;
+					}
+					$u = get_userdata( $cid );
+					if ( ! $u ) {
+						return null;
+					}
+					$u_roles = is_array( $u->roles ) ? array_values( $u->roles ) : array();
+					return array(
+						'userId'      => $cid,
+						'currentRole' => $u_roles[0] ?? 'customer',
+						'isMe'        => $cid === get_current_user_id(),
+						'roles'       => Rasadkhaneh_Roles::get_assignable_roles(),
+					);
+				} )(),
 			)
 		);
 	}
 
 	public function rasadkhaneh_save_customer_crm() {
-		$this->verify();
+		$this->verify( 'rh_view_customers' );
 
 		$key = $this->request_customer_key();
 		if ( '' === $key ) {
@@ -3139,7 +3514,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_export_customers_csv() {
-		$this->verify();
+		$this->verify( 'rh_view_customers' );
 		$p    = $this->customer_query_params();
 		$rows = $this->filter_customers( $this->get_customers_dataset()['rows'], $p );
 
@@ -3285,7 +3660,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_products() {
-		$this->verify();
+		$this->verify( array( 'rh_manage_products', 'rh_view_orders' ) );
 		$raw = wp_unslash( $_POST );
 		$str = static function ( $key, $default = '' ) use ( $raw ) {
 			return isset( $raw[ $key ] ) && is_scalar( $raw[ $key ] ) ? trim( sanitize_text_field( (string) $raw[ $key ] ) ) : $default;
@@ -3496,7 +3871,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_quick_update_product() {
-		$this->verify();
+		$this->verify( 'rh_manage_products' );
 		$raw = wp_unslash( $_POST );
 		foreach ( array( 'product_id', 'variation_id', 'name', 'sku', 'regular_price', 'sale_price', 'manage_stock', 'stock_qty', 'stock_status', 'status' ) as $key ) {
 			if ( array_key_exists( $key, $raw ) && ! is_scalar( $raw[ $key ] ) ) {
@@ -3576,7 +3951,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_bulk_products() {
-		$this->verify();
+		$this->verify( 'rh_manage_products' );
 		$raw = wp_unslash( $_POST );
 		$ids = isset( $raw['ids'] ) && is_array( $raw['ids'] ) ? array_values( array_unique( array_filter( array_map( static function ( $id ) { return is_scalar( $id ) ? absint( $id ) : 0; }, $raw['ids'] ) ) ) ) : array();
 		$op = isset( $raw['bulk_op'] ) && is_scalar( $raw['bulk_op'] ) ? sanitize_key( $raw['bulk_op'] ) : '';
@@ -3716,7 +4091,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_bulk_variations() {
-		$this->verify();
+		$this->verify( 'rh_manage_products' );
 		$raw = wp_unslash( $_POST );
 		$product_id = isset( $raw['product_id'] ) && is_scalar( $raw['product_id'] ) ? absint( $raw['product_id'] ) : 0;
 		$product = $product_id ? wc_get_product( $product_id ) : false;
@@ -3831,7 +4206,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_product_detail() {
-		$this->verify();
+		$this->verify( 'rh_manage_products' );
 		global $wpdb;
 		$product_id = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
 		$product = $product_id ? wc_get_product( $product_id ) : false;
@@ -3905,7 +4280,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_duplicate_product() {
-		$this->verify();
+		$this->verify( 'rh_manage_products' );
 		$product_id = isset( $_POST['product_id'] ) && is_scalar( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
 		$product = $product_id ? wc_get_product( $product_id ) : false;
 		if ( ! $product ) {
@@ -3943,7 +4318,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_export_products_csv() {
-		$this->verify();
+		$this->verify( 'rh_manage_products' );
 		$raw = wp_unslash( $_POST );
 		$search = isset( $raw['search'] ) && is_scalar( $raw['search'] ) ? trim( $this->normalize_digits( sanitize_text_field( (string) $raw['search'] ) ) ) : '';
 		$category = isset( $raw['category'] ) && is_scalar( $raw['category'] ) ? sanitize_title( $raw['category'] ) : '';
@@ -4003,7 +4378,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_settings() {
-		$this->verify();
+		$this->verify( 'rh_manage_settings' );
 		$opts = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		wp_send_json_success(
 			array(
@@ -4014,7 +4389,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_save_settings() {
-		$this->verify();
+		$this->verify( 'rh_manage_settings' );
 		$current = Rasadkhaneh_Admin::instance()->get_saved_settings();
 
 		$per_page = isset( $_POST['per_page'] ) ? (int) $_POST['per_page'] : (int) $current['per_page'];
@@ -4223,7 +4598,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_test_sms() {
-		$this->verify();
+		$this->verify( 'rh_manage_settings' );
 		$phone = $this->normalize_digits( sanitize_text_field( wp_unslash( $_POST['phone'] ?? '' ) ) );
 		$phone = preg_replace( '/[\s().-]+/', '', $phone );
 		if ( ! preg_match( '/^\+?[0-9]{8,15}$/D', $phone ) ) {
@@ -4242,7 +4617,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_get_sms_logs() {
-		$this->verify();
+		$this->verify( 'rh_manage_messages' );
 		if ( ! class_exists( 'Rasadkhaneh_Sms_Log' ) ) {
 			wp_send_json_error( array( 'message' => __( 'ماژول لاگ پیامک در دسترس نیست.', 'rasadkhaneh' ) ), 500 );
 		}
@@ -4260,7 +4635,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_resend_sms_log() {
-		$this->verify();
+		$this->verify( 'rh_manage_messages' );
 		$log_id = absint( $_POST['log_id'] ?? 0 );
 		if ( ! $log_id ) {
 			wp_send_json_error( array( 'message' => __( 'شناسه رکورد نامعتبر است.', 'rasadkhaneh' ) ), 400 );
@@ -4284,7 +4659,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_resend_failed_sms() {
-		$this->verify();
+		$this->verify( 'rh_manage_messages' );
 		if ( ! class_exists( 'Rasadkhaneh_Sms_Log' ) ) {
 			wp_send_json_error( array( 'message' => __( 'ماژول لاگ پیامک در دسترس نیست.', 'rasadkhaneh' ) ), 500 );
 		}
@@ -4321,7 +4696,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_clear_sms_logs() {
-		$this->verify();
+		$this->verify( 'rh_manage_messages' );
 		if ( ! class_exists( 'Rasadkhaneh_Sms_Log' ) ) {
 			wp_send_json_error( array( 'message' => __( 'ماژول لاگ پیامک در دسترس نیست.', 'rasadkhaneh' ) ), 500 );
 		}
@@ -4331,7 +4706,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_create_tracking_page() {
-		$this->verify();
+		$this->verify( 'rh_manage_settings' );
 
 		$opts        = Rasadkhaneh_Admin::instance()->get_saved_settings();
 		$existing_id = ! empty( $opts['tracking_page_id'] ) ? absint( $opts['tracking_page_id'] ) : 0;
@@ -4408,7 +4783,7 @@ class Rasadkhaneh_API {
 	}
 
 	public function rasadkhaneh_modify_order_items() {
-		$this->verify();
+		$this->verify( 'rh_view_orders' );
 
 		$id    = absint( $_POST['order_id'] ?? 0 );
 		$order = $id ? wc_get_order( $id ) : false;

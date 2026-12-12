@@ -456,6 +456,7 @@ class Rasadkhaneh_Tracking {
 			'paymentMethod'   => $order->get_payment_method_title() ?: '—',
 			'shippingMethod'  => $order->get_shipping_method() ?: '—',
 			'trackingCode'    => $trk_code,
+			'shipments'       => class_exists( 'Rasadkhaneh_API' ) ? Rasadkhaneh_API::get_order_shipments( $order ) : array(),
 			'trackingCarrier' => $trk_carrier,
 			'carrierUrl'      => $carrier_url,
 			'qty'             => $total_qty,
@@ -928,7 +929,7 @@ class Rasadkhaneh_Tracking {
 	}
 
 	public function ajax_receipt_image() {
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! ( class_exists( 'Rasadkhaneh_Roles' ) ? ( Rasadkhaneh_Roles::can( 'rh_manage_receipts' ) || Rasadkhaneh_Roles::can( 'rh_view_orders' ) ) : current_user_can( 'manage_woocommerce' ) ) ) {
 			status_header( 403 );
 			exit;
 		}

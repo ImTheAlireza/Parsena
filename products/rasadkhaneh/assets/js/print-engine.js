@@ -688,6 +688,7 @@
           if (opt.show_shipping_method) metaBits.push(`<span><b>ارسال:</b> ${esc(order.shippingMethod || 'پست')}</span>`);
           if (opt.show_item_count) metaBits.push(`<span><b>تعداد اقلام:</b> ${esc(d(order.qty || (order.items || []).length || 0))} قلم</span>`);
           if (opt.show_weight && Number(order.totalWeight || 0) > 0) metaBits.push(`<span><b>وزن:</b> ${esc(d(order.totalWeight))} ${esc(order.weightUnit || 'کیلوگرم')}</span>`);
+          if (order.parcelBadge) metaBits.push(`<span><b>${esc(d(order.parcelBadge))}</b></span>`);
           if (opt.show_tracking_code && order.trackingCode) metaBits.push(`<span><b>کد رهگیری:</b> <b dir="ltr">${esc(d(order.trackingCode))}</b></span>`);
           if (metaBits.length) html = `<div class="rh-lbl-meta">${metaBits.join('')}</div>`;
         } else if (blk.id === 'items_summary') {
@@ -730,8 +731,24 @@
       return `<div class="rh-lbl-cell"><article class="rh-lbl-card" data-doc-type="label">${parts.join('')}</article></div>`;
     }
 
-    // Group orders into sheets according to perPage
-    const list = ordersList || [];
+    // Expand multi-shipment orders into 1 shipping label per parcel
+    const rawList = ordersList || [];
+    const list = [];
+    rawList.forEach(ord => {
+      const shs = Array.isArray(ord && ord.shipments) ? ord.shipments : [];
+      if (shs.length > 1) {
+        shs.forEach((sh, idx) => {
+          list.push(Object.assign({}, ord, {
+            trackingCode: sh.code || ord.trackingCode || '',
+            shippingMethod: sh.carrier || ord.shippingMethod || '',
+            parcelBadge: `بسته ${idx + 1} از ${shs.length}`,
+            items: (Array.isArray(sh.items) && sh.items.length) ? sh.items : ord.items,
+          }));
+        });
+      } else {
+        list.push(ord);
+      }
+    });
     const sheets = [];
     for (let i = 0; i < list.length; i += perPage) {
       const slice = list.slice(i, i + perPage);

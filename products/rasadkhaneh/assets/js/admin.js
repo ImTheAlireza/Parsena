@@ -343,7 +343,9 @@
       throw new Error(i18n.error || 'پاسخ نامعتبر از سرور دریافت شد.');
     }
     if (!res.ok || !json || !json.success) {
-      const msg = (json && json.data && json.data.message) ? json.data.message : (i18n.error || 'خطا در ارتباط با سرور');
+      const msg = (json && json.data && json.data.message)
+        ? json.data.message
+        : (json === 0 ? 'اکشن AJAX در وردپرس یافت نشد؛ کش یا افزونه را بررسی کنید.' : (i18n.error || 'خطا در ارتباط با سرور'));
       throw Object.assign(new Error(msg), { status: res.status });
     }
     return json.data;
@@ -527,8 +529,14 @@
       ).join('');
 
       // Tracking cell
-      const trackingHtml = o.trackingCode
-        ? `<span class="badge num" data-status="completed" style="font-size:11px" title="${esc(o.trackingCarrier || '')}">${esc(faId(o.trackingCode))}</span>`
+      const shCount = Number(o.shipmentsCount || (Array.isArray(o.shipments) ? o.shipments.length : 0));
+      const shTip = Array.isArray(o.shipments) && o.shipments.length
+        ? o.shipments.map((s, i) => `مرسوله ${i + 1}: ${s.code} (${s.carrier || ''})`).join(' | ')
+        : (o.trackingCarrier || '');
+      const trackingHtml = shCount > 1
+        ? `<span class="badge num" data-status="completed" style="font-size:11px" title="${esc(shTip)}">${fa(shCount)} مرسوله</span>`
+        : o.trackingCode
+          ? `<span class="badge num" data-status="completed" style="font-size:11px" title="${esc(shTip)}">${esc(faId(o.trackingCode))}</span>`
         : `<span class="muted">—</span>`;
 
       return `
@@ -1256,7 +1264,7 @@
             </div>
             ${metaChips.length ? `<div class="rh-receipt-meta-chips">${metaChips.join('')}</div>` : ''}
             ${o.receiptStatus === 'rejected' && o.receiptRejectReason ? `<div class="rh-receipt-reason-note">علت رد: ${esc(o.receiptRejectReason)}</div>` : ''}
-            ${o.receiptStatus === 'pending' && o.receiptRevision ? `
+            ${o.receiptStatus === 'pending' && o.receiptRevision && canCap('rh_manage_receipts') ? `
               <div class="od-receipt-actions">
                 <button class="btn primary" type="button" data-receipt-decision="approve">✅ تایید واریز</button>
                 <button class="btn" type="button" data-receipt-toggle-reject>❌ رد فیش</button>
@@ -1341,6 +1349,7 @@
               <select id="statusSelect" aria-label="تغییر وضعیت سفارش">${opts}</select>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
             </div>
+            ${(canCap('rh_manage_shipments') || canCap('rh_manage_print')) ? `
             <button type="button" class="icon-btn" data-print-thermal="${o.id}" title="${(o.printedTypes && o.printedTypes.thermal) ? 'چاپ فیش حرارتی (چاپ‌شده ✓)' : 'چاپ فیش حرارتی'}" aria-label="چاپ فیش حرارتی">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18l2.5-1.5L10 21l2-1.5L14 21l2.5-1.5L19 21V3l-2.5 1.5L14 3l-2 1.5L10 3 7.5 4.5 5 3z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
             </button>
@@ -1353,6 +1362,7 @@
             <button type="button" class="icon-btn${(o.invoiceShare && !o.invoiceShare.isExpired) ? ' has-share-link' : ''}" data-share-invoice="${o.id}" data-order-num="${esc(o.num || o.id)}" title="${(o.invoiceShare && !o.invoiceShare.isExpired) ? 'لینک اشتراک فاکتور (فعال)' : 'ایجاد لینک اشتراک فاکتور بدون نیاز به ورود'}" aria-label="لینک اشتراک فاکتور">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
             </button>
+            ` : ''}
           </div>
         </section>
 
@@ -1401,11 +1411,13 @@
             <span>کد رهگیری مرسوله</span>
             ${o.trackingCode ? `<button type="button" class="copy-btn" data-copy-val="${esc(o.trackingCode)}" data-copy-lbl="کد رهگیری">کپی کد</button>` : ''}
           </div>
+          ${canCap('rh_manage_shipments') ? `
           <form class="drw-trk-inline" id="trackingForm">
             <select id="trkCarrier" class="rh-ctl-input" style="flex:0 0 112px;height:34px;font-size:12px">${carrierOpts}</select>
             <input type="text" id="trkCode" class="rh-ctl-input num" dir="ltr" style="text-align:right;height:34px" placeholder="بارکد رهگیری مرسوله…" value="${esc(o.trackingCode || '')}">
             <button type="submit" class="btn primary" style="height:34px;padding:0 12px;flex:none">ثبت</button>
           </form>
+          ` : `<div class="muted" style="font-size:12px">${o.trackingCode ? esc(faId(o.trackingCode)) + ' (' + esc(o.trackingCarrier || 'پست') + ')' : 'کد رهگیری ثبت نشده است.'}</div>`}
         </section>
         ${renderDrawerSmsLogs(o)}
       </div>
@@ -1902,10 +1914,13 @@
               کپی لینک پیگیری مشتری
             </button>
           ` : ''}
+          ${canCap('rh_manage_messages') ? `
           <button type="button" class="btn" data-od-tg-send="${o.id}" title="ارسال دستی مشخصات کامل این سفارش به پیام‌رسان‌های متصل‌شده">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 3.5L2.5 11l7 2.8L18 7l-5.8 8.3.3 5.2 3.3-3.2 4.2 3.2z"/></svg>
             ارسال به پیام‌رسان
           </button>
+          ` : ''}
+          ${(canCap('rh_manage_shipments') || canCap('rh_manage_print')) ? `
           <button type="button" class="btn" data-od-thermal="${o.id}" title="${(o.printedTypes && o.printedTypes.thermal) ? 'قبلاً چاپ شده است' : 'چاپ فیش حرارتی'}">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v18l2.5-1.5L10 21l2-1.5L14 21l2.5-1.5L19 21V3l-2.5 1.5L14 3l-2 1.5L10 3 7.5 4.5 5 3z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
             فیش حرارتی${(o.printedTypes && o.printedTypes.thermal) ? ' ✓' : ''}
@@ -1922,6 +1937,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
             لینک فاکتور${(o.invoiceShare && !o.invoiceShare.isExpired) ? ' •' : ''}
           </button>
+          ` : ''}
           <a class="btn wc-native-btn" href="${esc(nativeWcUrl)}" title="مشاهده و ویرایش کامل در صفحه سفارش پیش‌فرض خود ووکامرس">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><path d="M15 3h6v6"/><path d="M10 14L21 3"/></svg>
             باز کردن در صفحه سفارش ووکامرس
@@ -2200,27 +2216,70 @@
             </div>
           </section>
 
-          <!-- Sidebar Card 2: Postal / Tipax Tracking -->
-          <section class="od-card">
+          <!-- Sidebar Card 2: Multi-Shipment & Postal / Tipax Tracking -->
+          <section class="od-card" id="odShipmentsCard">
             <div class="od-card-head">
-              <h3>کد رهگیری مرسوله</h3>
-              <span style="display:inline-flex;gap:5px;align-items:center">
-                ${o.carrierTrackingUrl ? `<a href="${esc(o.carrierTrackingUrl)}" target="_blank" rel="noopener" class="copy-btn" style="text-decoration:none">سامانه پست ↗</a>` : ''}
-                ${o.trackingCode ? `<button type="button" class="copy-btn" data-copy-val="${esc(o.trackingCode)}" data-copy-lbl="کد رهگیری">کپی کد رهگیری</button>` : ''}
-              </span>
+              <h3>مرسوله‌ها و کد رهگیری ${Array.isArray(o.shipments) && o.shipments.length ? `<span class="od-ship-badge num">${fa(o.shipments.length)}</span>` : ''}</h3>
+              ${Array.isArray(o.shipments) && o.shipments.length === 1 && o.shipments[0].trackingUrl ? `<a href="${esc(o.shipments[0].trackingUrl)}" target="_blank" rel="noopener" class="copy-btn" style="text-decoration:none">سامانه پست ↗</a>` : ''}
             </div>
             <div class="od-card-body">
-              <form class="tracking-box" id="odTrackingForm" style="padding:0;border:0;background:transparent">
+              ${(Array.isArray(o.shipments) && o.shipments.length) ? `
+                <div class="od-ship-list">
+                  ${o.shipments.map((sh, idx) => `
+                    <div class="od-ship-item" data-shipment-id="${esc(sh.id)}">
+                      <div class="od-ship-head">
+                        <span class="od-ship-title">
+                          <span class="od-ship-badge">مرسوله ${fa(idx + 1)}</span>
+                          <span>${esc(sh.carrier || 'پست')}</span>
+                        </span>
+                        <span class="od-ship-acts">
+                          ${sh.trackingUrl ? `<a href="${esc(sh.trackingUrl)}" target="_blank" rel="noopener" class="copy-btn" style="text-decoration:none">رهگیری ↗</a>` : ''}
+                          <button type="button" class="copy-btn" data-copy-val="${esc(sh.code)}" data-copy-lbl="کد رهگیری">کپی</button>
+                          ${canCap('rh_manage_shipments') ? `<button type="button" class="copy-btn" data-del-shipment="${esc(sh.id)}" style="color:var(--danger)" title="حذف مرسوله">×</button>` : ''}
+                        </span>
+                      </div>
+                      <div class="od-ship-code-row">
+                        <span class="od-ship-code num">${esc(faId(sh.code))}</span>
+                        ${sh.createdAt ? `<span class="muted" style="font-size:10px">${esc(sh.createdAt)}</span>` : ''}
+                      </div>
+                      ${Array.isArray(sh.items) && sh.items.length ? `
+                        <div class="od-ship-items">
+                          ${sh.items.map(it => `<span class="od-ship-item-pill">${esc(it.name)} × ${fa(it.qty)}</span>`).join('')}
+                        </div>
+                      ` : ''}
+                      ${sh.note ? `<div class="od-ship-note">${esc(sh.note)}</div>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              ${canCap('rh_manage_shipments') ? `
+              <form class="tracking-box" id="odAddShipmentForm" style="padding:0;border:0;background:transparent">
                 <div class="tracking-row">
-                  <select id="odTrkCarrier" class="rh-ctl-input" style="flex:0 0 122px">${carrierOpts}</select>
-                  <input type="text" id="odTrkCode" class="rh-ctl-input num" dir="ltr" style="text-align:right" placeholder="کد رهگیری پستی / بارکد…" value="${esc(o.trackingCode || '')}">
+                  <select id="odTrkCarrier" class="rh-ctl-input" style="flex:0 0 116px">${carrierOpts}</select>
+                  <input type="text" id="odTrkCode" class="rh-ctl-input num" dir="ltr" style="text-align:right" placeholder="کد رهگیری مرسوله جدید…" required>
                 </div>
-                <div style="display:flex;flex-direction:column;gap:6px;margin-top:4px">
-                  <label class="note-type-lbl"><input type="checkbox" id="odTrkNotify" checked> ارسال کد رهگیری در یادداشت مشتری</label>
-                  <label class="note-type-lbl"><input type="checkbox" id="odTrkComplete" ${o.status !== 'completed' ? 'checked' : ''}> تغییر خودکار وضعیت به «تکمیل‌شده»</label>
+                <input type="text" id="odTrkNote" class="rh-ctl-input" style="margin-top:6px;height:32px;font-size:11.5px" placeholder="توضیح مرسوله (اختیاری، مثلاً بسته اول - شکستنی)">
+                ${(Array.isArray(o.items) && o.items.length > 1) ? `
+                  <details style="margin-top:6px">
+                    <summary style="font-size:11.5px;color:var(--muted);cursor:pointer;user-select:none">انتخاب اقلام داخل این بسته (اختیاری)</summary>
+                    <div class="od-ship-picker">
+                      ${o.items.map(it => `
+                        <div class="od-ship-pick-row">
+                          <label><input type="checkbox" class="od-ship-pick-cb" value="${esc(it.itemId || it.id || 0)}"><span>${esc(it.name)}</span></label>
+                          <input type="number" class="od-ship-pick-qty num" min="1" max="${Math.max(1, Number(it.qty) || 1)}" value="${Math.max(1, Number(it.qty) || 1)}">
+                        </div>
+                      `).join('')}
+                    </div>
+                  </details>
+                ` : ''}
+                <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px">
+                  <label class="note-type-lbl"><input type="checkbox" id="odTrkNotify" checked> ارسال کد رهگیری برای مشتری (یادداشت / پیامک)</label>
+                  <label class="note-type-lbl"><input type="checkbox" id="odTrkComplete" ${o.status !== 'completed' ? 'checked' : ''}> تغییر وضعیت سفارش به «تکمیل‌شده»</label>
                 </div>
-                <button type="submit" class="btn primary" style="width:100%;justify-content:center;margin-top:6px">ذخیره کد رهگیری</button>
+                <button type="submit" class="btn primary" style="width:100%;justify-content:center;margin-top:7px">${(Array.isArray(o.shipments) && o.shipments.length) ? '+ افزودن مرسوله جدید' : 'ثبت مرسوله و کد رهگیری'}</button>
               </form>
+              ` : (!(Array.isArray(o.shipments) && o.shipments.length) ? '<div class="muted" style="font-size:12px">مرسوله‌ای ثبت نشده است.</div>' : '')}
             </div>
           </section>
 
@@ -2231,7 +2290,7 @@
                 <button type="button" class="active" data-od-act-tab="notes" role="tab" aria-selected="true">یادداشت‌ها (${fa((o.notes || []).length)})</button>
                 <button type="button" data-od-act-tab="sms" role="tab" aria-selected="false">پیامک‌ها (${fa((o.smsLogs || []).length)})</button>
               </div>
-              <button type="button" class="btn" style="height:28px;padding:0 9px;font-size:11px" data-go-section="telegram">لاگ پیامک‌ها ↗</button>
+              ${canCap('rh_manage_messages') ? '<button type="button" class="btn" style="height:28px;padding:0 9px;font-size:11px" data-go-section="telegram">لاگ پیامک‌ها ↗</button>' : ''}
             </div>
             <div class="od-card-body">
               <div data-od-act-pane="notes">
@@ -3478,6 +3537,15 @@
   function switchSection(name, pushHistory = true) {
     const allowed = ['orders', 'customers', 'products', 'reports', 'tracking', 'telegram', 'messages', 'print-studio', 'settings'];
     if (!allowed.includes(name)) name = 'orders';
+    if (typeof canAccessSection === 'function' && !canAccessSection(name)) {
+      const fallback = typeof getFirstAllowedSection === 'function' ? getFirstAllowedSection() : null;
+      if (fallback && fallback !== name) {
+        if (pushHistory !== null) toast('شما دسترسی لازم برای مشاهده این بخش را ندارید.');
+        name = fallback;
+      } else if (!fallback) {
+        return;
+      }
+    }
     state.section = name;
     state.pageOrderId = null;
     state.pageOrderDetail = null;
@@ -3609,7 +3677,7 @@
   }
 
   const CUST_SEG_LABELS = { vip: 'VIP', repeat: 'تکراری', at_risk: 'در خطر', new: 'جدید' };
-  const CUST_AVATAR_SVG = '<svg class="cust-av-svg" viewBox="0 -0.5 25 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M15.5004 8C15.5004 9.65685 14.1572 11 12.5004 11C10.8435 11 9.50037 9.65685 9.50037 8C9.50037 6.34315 10.8435 5 12.5004 5C13.296 5 14.0591 5.31607 14.6217 5.87868C15.1843 6.44129 15.5004 7.20435 15.5004 8Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/><path fill-rule="evenodd" clip-rule="evenodd" d="M15.0674 13H9.93336C9.61059 13.0004 9.29016 13.0548 8.98536 13.161C5.47535 14.372 8.81435 19 12.5004 19C16.1864 19 19.5254 14.372 16.0144 13.161C15.7099 13.0549 15.3898 13.0005 15.0674 13Z" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CUST_AVATAR_SVG = '<svg class="cust-av-svg" viewBox="5 3.5 15 17" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M15.5004 8C15.5004 9.65685 14.1572 11 12.5004 11C10.8435 11 9.50037 9.65685 9.50037 8C9.50037 6.34315 10.8435 5 12.5004 5C13.296 5 14.0591 5.31607 14.6217 5.87868C15.1843 6.44129 15.5004 7.20435 15.5004 8Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><path fill-rule="evenodd" clip-rule="evenodd" d="M15.0674 13H9.93336C9.61059 13.0004 9.29016 13.0548 8.98536 13.161C5.47535 14.372 8.81435 19 12.5004 19C16.1864 19 19.5254 14.372 16.0144 13.161C15.7099 13.0549 15.3898 13.0005 15.0674 13Z" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const custHue = key => {
     let h = 0;
     for (const ch of String(key || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
@@ -3847,6 +3915,19 @@
             </div>
           </div>
         </div>
+
+        ${detail.roleAccess ? `
+        <div class="cd-card cd-role-card" style="margin-top:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div>
+              <h4 style="margin:0 0 3px">نقش کاربری و سطح دسترسی</h4>
+              <div class="muted" style="font-size:11.5px">تغییر نقش این کاربر بلافاصله در وردپرس و پنل رصدخانه اعمال می‌شود</div>
+            </div>
+            <select class="rh-ctl-input" id="cdUserRoleSelect" data-assign-user-role="${detail.roleAccess.userId}" style="width:auto;min-width:190px;height:34px;font-size:12px" ${detail.roleAccess.isMe ? 'disabled title="تغییر نقش خودتان غیرفعال است"' : ''}>
+              ${(detail.roleAccess.roles || []).map(r => `<option value="${esc(r.slug)}" ${detail.roleAccess.currentRole === r.slug ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+            </select>
+          </div>
+        </div>` : ''}
 
         <div class="cd-card" style="margin-top:10px">
           <h4>سفارش‌های اخیر</h4>
@@ -7319,7 +7400,7 @@
   }
 
   async function loadC2cSettings() {
-    if (!$('#rhC2cSettingsForm')) return;
+    if (!$('#rhC2cSettingsForm') || !canCap('rh_manage_settings')) return;
     try {
       const data = await api('rasadkhaneh_get_c2c_settings');
       const s = data.settings || {};
@@ -7986,5 +8067,459 @@
       }
     }
   });
+
+
+  /* ==================== Multi-Shipment Actions ==================== */
+  async function addOrderShipment(orderId) {
+    const code = $('#odTrkCode')?.value.trim() || '';
+    const carrier = $('#odTrkCarrier')?.value || 'پست پیشتاز';
+    const note = $('#odTrkNote')?.value.trim() || '';
+    const notify = $('#odTrkNotify')?.checked ? 1 : 0;
+    const markCompleted = $('#odTrkComplete')?.checked ? 1 : 0;
+    if (!code) { toast('کد رهگیری مرسوله را وارد کنید'); return; }
+    const picked = [];
+    $$('#odAddShipmentForm .od-ship-pick-row').forEach(row => {
+      const cb = row.querySelector('.od-ship-pick-cb');
+      const qtyEl = row.querySelector('.od-ship-pick-qty');
+      if (cb && cb.checked && Number(cb.value) > 0) {
+        picked.push({ item_id: Number(cb.value), qty: Math.max(1, Number(qtyEl?.value) || 1) });
+      }
+    });
+    try {
+      const data = await api('rasadkhaneh_add_shipment', {
+        order_id: orderId,
+        tracking_code: code,
+        carrier,
+        note,
+        items: JSON.stringify(picked),
+        notify_customer: notify,
+        mark_completed: markCompleted
+      });
+      if (data && data.order) {
+        renderOrderPage(data.order);
+        const idx = state.orders.findIndex(x => Number(x.id) === Number(orderId));
+        if (idx >= 0) {
+          state.orders[idx].trackingCode = data.order.trackingCode;
+          state.orders[idx].trackingCarrier = data.order.trackingCarrier;
+          state.orders[idx].shipments = data.order.shipments;
+          state.orders[idx].shipmentsCount = (data.order.shipments || []).length;
+          state.orders[idx].status = data.order.status;
+          state.orders[idx].statusLabel = data.order.statusLabel;
+          renderOrders();
+        }
+      }
+      toast('مرسوله جدید با موفقیت ثبت شد');
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'خطا در ثبت مرسوله');
+    }
+  }
+
+  async function deleteOrderShipment(orderId, shipmentId) {
+    if (!orderId || !shipmentId) return;
+    if (!window.confirm('این مرسوله حذف شود؟')) return;
+    try {
+      const data = await api('rasadkhaneh_delete_shipment', { order_id: orderId, shipment_id: shipmentId });
+      if (data && data.order) {
+        renderOrderPage(data.order);
+        const idx = state.orders.findIndex(x => Number(x.id) === Number(orderId));
+        if (idx >= 0) {
+          state.orders[idx].trackingCode = data.order.trackingCode;
+          state.orders[idx].shipments = data.order.shipments;
+          state.orders[idx].shipmentsCount = (data.order.shipments || []).length;
+          renderOrders();
+        }
+      }
+      toast('مرسوله حذف شد');
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'خطا در حذف مرسوله');
+    }
+  }
+
+  document.addEventListener('submit', e => {
+    if (e.target && e.target.id === 'odAddShipmentForm') {
+      e.preventDefault();
+      if (state.pageOrderId) addOrderShipment(state.pageOrderId);
+    }
+  });
+  document.addEventListener('click', e => {
+    const delBtn = e.target.closest('[data-del-shipment]');
+    if (delBtn && state.pageOrderId) {
+      deleteOrderShipment(state.pageOrderId, delBtn.dataset.delShipment);
+    }
+  });
+
+  /* ==================== Roles & Capabilities Enforcement + Matrix UI ==================== */
+  function canCap(cap) {
+    const caps = SB && SB.caps;
+    if (!caps || typeof caps !== 'object' || !Object.keys(caps).length) return true;
+    return !!caps[cap];
+  }
+
+  function getNavCaps() {
+    return {
+      orders: 'rh_view_orders',
+      products: 'rh_manage_products',
+      customers: 'rh_view_customers',
+      reports: 'rh_view_reports',
+      tracking: 'rh_manage_settings',
+      telegram: 'rh_manage_messages',
+      messages: 'rh_manage_messages',
+      'print-studio': 'rh_manage_print',
+      settings: 'rh_manage_settings'
+    };
+  }
+
+  function canAccessSection(sec) {
+    if (sec === 'settings') return canCap('rh_manage_settings') || canCap('rh_manage_roles');
+    const cap = getNavCaps()[sec];
+    return cap ? canCap(cap) : canCap('rh_view_orders');
+  }
+
+  function getFirstAllowedSection() {
+    for (const sec of Object.keys(getNavCaps())) {
+      if (canAccessSection(sec)) return sec;
+    }
+    return null;
+  }
+
+  function applyRolePermissions() {
+    if (SB && SB.user && SB.user.role) {
+      const roleEl = $('#rhUserRole');
+      if (roleEl) roleEl.textContent = SB.user.role;
+    }
+
+    const firstAllowed = getFirstAllowedSection();
+    Object.keys(getNavCaps()).forEach(sec => {
+      const ok = canAccessSection(sec);
+      $$(`[data-section="${sec}"], [data-go-section="${sec}"]`).forEach(el => {
+        el.style.display = ok ? '' : 'none';
+      });
+    });
+
+    const cfgLabel = $('#navLabelConfig');
+    if (cfgLabel) cfgLabel.style.display = canAccessSection('settings') ? '' : 'none';
+
+    const newOrderBtn = $('#newOrderBtn');
+    if (newOrderBtn) newOrderBtn.style.display = canCap('rh_view_orders') ? '' : 'none';
+
+    const promoBox = $('#sidebarPromo');
+    if (promoBox) promoBox.style.display = canCap('rh_view_orders') ? '' : 'none';
+
+    const goReportsBtn = document.querySelector('[data-more-action="go-reports"]');
+    if (goReportsBtn) goReportsBtn.style.display = canCap('rh_view_reports') ? '' : 'none';
+
+    const canPrintOrder = canCap('rh_manage_shipments') || canCap('rh_manage_print');
+    $$('[data-bulk="print"], [data-bulk="thermal"], [data-bulk="label"]').forEach(el => {
+      el.style.display = canPrintOrder ? '' : 'none';
+    });
+
+    if (!canCap('rh_manage_roles')) {
+      const rAcc = $('#stgRolesAccordion');
+      if (rAcc) rAcc.style.display = 'none';
+    }
+    if (!canCap('rh_manage_settings') && canCap('rh_manage_roles')) {
+      $$('#section-settings .stg-acc').forEach(acc => {
+        if (acc.id !== 'stgRolesAccordion') acc.style.display = 'none';
+      });
+    }
+    if (firstAllowed && !canAccessSection(state.section)) {
+      switchSection(firstAllowed, null);
+    }
+  }
+
+  let rolesLoadedOnce = false;
+  let rolesCache = null;
+  let activeRoleFilter = 'all';
+
+  function renderUserRoleCard(u, assignable, isTeamList = false) {
+    const canEdit = (u.canManage !== undefined) ? !!u.canManage : !u.isMe;
+    const subParts = [u.phone, u.email, u.login].filter((v, idx, arr) => v && arr.indexOf(v) === idx).slice(0, 2);
+    const hasOption = assignable.some(r => r.slug === u.role);
+    const optsHtml = (hasOption ? '' : `<option value="${esc(u.role)}" selected>${esc(u.roleName || u.role)}</option>`)
+      + assignable.map(r => `<option value="${esc(r.slug)}" ${u.role === r.slug ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+    const avText = esc(u.initial || (u.name || u.login || 'ک').slice(0, 1));
+    const disabledTitle = u.isMe ? 'تغییر نقش خودتان غیرفعال است' : 'فقط مدیر کل می‌تواند نقش این کاربر را تغییر دهد';
+
+    return `
+      <div class="rh-role-user-card" data-user-card="${u.id}">
+        <div class="rh-role-user-main">
+          <div class="rh-role-av${u.role === 'administrator' ? ' is-admin' : ''}" aria-hidden="true">${avText}</div>
+          <div class="rh-role-user-info">
+            <div class="rh-role-user-name">
+              <b title="${esc(u.name || u.login || 'کاربر')}">${esc(u.name || u.login || 'کاربر')}</b>
+              ${u.isMe ? '<span class="rh-me-tag">شما</span>' : ''}
+            </div>
+            <small title="${esc(subParts.join(' · '))}">${esc(subParts.join(' · ') || '—')}</small>
+          </div>
+        </div>
+        <div class="rh-role-user-acts">
+          <select class="rh-ctl-input" data-assign-user-role="${u.id}" ${!canEdit ? `disabled title="${disabledTitle}"` : ''}>
+            ${optsHtml}
+          </select>
+          ${isTeamList && canEdit ? `
+            <button type="button" class="rh-role-demote-btn" data-demote-user-role="${u.id}" data-user-name="${esc(u.name || u.login || 'کاربر')}" title="حذف از تیم (بازگشت به نقش مشتری)" aria-label="حذف از تیم">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+            </button>
+          ` : ''}
+        </div>
+      </div>`;
+  }
+
+  function renderTeamUsersList(data) {
+    const usersWrap = $('#rhRoleUsersWrap');
+    const chipsWrap = $('#rhRoleFilterChips');
+    const countPill = $('#rhTeamCountPill');
+    if (!usersWrap || !data) return;
+
+    const team = Array.isArray(data.teamUsers) ? data.teamUsers : [];
+    const assignable = Array.isArray(data.assignableRoles) ? data.assignableRoles : [];
+    if (countPill) countPill.textContent = `${fa(team.length)} نفر`;
+
+    const roleMap = new Map();
+    team.forEach(u => {
+      if (!roleMap.has(u.role)) roleMap.set(u.role, { slug: u.role, name: u.roleName || u.role, count: 0 });
+      roleMap.get(u.role).count += 1;
+    });
+
+    if (activeRoleFilter !== 'all' && !roleMap.has(activeRoleFilter)) {
+      activeRoleFilter = 'all';
+    }
+
+    if (chipsWrap) {
+      if (roleMap.size > 1) {
+        const chips = [
+          `<button type="button" class="rh-role-chip${activeRoleFilter === 'all' ? ' active' : ''}" data-role-filter="all">همه <span class="num">(${fa(team.length)})</span></button>`,
+          ...Array.from(roleMap.values()).map(rm =>
+            `<button type="button" class="rh-role-chip${activeRoleFilter === rm.slug ? ' active' : ''}" data-role-filter="${esc(rm.slug)}">${esc(rm.name)} <span class="num">(${fa(rm.count)})</span></button>`
+          )
+        ];
+        chipsWrap.innerHTML = chips.join('');
+      } else {
+        chipsWrap.innerHTML = '';
+      }
+    }
+
+    const filtered = activeRoleFilter === 'all' ? team : team.filter(u => u.role === activeRoleFilter);
+    if (!filtered.length) {
+      usersWrap.innerHTML = '<div class="rh-role-empty">هنوز کاربری با نقش غیرمشتری ثبت نشده است. از کادر جستجوی بالا برای افزودن عضو تیم استفاده کنید.</div>';
+      return;
+    }
+    usersWrap.innerHTML = filtered.map(u => renderUserRoleCard(u, assignable, true)).join('');
+  }
+
+  async function loadRolesMatrix(force = false) {
+    if (!canCap('rh_manage_roles')) return;
+    if (rolesLoadedOnce && !force) return;
+    const wrap = $('#rhRolesMatrixWrap');
+    if (wrap && !rolesLoadedOnce) wrap.innerHTML = '<div class="muted" style="padding:10px 0">در حال بارگذاری نقش‌ها…</div>';
+    try {
+      const data = await api('rasadkhaneh_get_roles', {});
+      rolesLoadedOnce = true;
+      rolesCache = data;
+      renderRolesMatrix(data);
+    } catch (err) {
+      if (wrap) wrap.innerHTML = `<div style="color:var(--danger);font-size:12px">${esc(err.message || 'خطا در دریافت نقش‌ها')}</div>`;
+    }
+  }
+
+  function renderRolesMatrix(data) {
+    const wrap = $('#rhRolesMatrixWrap');
+    const pill = $('#stgPillRoles');
+    if (!wrap || !data) return;
+    const capEntries = Object.entries(data.capabilities || {});
+    const roles = Array.isArray(data.roles) ? data.roles : [];
+    if (pill) pill.textContent = `${fa(roles.length)} نقش`;
+
+    wrap.innerHTML = `
+      <div class="rh-roles-tbl-wrap">
+        <table class="rh-roles-tbl">
+          <thead>
+            <tr>
+              <th>نقش کاربری</th>
+              ${capEntries.map(([, def]) => `<th title="${esc(def.label || '')}">${esc(def.short || '')}</th>`).join('')}
+            </tr>
+          </thead>
+          <tbody>
+            ${roles.map(r => `
+              <tr data-role-row="${esc(r.slug)}">
+                <td>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    <div>
+                      <span class="rh-role-name">${esc(r.name)}</span>
+                      <span class="rh-role-meta">${fa(r.users || 0)} کاربر${r.locked ? ' · دسترسی کامل' : ''}</span>
+                    </div>
+                    ${r.deletable ? `<button type="button" class="btn" style="height:24px;padding:0 7px;font-size:11px;color:var(--danger)" data-del-role="${esc(r.slug)}" title="حذف نقش (بدون کاربر)">حذف</button>` : ''}
+                  </div>
+                </td>
+                ${capEntries.map(([ck]) => `
+                  <td><input type="checkbox" data-role-cap="${esc(ck)}" data-role-slug="${esc(r.slug)}" ${r.caps && r.caps[ck] ? 'checked' : ''} ${r.locked ? 'disabled' : ''}></td>
+                `).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>`;
+
+    renderTeamUsersList(data);
+  }
+
+  function clearRoleUserSearch() {
+    const inp = $('#rhRoleUserSearch');
+    const panel = $('#rhRoleSearchPanel');
+    const clearBtn = $('#rhRoleUserSearchClear');
+    if (inp) inp.value = '';
+    if (panel) panel.hidden = true;
+    if (clearBtn) clearBtn.hidden = true;
+  }
+
+  document.addEventListener('click', async e => {
+    if (e.target.closest('#stgRolesAccordion [data-stg-acc-toggle], [data-section="settings"], [data-go-section="settings"], #stgToggleAllBtn')) {
+      setTimeout(() => loadRolesMatrix(false), 40);
+      if (e.target.closest('#stgRolesAccordion [data-stg-acc-toggle]')) return;
+    }
+
+    if (e.target.closest('#rhRoleUserSearchClear, #rhRoleSearchCloseBtn')) {
+      clearRoleUserSearch();
+      return;
+    }
+
+    const filterChip = e.target.closest('[data-role-filter]');
+    if (filterChip) {
+      activeRoleFilter = filterChip.dataset.roleFilter || 'all';
+      if (rolesCache) renderTeamUsersList(rolesCache);
+      return;
+    }
+
+    const demoteBtn = e.target.closest('[data-demote-user-role]');
+    if (demoteBtn) {
+      const uid = Number(demoteBtn.dataset.demoteUserRole) || 0;
+      const uname = demoteBtn.dataset.userName || 'این کاربر';
+      if (!uid) return;
+      if (!window.confirm(`دسترسی پنل «${uname}» لغو شده و نقش او به «مشتری (پیش‌فرض)» برگردد؟`)) return;
+      demoteBtn.disabled = true;
+      try {
+        const data = await api('rasadkhaneh_assign_user_role', { user_id: uid, role: 'customer' });
+        rolesCache = data;
+        renderRolesMatrix(data);
+        toast(`نقش «${uname}» به مشتری تغییر یافت`);
+      } catch (err) {
+        toast(err.message || 'خطا در تغییر نقش کاربر');
+        demoteBtn.disabled = false;
+      }
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-del-role]');
+    if (delBtn) {
+      const slug = delBtn.dataset.delRole;
+      if (!window.confirm('این نقش (با ۰ کاربر) به‌طور کامل حذف شود؟')) return;
+      try {
+        const data = await api('rasadkhaneh_delete_role', { slug });
+        rolesCache = data;
+        renderRolesMatrix(data);
+        toast('نقش حذف شد');
+      } catch (err) {
+        toast(err.message || 'خطا در حذف نقش');
+      }
+    }
+  });
+
+  document.addEventListener('submit', async e => {
+    if (e.target && e.target.id === 'rhNewRoleForm') {
+      e.preventDefault();
+      const inp = $('#rhNewRoleName');
+      const name = inp ? inp.value.trim() : '';
+      if (!name) return;
+      try {
+        const data = await api('rasadkhaneh_save_role', { slug: '', name, caps: ['rh_view_orders'] });
+        rolesCache = data;
+        renderRolesMatrix(data);
+        if (inp) inp.value = '';
+        toast(`نقش «${name}» ساخته شد`);
+      } catch (err) {
+        toast(err.message || 'خطا در ساخت نقش');
+      }
+    }
+  });
+
+  const roleSaveTimers = {};
+  document.addEventListener('change', async e => {
+    const capCb = e.target.closest('input[data-role-cap][data-role-slug]');
+    if (capCb) {
+      const slug = capCb.dataset.roleSlug;
+      const row = document.querySelector(`tr[data-role-row="${slug}"]`);
+      if (!row) return;
+      clearTimeout(roleSaveTimers[slug]);
+      roleSaveTimers[slug] = setTimeout(async () => {
+        const caps = Array.from(row.querySelectorAll('input[data-role-cap]:checked')).map(cb => cb.dataset.roleCap);
+        try {
+          const data = await api('rasadkhaneh_save_role', { slug, caps });
+          rolesCache = data;
+          toast('تغییر مجوز ذخیره شد');
+        } catch (err) {
+          toast(err.message || 'خطا در ذخیره مجوز نقش');
+          if (rolesCache) renderRolesMatrix(rolesCache);
+        }
+      }, 220);
+      return;
+    }
+    const sel = e.target.closest('[data-assign-user-role]');
+    if (!sel) return;
+    const uid = Number(sel.dataset.assignUserRole) || 0;
+    const role = sel.value;
+    if (!uid || !role) return;
+    sel.disabled = true;
+    try {
+      const data = await api('rasadkhaneh_assign_user_role', { user_id: uid, role });
+      rolesCache = data;
+      renderRolesMatrix(data);
+      toast('نقش کاربر به‌روزرسانی شد');
+    } catch (err) {
+      toast(err.message || 'خطا در تغییر نقش کاربر');
+      if (rolesCache) renderRolesMatrix(rolesCache);
+    } finally {
+      sel.disabled = false;
+    }
+  });
+
+
+  let roleUserSearchTimer = null;
+  document.addEventListener('input', e => {
+    if (!e.target || e.target.id !== 'rhRoleUserSearch') return;
+    const q = e.target.value.trim();
+    const panel = $('#rhRoleSearchPanel');
+    const resultsWrap = $('#rhRoleSearchResults');
+    const titleEl = $('#rhRoleSearchTitle');
+    const clearBtn = $('#rhRoleUserSearchClear');
+    if (clearBtn) clearBtn.hidden = !q;
+    clearTimeout(roleUserSearchTimer);
+    if (!q) {
+      if (panel) panel.hidden = true;
+      return;
+    }
+    if (panel) panel.hidden = false;
+    if (titleEl) titleEl.textContent = `نتایج جستجو برای «${q}»`;
+    if (resultsWrap) resultsWrap.innerHTML = '<div class="rh-role-empty">در حال جستجو…</div>';
+    roleUserSearchTimer = setTimeout(async () => {
+      try {
+        const res = await api('rasadkhaneh_search_users', { q });
+        const list = Array.isArray(res.users) ? res.users : [];
+        const assignable = Array.isArray(res.assignableRoles) ? res.assignableRoles : [];
+        if (!resultsWrap) return;
+        if (titleEl) titleEl.textContent = `نتایج جستجو برای «${q}» (${fa(list.length)} کاربر)`;
+        if (!list.length) {
+          resultsWrap.innerHTML = '<div class="rh-role-empty">کاربری با این مشخصات یافت نشد.</div>';
+          return;
+        }
+        resultsWrap.innerHTML = list.map(u => renderUserRoleCard(u, assignable, false)).join('');
+      } catch (err) {
+        if (resultsWrap) resultsWrap.innerHTML = `<div class="rh-role-empty" style="color:var(--danger)">${esc(err.message || 'خطا در جستجوی کاربران')}</div>`;
+      }
+    }, 280);
+  });
+
+  setTimeout(() => { applyRolePermissions(); if (canCap('rh_manage_roles')) loadRolesMatrix(false); }, 120);
 
 })();

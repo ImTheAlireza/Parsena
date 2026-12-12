@@ -2331,7 +2331,7 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 .rasadkhaneh-root .cust-avatar-ring[data-av-hue="4"] .av{--h:var(--av-4)}
 .rasadkhaneh-root .cust-avatar-ring[data-av-hue="5"] .av{--h:var(--av-5)}
 .rasadkhaneh-root .cust-avatar-ring[data-av-hue="6"] .av{--h:var(--av-6)}
-.rasadkhaneh-root .cust-avatar-ring .av .cust-av-svg{width:64%;height:64%;display:block;flex:none}
+.rasadkhaneh-root .cust-avatar-ring .av .cust-av-svg{width:76%;height:76%;display:block;flex:none}
 .rasadkhaneh-root .cust-avatar-ring.is-vip .av{--h:var(--vip);background:linear-gradient(135deg,color-mix(in oklab,#f5c542 22%,var(--surface)),color-mix(in oklab,#c58a0b 12%,var(--surface)));color:color-mix(in oklab,#f5c542 45%,var(--vip));border:2px solid #e6b422;box-shadow:0 0 0 2.5px color-mix(in oklab,#f5c542 30%,transparent),0 2px 8px color-mix(in oklab,#c58a0b 24%,transparent)}
 .rasadkhaneh-root[data-theme="dark"] .cust-avatar-ring.is-vip .av{color:#f5c542;border-color:#f5c542;box-shadow:0 0 0 2.5px color-mix(in oklab,#f5c542 26%,transparent),0 2px 10px color-mix(in oklab,#f5c542 20%,transparent)}
 
@@ -3052,3 +3052,79 @@ body.rasadkhaneh-admin-page .updated{display:none !important}
 .rasadkhaneh-root .od-tl-row:hover .tl-del{opacity:1}
 .rasadkhaneh-root .od-tl-row .tl-del:hover{color:var(--danger)}
 .rasadkhaneh-root .od-tl-txt{font-size:11.8px;line-height:1.55;color:var(--ink-2)}
+
+/* ================= Multi-Shipment & Role Matrix ================= */
+.rasadkhaneh-root .od-ship-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.rasadkhaneh-root .od-ship-item{border:1px solid var(--border);background:var(--surface-2);border-radius:11px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.rasadkhaneh-root .od-ship-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.rasadkhaneh-root .od-ship-title{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--ink)}
+.rasadkhaneh-root .od-ship-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;background:color-mix(in oklab,var(--accent) 14%,transparent);color:var(--accent)}
+.rasadkhaneh-root .od-ship-code-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;background:var(--surface);border:1px dashed var(--border-2);border-radius:8px;padding:5px 8px}
+.rasadkhaneh-root .od-ship-code{font-size:12px;font-weight:700;letter-spacing:.3px;color:var(--ink);direction:ltr}
+.rasadkhaneh-root .od-ship-acts{display:inline-flex;align-items:center;gap:5px}
+.rasadkhaneh-root .od-ship-items{display:flex;flex-wrap:wrap;gap:4px}
+.rasadkhaneh-root .od-ship-item-pill{font-size:10.5px;padding:2px 7px;border-radius:6px;background:var(--surface-3);color:var(--ink-2);border:1px solid var(--border)}
+.rasadkhaneh-root .od-ship-note{font-size:11px;color:var(--muted)}
+.rasadkhaneh-root .od-ship-picker{border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:var(--surface-2);display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.rasadkhaneh-root .od-ship-pick-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--ink-2)}
+.rasadkhaneh-root .od-ship-pick-row label{display:flex;align-items:center;gap:6px;cursor:pointer;min-width:0;flex:1}
+.rasadkhaneh-root .od-ship-pick-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rasadkhaneh-root .od-ship-pick-qty{width:54px;height:26px;padding:0 6px;border-radius:6px;border:1px solid var(--border-2);background:var(--surface);color:var(--ink);text-align:center;font-size:11.5px}
+
+.rasadkhaneh-root .rh-roles-tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.rasadkhaneh-root .rh-roles-tbl{width:100%;border-collapse:collapse;font-size:11.5px}
+.rasadkhaneh-root .rh-roles-tbl th,.rasadkhaneh-root .rh-roles-tbl td{padding:8px 8px;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap}
+.rasadkhaneh-root .rh-roles-tbl th:first-child,.rasadkhaneh-root .rh-roles-tbl td:first-child{text-align:right;padding-inline-start:12px}
+.rasadkhaneh-root .rh-roles-tbl thead th{background:var(--surface-2);color:var(--muted);font-weight:700;font-size:11px}
+.rasadkhaneh-root .rh-roles-tbl tbody tr:last-child td{border-bottom:0}
+.rasadkhaneh-root .rh-roles-tbl input[type="checkbox"]{-webkit-appearance:none;appearance:none;width:18px;height:18px;margin:0 !important;padding:0 !important;border-radius:5px;border:1.5px solid var(--border-2);background:var(--surface-2);display:inline-grid;place-items:center;vertical-align:middle;cursor:pointer;transition:background .14s,border-color .14s,transform .1s}
+.rasadkhaneh-root .rh-roles-tbl input[type="checkbox"]:hover:not(:disabled){border-color:var(--accent)}
+.rasadkhaneh-root .rh-roles-tbl input[type="checkbox"]::before{content:"";width:10px;height:10px;margin:0 !important;background:transparent;transform:scale(0);transition:transform .12s ease;clip-path:polygon(14% 48%,0 62%,40% 100%,100% 24%,86% 10%,39% 72%)}
+.rasadkhaneh-root .rh-roles-tbl input[type="checkbox"]:checked{background:var(--accent);border-color:var(--accent)}
+.rasadkhaneh-root .rh-roles-tbl input[type="checkbox"]:checked::before{background:#fff;transform:scale(1)}
+.rasadkhaneh-root .rh-roles-tbl input[type="checkbox"]:disabled{opacity:.55;cursor:not-allowed}
+.rasadkhaneh-root .rh-role-name{font-weight:700;color:var(--ink);display:block}
+.rasadkhaneh-root .rh-role-meta{font-size:10.5px;color:var(--muted)}
+.rasadkhaneh-root .rh-roles-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rasadkhaneh-root .rh-team-count-pill{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 26%,transparent)}
+.rasadkhaneh-root .rh-role-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rasadkhaneh-root .rh-role-search-box{position:relative;display:flex;align-items:center;width:290px;max-width:100%}
+.rasadkhaneh-root .rh-role-search-ic{position:absolute;inset-inline-start:11px;color:var(--muted);pointer-events:none}
+.rasadkhaneh-root .rh-role-search-box input{width:100%;height:36px;font-size:12px;padding-inline-start:32px;padding-inline-end:28px;border-radius:10px}
+.rasadkhaneh-root .rh-role-search-clear{position:absolute;inset-inline-end:6px;width:22px;height:22px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:16px;line-height:1;cursor:pointer;display:inline-grid;place-items:center}
+.rasadkhaneh-root .rh-role-search-clear:hover{background:var(--border);color:var(--ink)}
+.rasadkhaneh-root .rh-role-search-panel{padding:12px;border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--accent) 5%,var(--surface-2));display:flex;flex-direction:column;gap:8px}
+.rasadkhaneh-root .rh-role-search-panel[hidden]{display:none}
+.rasadkhaneh-root .rh-role-search-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink)}
+.rasadkhaneh-root .rh-role-filter-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rasadkhaneh-root .rh-role-filter-chips:empty{display:none}
+.rasadkhaneh-root .rh-role-chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--ink-2);font-size:11.5px;font-weight:600;cursor:pointer;transition:all .14s ease}
+.rasadkhaneh-root .rh-role-chip:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));color:var(--ink)}
+.rasadkhaneh-root .rh-role-chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.rasadkhaneh-root .rh-role-chip .num{font-size:10.5px;opacity:.85}
+.rasadkhaneh-root .rh-roles-users{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px;margin-top:2px}
+.rasadkhaneh-root .rh-role-empty{grid-column:1 / -1;padding:18px 14px;border:1px dashed var(--border);border-radius:12px;text-align:center;font-size:12px;color:var(--muted);background:var(--surface)}
+.rasadkhaneh-root .rh-role-user-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);transition:border-color .14s ease,background .14s ease}
+.rasadkhaneh-root .rh-role-user-card:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--border))}
+.rasadkhaneh-root .rh-role-user-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.rasadkhaneh-root .rh-role-av{width:36px;height:36px;border-radius:10px;flex:0 0 36px;display:grid;place-items:center;font-size:14px;font-weight:800;color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent);border:1px solid color-mix(in srgb,var(--accent) 24%,transparent)}
+.rasadkhaneh-root .rh-role-av.is-admin{color:#f59e0b;background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.28)}
+.rasadkhaneh-root .rh-role-user-info{min-width:0;flex:1}
+.rasadkhaneh-root .rh-role-user-name{display:flex;align-items:center;gap:6px;min-width:0}
+.rasadkhaneh-root .rh-role-user-name b{font-size:12.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rasadkhaneh-root .rh-me-tag{flex:0 0 auto;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.rasadkhaneh-root .rh-role-user-info small{display:block;margin-top:2px;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:right}
+.rasadkhaneh-root .rh-role-user-acts{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.rasadkhaneh-root .rh-role-user-card select{width:auto !important;flex:0 0 auto;height:34px;font-size:11.5px;min-width:155px;max-width:210px;padding-inline:9px;border-radius:9px}
+.rasadkhaneh-root .rh-role-demote-btn{width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--surface);color:var(--muted);display:inline-grid;place-items:center;cursor:pointer;flex:0 0 32px;transition:all .14s ease}
+.rasadkhaneh-root .rh-role-demote-btn:hover{border-color:color-mix(in srgb,var(--danger) 50%,var(--border));color:var(--danger);background:var(--danger-bg)}
+
+.rasadkhaneh-root .rh-roles-body{padding:16px 20px 20px;display:flex;flex-direction:column;gap:16px}
+.rasadkhaneh-root .rh-roles-topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rasadkhaneh-root .rh-roles-sec-head{display:flex;flex-direction:column;gap:2px}
+.rasadkhaneh-root .rh-roles-sec-head b{font-size:13px;font-weight:700;color:var(--ink)}
+.rasadkhaneh-root .rh-roles-sec-head span{font-size:11.5px;color:var(--muted)}
+.rasadkhaneh-root .rh-new-role-form{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rasadkhaneh-root .rh-new-role-form input{width:250px;max-width:100%;height:34px;font-size:12px}
+.rasadkhaneh-root .rh-new-role-form button{height:34px;padding:0 14px;font-size:12px;white-space:nowrap}
+.rasadkhaneh-root .rh-roles-users-sec{padding-top:14px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:10px}

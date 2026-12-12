@@ -299,7 +299,7 @@ class Rasadkhaneh_Messages {
 
 	private function verify_admin_ajax() {
 		check_ajax_referer( 'rasadkhaneh_admin', 'nonce' );
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! ( class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::can( 'rh_manage_messages' ) : current_user_can( 'manage_woocommerce' ) ) ) {
 			wp_send_json_error( array( 'message' => __( 'دسترسی غیرمجاز است.', 'rasadkhaneh' ) ), 403 );
 		}
 	}

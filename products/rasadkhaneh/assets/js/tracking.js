@@ -85,26 +85,38 @@
     }
 
     let carrierSection = '';
-    if (o.trackingCode) {
-      const carrierName = o.trackingCarrier || 'پست';
-      const externalBtn = o.carrierUrl
-        ? `<a class="button alt wp-element-button rh-track-btn" href="${esc(o.carrierUrl)}" target="_blank" rel="noopener noreferrer">
-             رهگیری آنلاین در سامانه ${esc(carrierName)} ↗
-           </a>`
-        : '';
-
-      carrierSection = `
-        <div class="trk-carrier-box">
-          <div class="trk-carrier-info">
-            <span class="trk-carrier-tag">مرسوله شما تحویل «${esc(carrierName)}» شده است · کد رهگیری مرسوله:</span>
-            <div class="trk-code-row">
-              <span class="trk-code-val" dir="ltr">${esc(o.trackingCode)}</span>
-              <button type="button" class="trk-ghost-btn" data-sbt-copy="${esc(o.trackingCode)}">کپی کد رهگیری</button>
+    const shipments = Array.isArray(o.shipments) && o.shipments.length
+      ? o.shipments
+      : (o.trackingCode ? [{ code: o.trackingCode, carrier: o.trackingCarrier || 'پست', trackingUrl: o.carrierUrl || '', items: [], note: '' }] : []);
+    if (shipments.length) {
+      const multi = shipments.length > 1;
+      carrierSection = shipments.map((sh, idx) => {
+        const carrierName = sh.carrier || o.trackingCarrier || 'پست';
+        const url = sh.trackingUrl || (idx === 0 ? o.carrierUrl : '') || '';
+        const externalBtn = url
+          ? `<a class="button alt wp-element-button rh-track-btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+               رهگیری آنلاین در سامانه ${esc(carrierName)} ↗
+             </a>`
+          : '';
+        const titlePrefix = multi ? `مرسوله ${faDigits(idx + 1)} از ${faDigits(shipments.length)} · ` : '';
+        const itemsLine = Array.isArray(sh.items) && sh.items.length
+          ? `<div style="margin-top:6px;font-size:0.86em;opacity:0.85">اقلام این بسته: ${sh.items.map(it => `${esc(it.name)} (${faDigits(it.qty)} عدد)`).join('، ')}</div>`
+          : '';
+        const noteLine = sh.note ? `<div style="margin-top:4px;font-size:0.85em;opacity:0.8">${esc(sh.note)}</div>` : '';
+        return `
+          <div class="trk-carrier-box"${idx > 0 ? ' style="margin-top:10px"' : ''}>
+            <div class="trk-carrier-info">
+              <span class="trk-carrier-tag">${titlePrefix}تحویل «${esc(carrierName)}» شده است · کد رهگیری:</span>
+              <div class="trk-code-row">
+                <span class="trk-code-val" dir="ltr">${esc(sh.code)}</span>
+                <button type="button" class="trk-ghost-btn" data-sbt-copy="${esc(sh.code)}">کپی کد رهگیری</button>
+              </div>
+              ${itemsLine}${noteLine}
             </div>
+            ${externalBtn ? `<div>${externalBtn}</div>` : ''}
           </div>
-          ${externalBtn ? `<div>${externalBtn}</div>` : ''}
-        </div>
-      `;
+        `;
+      }).join('');
     } else if (['processing', 'onhold'].includes(o.status)) {
       carrierSection = `
         <div class="trk-carrier-pending">

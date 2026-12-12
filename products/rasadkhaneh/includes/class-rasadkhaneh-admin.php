@@ -47,7 +47,7 @@ class Rasadkhaneh_Admin {
 		$this->page_hook = add_menu_page(
 			__( 'سفارش‌ها — رصدخانه', 'rasadkhaneh' ),
 			$menu_label,
-			'manage_woocommerce',
+			class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::menu_capability() : 'manage_woocommerce',
 			'rasadkhaneh-orders',
 			array( $this, 'render_page' ),
 			'dashicons-cart',
@@ -57,7 +57,7 @@ class Rasadkhaneh_Admin {
 	}
 
 	public function render_page() {
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! ( class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::can_access_panel() : current_user_can( 'manage_woocommerce' ) ) ) {
 			wp_die( esc_html__( 'شما دسترسی لازم را ندارید.', 'rasadkhaneh' ) );
 		}
 		include RASADKHANEH_PATH . 'templates/admin-page.php';
@@ -435,8 +435,16 @@ class Rasadkhaneh_Admin {
 					'initial' => ( $current_user && $current_user->display_name )
 						? ( function_exists( 'mb_substr' ) ? mb_substr( $current_user->display_name, 0, 1 ) : preg_replace( '/^(.).*$/us', '$1', $current_user->display_name ) )
 						: 'م',
-					'role'    => __( 'مدیر فروشگاه', 'rasadkhaneh' ),
+					'role'    => ( function () use ( $current_user ) {
+						$roles_arr = ( $current_user && is_array( $current_user->roles ) ) ? array_values( $current_user->roles ) : array();
+						$primary   = $roles_arr[0] ?? '';
+						if ( '' !== $primary && function_exists( 'wp_roles' ) && isset( wp_roles()->role_names[ $primary ] ) ) {
+							return translate_user_role( wp_roles()->role_names[ $primary ] );
+						}
+						return __( 'کاربر پنل', 'rasadkhaneh' );
+					} )(),
 				),
+				'caps'            => class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::current_user_caps() : array(),
 				'statuses'        => $this->get_statuses(),
 				'paymentGateways' => $this->get_payment_gateways(),
 				'shippingMethods' => $this->get_shipping_methods(),
@@ -589,7 +597,7 @@ class Rasadkhaneh_Admin {
 	}
 
 	public function maybe_redirect_default_orders( $screen ) {
-		if ( ! $screen || ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! $screen || ! ( class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::can_access_panel() : current_user_can( 'manage_woocommerce' ) ) ) {
 			return;
 		}
 
@@ -656,7 +664,7 @@ class Rasadkhaneh_Admin {
 	 * Show a convenient "Back to Rasadkhaneh Order Page" banner when viewing an order in native WooCommerce editor.
 	 */
 	public function render_return_to_rasadkhaneh_banner() {
-		if ( ! function_exists( 'get_current_screen' ) || ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! function_exists( 'get_current_screen' ) || ! ( class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::can_access_panel() : current_user_can( 'manage_woocommerce' ) ) ) {
 			return;
 		}
 		$screen = get_current_screen();
@@ -682,7 +690,7 @@ class Rasadkhaneh_Admin {
 	}
 
 	public function hide_default_orders_menu_css() {
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! ( class_exists( 'Rasadkhaneh_Roles' ) ? Rasadkhaneh_Roles::can_access_panel() : current_user_can( 'manage_woocommerce' ) ) ) {
 			return;
 		}
 		$settings = $this->get_saved_settings();
